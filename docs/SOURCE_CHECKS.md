@@ -1,0 +1,14 @@
+# Сверка учебных материалов
+
+Сверено 1 декабря 2026 года. Таблица перечисляет утверждения, на которых основаны обновлённые темы и задания.
+
+| Материал | Что проверено | Первичный источник |
+|---|---|---|
+| DNS, TCP, CIDR | Записи и ответы DNS, свойства потока TCP, смысл длины IPv4-префикса | [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035), [RFC 3596](https://www.rfc-editor.org/rfc/rfc3596), [RFC 9293](https://www.rfc-editor.org/rfc/rfc9293), [RFC 4632](https://www.rfc-editor.org/rfc/rfc4632) |
+| HTTP, тело и сессия | Семантика кодов, длина в октетах, область действия cookie | [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112), [RFC 6265](https://www.rfc-editor.org/rfc/rfc6265) |
+| Контроль доступа | Проверки прав на сервере и разделение аутентификации с авторизацией | [OWASP Authorization Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html) |
+| Хеш и HMAC | Чтение байтов, различия digest и MAC, тестовые векторы HMAC | [hashlib](https://docs.python.org/3/library/hashlib.html), [hmac](https://docs.python.org/3/library/hmac.html), [RFC 4231](https://www.rfc-editor.org/rfc/rfc4231) |
+| Время, заголовок, архив | UTC-смещение, порядок байтов, чтение метаданных ZIP | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339), [datetime](https://docs.python.org/3/library/datetime.html), [struct](https://docs.python.org/3/library/struct.html), [zipfile](https://docs.python.org/3/library/zipfile.html) |
+| Форматы и процессы | Сигнатура PNG и значения PID и PPID | [Спецификация PNG](https://www.w3.org/TR/PNG/), [Документация procps](https://man7.org/linux/man-pages/man1/ps.1.html) |
+
+Сверка относится к перечисленным утверждениям. Полная редакторская проверка программы остаётся открытой.

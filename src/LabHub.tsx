@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { cases } from "./casework";
 import { labId, linuxLabs, permissionsLabId } from "./linuxLab";
 import { LinuxLabView } from "./LinuxLabView";
@@ -7,14 +7,18 @@ import { inputLabs } from "./inputLabs";
 import { InputLabView } from "./InputLabView";
 import { reviewLabs } from "./reviewLabs";
 import { ReviewLabView } from "./ReviewLabView";
+export const localPracticeId = "local-practice";
+const LocalPractice = lazy(() => import("./LocalPractice").then((module) => ({ default: module.LocalPractice })));
 export function LabHub({
   badges,
   record,
+  initialId = labId,
 }: {
   badges: string[];
   record: (id: string) => Promise<boolean>;
+  initialId?: string;
 }) {
-  const [id, setId] = useState(labId),
+  const [id, setId] = useState(initialId),
     c = cases.find((c) => c.id === id);
   const inputLab = inputLabs.find((item) => item.id === id);
   const reviewLab = reviewLabs.find((item) => item.id === id);
@@ -30,6 +34,7 @@ export function LabHub({
             c.id,
             c.track === "NET" ? "Сетевой трафик" : "Журнал SOC",
           ]),
+          [localPracticeId, "Локальные задания"],
         ].map(([key, name]) => (
           <button
             aria-pressed={id === key}
@@ -41,7 +46,9 @@ export function LabHub({
           </button>
         ))}
       </div>
-      {c ? (
+      {id === localPracticeId ? (
+        <Suspense fallback={<p role="status">Загрузка заданий…</p>}><LocalPractice /></Suspense>
+      ) : c ? (
         <CaseView
           key={id}
           c={c}

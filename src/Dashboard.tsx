@@ -60,8 +60,8 @@ export function Records({ p }: { p: Profile }) {
   const recent = p.activity || [];
   const history = recent.length
     ? recent
-        .filter((a, i) => i === 0 || a.ovr !== recent[i - 1].ovr)
-        .map((a) => ({ title: a.subject, ovr: a.ovr }))
+        .filter((a, i) => i === 0 || a.ovr !== recent[i - 1].ovr || a.ratingVersion !== recent[i - 1].ratingVersion)
+        .map((a) => ({ title: a.subject, ovr: a.ovr, historical: a.ratingVersion === undefined }))
     : p.completed.map((id, i) => ({
         title: lessons.find((l) => l.id === id)?.title,
         ovr: ratings({
@@ -70,6 +70,7 @@ export function Records({ p }: { p: Profile }) {
           reviews: undefined,
           labBadges: undefined,
         }).ovr,
+          historical: false,
       }));
   return (
     <div className="ledger">
@@ -79,7 +80,7 @@ export function Records({ p }: { p: Profile }) {
           <ol>
             {history.map((h, i) => (
               <li key={i}>
-                {h.title} <b>{h.ovr} OVR</b>
+                {h.title} <b>{h.ovr} OVR</b>{h.historical && <small> · прежняя формула</small>}
               </li>
             ))}
           </ol>

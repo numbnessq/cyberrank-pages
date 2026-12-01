@@ -1,10 +1,11 @@
 export type LabDecision = "allow" | "deny";
+type PolicyCase = { id: string; input: string; expected: LabDecision; reason: string };
 export type PolicyLab = {
   id: string;
   lesson: string;
   title: string;
   brief: string;
-  cases: { id: string; input: string; expected: LabDecision; reason: string }[];
+  cases: PolicyCase[];
 };
 export const policyLabs: PolicyLab[] = [
   {
@@ -147,6 +148,37 @@ export const policyLabs: PolicyLab[] = [
     ],
   },
 ];
+
+const retryCases: Record<string, PolicyCase[]> = {
+  "lab-http-evidence": [
+    { id: "h5", input: "R71: HTTP 202; R71: export=cancelled", expected: "deny", reason: "Отмена завершает обработку без результата." },
+    { id: "h6", input: "R72: HTTP 202 job=J19; J19: export=completed", expected: "allow", reason: "Идентификатор задания связывает ответ и итог." },
+    { id: "h7", input: "R73: HTTP 200; файл относится к более раннему R60", expected: "deny", reason: "Старый файл не подтверждает текущий экспорт." },
+    { id: "h8", input: "R74: HTTP 202; R74: export=completed checksum=ok", expected: "allow", reason: "Связанная запись фиксирует успешный результат." },
+  ],
+  "lab-session-policy": [
+    { id: "s5", input: "Действующая сессия · документ принадлежит другой учётной записи", expected: "deny", reason: "Сессия подтверждает личность, но не право на объект." },
+    { id: "s6", input: "Владелец · старую сессию отозвали, текущая выдана позже", expected: "allow", reason: "Проверяется действительная текущая сессия." },
+    { id: "s7", input: "Владелец · запись о текущей сессии отсутствует", expected: "deny", reason: "Подтверждённой сессии нет." },
+    { id: "s8", input: "Владелец · продление до истечения подтверждено сервером", expected: "allow", reason: "Сервер подтвердил текущий срок действия." },
+  ],
+  "lab-access-policy": [
+    { id: "a6", input: "Редактор · его документ передан коллеге · изменение", expected: "deny", reason: "Владелец определяется текущим состоянием объекта." },
+    { id: "a7", input: "Рецензент · назначение снято · чтение", expected: "deny", reason: "Для чтения требуется текущее назначение." },
+    { id: "a8", input: "Редактор · переданный ему черновик · изменение", expected: "allow", reason: "Редактор стал владельцем черновика." },
+    { id: "a9", input: "Рецензент · переназначенный ему материал · чтение", expected: "allow", reason: "Действующее назначение разрешает чтение." },
+  ],
+  "lab-workflow-policy": [
+    { id: "w5", input: "Редактор · согласование другой записи · публикация", expected: "deny", reason: "Решение должно относиться к текущей записи." },
+    { id: "w6", input: "Редактор · независимое согласование получено повторно после отзыва", expected: "allow", reason: "Нынешнее решение действует и независимо." },
+    { id: "w7", input: "Редактор · принятое независимое решение действует до конца дня", expected: "allow", reason: "Указанный срок ещё продолжается." },
+    { id: "w8", input: "Редактор · проверка согласования завершилась тайм-аутом", expected: "deny", reason: "Явное разрешение отсутствует." },
+  ],
+};
+
+export function policyRound(lab: PolicyLab, round: number): PolicyLab {
+  return round % 2 && retryCases[lab.id] ? { ...lab, cases: retryCases[lab.id] } : lab;
+}
 
 export function evaluatePolicy(
   lab: PolicyLab,

@@ -1,4 +1,30 @@
 import { test, expect } from "@playwright/test";
+
+test("Ошибка на зачёте сохраняется при перезагрузке и во второй вкладке", async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem(
+    "cyberrank.profile.v1",
+    JSON.stringify({ version: 1, name: "Атлас", completed: [] }),
+  ));
+  await page.goto("/#dns");
+  await page.getByRole("button", { name: "Перейти к практике" }).click();
+  await page.getByRole("button", { name: "192.0.2.48", exact: true }).click();
+  await expect(page.getByText("Открыть объяснение и схему", { exact: true })).toHaveCount(0);
+  const second = await context.newPage();
+  try {
+    await second.goto("/#dns");
+    const exam = page.getByRole("heading", { name: /страница не открылась/ });
+    await expect(exam).toBeVisible();
+    await expect(second.getByRole("heading", { name: /страница не открылась/ })).toBeVisible();
+    await page.getByRole("button", { name: "Для имени открыт TCP-сеанс" }).click();
+    await expect(page.getByRole("heading", { name: "Попытка не зачтена" })).toBeVisible();
+    await expect(second.getByRole("heading", { name: "Попытка не зачтена" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Попытка не зачтена" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Для имени получен IPv4-адрес" })).toHaveCount(0);
+  } finally {
+    await second.close();
+  }
+});
 test("Профиль → разбор DNS → практика → экзамен → сохранение", async ({
   page,
 }) => {
@@ -88,6 +114,23 @@ test("Предпросмотр рамок и экспорт заработанн
   expect(data.subarray(1, 4).toString()).toBe("PNG");
   expect(data.readUInt32BE(16)).toBeGreaterThan(400);
 });
+
+test("Разбор OVR на пяти ширинах и доступ с клавиатуры", async ({ page }, info) => {
+  await page.goto("/#character");
+  const summary = page.getByText("Как считается OVR", { exact: true });
+  await summary.focus();
+  await summary.press("Enter");
+  await expect(page.getByText("Знания · вес 55%")).toBeVisible();
+  await expect(page.getByText(/Порог 49 OVR/)).toContainText("практикумов — 3");
+  await expect(page.getByText(/Порог 49 OVR/)).toContainText("повторениями — 8");
+  for (const [width, height] of [[360, 800], [390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath("ovr-" + width + ".png"), fullPage: true });
+  }
+});
 test("Независимый старт TCP, ветка Пентест и мобильная навигация", async ({
   page,
 }) => {
@@ -149,9 +192,9 @@ test("Маршрут пентеста и три практикума с само
     JSON.stringify({ version: 1, name: "Атлас", completed: [] }),
   ));
   await page.goto("/#academy");
-  await page.getByRole("button", { name: "Основы пентеста" }).click();
+  await page.getByRole("button", { name: "Пентест и CTF" }).click();
   await expect(page.locator(".course-list button")).toHaveCount(17);
-  await page.getByRole("link", { name: "лабораториях", exact: true }).click();
+  await page.getByRole("link", { name: "лаборатории", exact: true }).click();
 
   await page.getByRole("button", { name: "Права Linux" }).click();
   const terminal = page.getByRole("textbox", { name: "Команда терминала" });
@@ -195,6 +238,37 @@ test("Маршрут пентеста и три практикума с само
   await expect(page.getByText("Практикум зачтён", { exact: true })).toBeVisible();
 });
 
+test("Локальная практика: каталог, подсказки и файлы доступны с клавиатуры", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/#local-practice");
+  await expect(page.getByRole("heading", { name: "Локальные задания на Python" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("12");
+  await page.getByLabel("Категория").selectOption("Linux");
+  await expect(page.getByRole("status")).toContainText("2");
+  await page.getByLabel("Сложность").selectOption("Начальный");
+  await expect(page.getByRole("status")).toContainText("1");
+  const item = page.getByText("Найти лишнее право на запись", { exact: true });
+  await item.locator("..").focus();
+  await page.keyboard.press("Enter");
+  const hint = page.getByText("Подсказка 1", { exact: true });
+  await hint.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Разделите каждую строку по первому пробельному разделителю.")).toBeVisible();
+  for (const link of await page.getByRole("list", { name: "Стартовые файлы Python" }).getByRole("link").all()) {
+    const url = new URL((await link.getAttribute("href"))!, page.url());
+    expect((await page.request.get(url.href)).ok()).toBe(true);
+  }
+  for (const [width, height] of [[360, 800], [390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath("local-practice-" + width + ".png"), fullPage: true });
+  }
+  expect(errors).toEqual([]);
+});
+
 test("Ревью политики, регрессия, Python и расширенный урок", async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem(
     "cyberrank.profile.v1",
@@ -203,7 +277,8 @@ test("Ревью политики, регрессия, Python и расшире�
   await page.goto("/#labs");
   await page.getByRole("button", { name: "Ревью прав документа" }).click();
   await page.getByRole("button", { name: "Запустить исходные проверки" }).click();
-  await expect(page.getByRole("list", { name: "Результаты проверок" })).toContainText("A2");
+  await expect(page.getByRole("list", { name: "Исходные сценарии" })).toContainText("A2");
+  await expect(page.getByText(/Ожидалось:/)).toHaveCount(0);
   const ids = page.getByRole("textbox", { name: "Идентификаторы всех нарушенных проверок" });
   await ids.fill("A2");
   await ids.press("Enter");

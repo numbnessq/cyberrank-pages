@@ -5,6 +5,9 @@ import { ratings, type Profile } from "./model";
 import { tracks } from "./course";
 import { directions } from "./directions";
 import { frames, frameFor } from "./collection";
+import { scoringWeights } from "./scoring";
+
+const scoreLabels = { knowledge: "Знания", practice: "Практика", retention: "Удержание" };
 export function ProfileCard({
   p,
   studio = false,
@@ -68,7 +71,7 @@ export function ProfileCard({
         </div>
         <footer>
           CyberRank{" "}
-          <span>{p.specialization ? activeTitle(p) : "Карта специалиста"}</span>
+          <span>{p.specialization ? "Маршрут: " + activeTitle(p) : "Учебная карточка"}</span>
         </footer>
       </article>
       {studio ? (
@@ -89,6 +92,25 @@ export function ProfileCard({
               ? "Предпросмотр · порог " + frame.min + " OVR"
               : "Заработанная рамка"}
           </p>
+          <details className="score-breakdown">
+            <summary>Как считается OVR</summary>
+            <dl>
+              {(Object.keys(scoreLabels) as (keyof typeof scoreLabels)[]).map((component) => (
+                <div key={component}>
+                  <dt>{scoreLabels[component]} · вес {scoringWeights[component]}%</dt>
+                  <dd>{r.metrics[component].done} из {r.metrics[component].total}</dd>
+                </div>
+              ))}
+            </dl>
+            {r.limit ? (
+              <p>Порог {r.limit.cap} OVR. До снятия порога:
+                {r.limit.practiceLeft > 0 && " практикумов — " + r.limit.practiceLeft}
+                {r.limit.practiceLeft > 0 && r.limit.retentionLeft > 0 && ", "}
+                {r.limit.retentionLeft > 0 && " тем с двумя успешными повторениями — " + r.limit.retentionLeft}.
+              </p>
+            ) : <p>{r.ovr === 99 ? "Достигнут максимум 99 OVR." : "Все пороги сняты. До максимума: " + (99 - r.ovr) + " OVR."}</p>}
+            <p>OVR отражает учебный прогресс в CyberRank.</p>
+          </details>
           <button onClick={download} disabled={preview}>
             <Download size={16} /> Экспорт PNG
           </button>{" "}

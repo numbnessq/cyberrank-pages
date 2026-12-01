@@ -835,6 +835,30 @@
 .case-field select {
   width: 100%;
 }
+.score-breakdown {
+  max-width: 35rem;
+  margin: 14px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+}
+.score-breakdown summary {
+  cursor: pointer;
+  color: #b7d9de;
+}
+.score-breakdown dl {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0;
+}
+.score-breakdown dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.score-breakdown dd {
+  margin: 0;
+  white-space: nowrap;
+}
 .lab-evidence {
   max-width: 720px;
   margin: 18px 0;

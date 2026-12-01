@@ -8,6 +8,7 @@ import { linuxLabs } from "./linuxLab.ts";
 import { inputLabs } from "./inputLabs.ts";
 import { reviewLabs } from "./reviewLabs.ts";
 import { lessons } from "./course.ts";
+import { validExamAttempt, type ExamAttempt } from "./examAttempt.ts";
 export type Profile = {
   version: 1;
   name: string;
@@ -17,6 +18,7 @@ export type Profile = {
   labBadges?: string[];
   reviews?: Record<string, Review>;
   activity?: Attempt[];
+  exams?: Record<string, ExamAttempt>;
 };
 export const fresh = (): Profile => ({ version: 1, name: "", completed: [] });
 export const available = (requires: string | undefined, p: Profile) =>
@@ -95,6 +97,15 @@ export function decode(raw: string, catalog = lessons): Profile {
   if (p.activity !== undefined) {
     if (!validActivity(p.activity)) throw Error("Некорректный журнал попыток.");
     checked.activity = p.activity;
+  }
+  if (p.exams !== undefined) {
+    if (!p.exams || typeof p.exams !== "object" || Array.isArray(p.exams) ||
+      Object.entries(p.exams).some(([id, attempt]) =>
+        !catalog.some((lesson) => lesson.id === id) || !validExamAttempt(attempt)) ||
+      (!checked.name && Object.keys(p.exams).length)) {
+      throw Error("Некорректные данные экзамена.");
+    }
+    checked.exams = p.exams;
   }
   return checked;
 }

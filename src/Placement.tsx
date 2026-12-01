@@ -5,6 +5,14 @@ import { useCatalog } from "./Catalog";
 import { questionsFor } from "./assessmentModel";
 import type { Profile } from "./model";
 type Round = { id: string; answers: number[] };
+function mixedIndexes(length: number) {
+  const values = Array.from({ length }, (_, index) => index);
+  for (let index = values.length - 1; index > 0; index--) {
+    const other = Math.floor(Math.random() * (index + 1));
+    [values[index], values[other]] = [values[other], values[index]];
+  }
+  return values;
+}
 export function Placement({
   p,
   enrol,
@@ -19,7 +27,7 @@ export function Placement({
   ) => Promise<boolean>;
 }) {
   const lessons = useCatalog();
-  const [queue, setQueue] = useState<{ lesson: Lesson; alternate: boolean }[]>(
+  const [queue, setQueue] = useState<{ lesson: Lesson; alternate: boolean; order: number[][] }[]>(
       [],
     ),
     [rounds, setRounds] = useState<Round[]>([]),
@@ -36,14 +44,12 @@ export function Placement({
     setQueue(
       ids.map((id) => {
         const lesson = lessons.find((l) => l.id === id)!;
-        return {
-          lesson,
-          alternate: !!(
+        const alternate = !!(
             (p.activity || []).filter(
               (a) => a.kind === "placement" && a.subject === lesson.title,
             ).length % 2
-          ),
-        };
+        );
+        return { lesson, alternate, order: questionsFor(lesson, alternate).map((q) => mixedIndexes(q.choices.length)) };
       }),
     );
     if (!p.name) enrol();
@@ -133,9 +139,9 @@ export function Placement({
           />
           <h2>{q.prompt}</h2>
           <div className="options">
-            {q.choices.map((s, i) => (
-              <button key={s} disabled={busy} onClick={() => answer(i)}>
-                {s}
+            {entry.order[index].map((i) => (
+              <button key={i} disabled={busy} onClick={() => answer(i)}>
+                {q.choices[i]}
               </button>
             ))}
             <button disabled={busy} onClick={() => answer(-1)}>

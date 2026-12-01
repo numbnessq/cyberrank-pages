@@ -18,7 +18,7 @@ export function ReviewLabView({ lab, record, credited }: {
     const ids = new Set(evidence.toUpperCase().split(/[\s,;]+/).filter(Boolean));
     const failed = runReviewChecks(lab, 0).filter((check) => !check.passed);
     if (ids.size !== failed.length || failed.some((check) => !ids.has(check.id))) {
-      setFeedback("Сверьте каждое наблюдение с требованием и выпишите все несовпадения.");
+      setFeedback("Сопоставьте исходное правило с требованием и укажите все несовпадения.");
       return;
     }
     setFeedback("Свидетельства подтверждены. Выберите изменение правил.");
@@ -28,7 +28,7 @@ export function ReviewLabView({ lab, record, credited }: {
 
   async function retest() {
     if (busy) return;
-    const checks = runReviewChecks(lab, choice);
+    const checks = runReviewChecks(lab, choice, true);
     setResult(checks);
     if (!checks.every((check) => check.passed)) {
       setFeedback("Часть проверок не прошла. Сравните ожидаемый и наблюдаемый результаты.");
@@ -50,7 +50,6 @@ export function ReviewLabView({ lab, record, credited }: {
       <pre className="lab-evidence"><code>{lab.code}</code></pre>
       {stage === "inspect" && (
         <button className="primary" onClick={() => {
-          setResult(runReviewChecks(lab, 0));
           setStage("confirm");
         }}>Запустить исходные проверки</button>
       )}
@@ -88,6 +87,10 @@ export function ReviewLabView({ lab, record, credited }: {
       )}
       {stage === "confirm" && (
         <form onSubmit={confirm}>
+          <p>Прочитайте правило и предскажите, в каких случаях оно нарушит требование.</p>
+          <ul className="review-lab-results" aria-label="Исходные сценарии">
+            {lab.checks.map((check) => <li key={check.id}><b>{check.id} · {check.fixture}</b></li>)}
+          </ul>
           <label className="case-field">
             Идентификаторы всех нарушенных проверок
             <input value={evidence} maxLength={70} onChange={(event) => setEvidence(event.target.value)} />

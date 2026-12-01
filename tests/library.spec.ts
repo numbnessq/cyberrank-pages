@@ -368,7 +368,7 @@ for (const [width, height] of [
     });
   });
 
-test("Веб-практика проверяет решения по строкам и сохраняет зачёт", async ({
+test("Веб-практика после ошибки даёт новый набор и сохраняет зачёт", async ({
   page,
 }) => {
   await page.addInitScript(() =>
@@ -406,8 +406,14 @@ test("Веб-практика проверяет решения по строк�
   const rows = module.getByRole("combobox");
   for (const row of await rows.all()) await row.selectOption("deny");
   await module.getByRole("button", { name: "Запустить проверку" }).click();
-  await expect(module.getByRole("status")).toContainText("3 из 4");
-  await rows.first().selectOption("allow");
+  await expect(module.getByRole("status")).toContainText("Попытка не зачтена");
+  await expect(module.getByText("Перепроверьте условие для этого случая.")).toHaveCount(0);
+  await module.getByRole("button", { name: "Новый набор" }).click();
+  await expect(module.getByText(/R51: HTTP 202/)).toHaveCount(0);
+  await module.getByLabel(/R71: HTTP 202/).selectOption("deny");
+  await module.getByLabel(/R72: HTTP 202/).selectOption("allow");
+  await module.getByLabel(/R73: HTTP 200/).selectOption("deny");
+  await module.getByLabel(/R74: HTTP 202/).selectOption("allow");
   await module.getByRole("button", { name: "Запустить проверку" }).click();
   await expect(
     module.getByText("Практикум зачтён", { exact: true }),

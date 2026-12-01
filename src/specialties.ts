@@ -38,17 +38,5 @@ export function activeTitle(p: Profile) {
   );
 }
 export function rank(ovr: number) {
-  return ovr >= 95
-    ? "Legend"
-    : ovr >= 85
-      ? "Expert"
-      : ovr >= 70
-        ? "Senior"
-        : ovr >= 55
-          ? "Middle"
-          : ovr >= 40
-            ? "Junior"
-            : ovr >= 20
-              ? "Trainee"
-              : "Recruit";
+  return "Учебная ступень " + (1 + [20, 40, 55, 70, 85, 95].filter((min) => min <= ovr).length);
 }

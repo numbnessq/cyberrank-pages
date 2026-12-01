@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CheckCircle2, FlaskConical } from "lucide-react";
 import { careerReady } from "./careers";
-import { evaluatePolicy, policyLabs, type PolicyLab } from "./policyLabs";
+import { evaluatePolicy, policyLabs, policyRound, type PolicyLab } from "./policyLabs";
 import { webLessons } from "./webAssessment";
 import type { Lesson } from "./course";
 import type { Profile } from "./model";
@@ -18,7 +18,9 @@ function PolicyExercise({
   const [decisions, setDecisions] = useState<Record<string, string>>({});
   const [results, setResults] = useState<ReturnType<typeof evaluatePolicy>>();
   const [busy, setBusy] = useState(false);
-  const passed = results?.filter((test) => test.passed).length ?? 0;
+  const [round, setRound] = useState(0);
+  const exercise = policyRound(lab, round);
+  const passed = results?.every((test) => test.passed);
   const label =
     lab.id === "lab-http-evidence"
       ? ["Достаточно", "Недостаточно"]
@@ -28,7 +30,7 @@ function PolicyExercise({
       <p>{lab.brief}</p>
       <fieldset className="policy-cases">
         <legend>Проверочные случаи</legend>
-        {lab.cases.map((test) => (
+        {exercise.cases.map((test) => (
           <div className="policy-case" key={test.id}>
             <label>
               {test.input}
@@ -38,24 +40,21 @@ function PolicyExercise({
                   setDecisions({ ...decisions, [test.id]: e.target.value });
                   setResults(undefined);
                 }}
-                disabled={busy}
+                disabled={busy || !!results}
               >
                 <option value="">Выберите решение</option>
                 <option value="allow">{label[0]}</option>
                 <option value="deny">{label[1]}</option>
               </select>
             </label>
-            {results?.some(
-              (result) => result.id === test.id && !result.passed,
-            ) && <p>Перепроверьте условие для этого случая.</p>}
           </div>
         ))}
       </fieldset>
       <button
         className="primary"
-        disabled={busy || !lab.cases.every((test) => decisions[test.id])}
+        disabled={busy || !!results || !exercise.cases.every((test) => decisions[test.id])}
         onClick={async () => {
-          const graded = evaluatePolicy(lab, decisions);
+          const graded = evaluatePolicy(exercise, decisions);
           setResults(graded);
           if (!graded.every((test) => test.passed)) return;
           setBusy(true);
@@ -70,8 +69,15 @@ function PolicyExercise({
       </button>
       {results && (
         <p role="status">
-          Проверки пройдены · {passed} из {lab.cases.length}
+          {passed ? "Все проверки пройдены." : "Попытка не зачтена. Проверьте правила и попробуйте новый набор."}
         </p>
+      )}
+      {results && !passed && (
+        <button onClick={() => {
+          setRound((previous) => previous + 1);
+          setDecisions({});
+          setResults(undefined);
+        }}>Новый набор</button>
       )}
       {credited && (
         <p className="policy-earned">

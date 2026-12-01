@@ -13,6 +13,7 @@ export type Attempt = {
   passed: boolean;
   errors: number;
   ovr: number;
+  ratingVersion?: 2;
 };
 export const appendAttempt = (
   p: Profile,
@@ -25,7 +26,7 @@ export const appendAttempt = (
   ...p,
   activity: [
     ...(p.activity || []).slice(-199),
-    { at, kind, subject, passed, errors, ovr: ratings(p).ovr },
+    { at, kind, subject, passed, errors, ovr: ratings(p).ovr, ratingVersion: 2 },
   ],
 });
 export function validActivity(value: unknown): value is Attempt[] {
@@ -47,7 +48,8 @@ export function validActivity(value: unknown): value is Attempt[] {
         a.errors >= 0 &&
         Number.isInteger(a.ovr) &&
         a.ovr >= 0 &&
-        a.ovr <= 99,
+        a.ovr <= 99 &&
+        (a.ratingVersion === undefined || a.ratingVersion === 2),
     )
   );
 }

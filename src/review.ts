@@ -1,8 +1,10 @@
 import type { Profile } from "./model.ts";
+import { lessons } from "./course.ts";
+import { routeProbe, routeQuestions } from "./routeQuestions.ts";
 export type Review = { due: number; attempts: number; streak: number };
 const day = 86400000;
 type Item = [string, string[], number, string];
-export const cards: Record<string, Item[]> = {
+const authoredCards: Record<string, Item[]> = {
   cidr: [
     [
       "Какой размер у блока /28?",
@@ -234,6 +236,22 @@ export const cards: Record<string, Item[]> = {
     ],
   ],
 };
+export const cards: Record<string, Item[]> = Object.fromEntries(lessons.map((lesson) => {
+  const curated = authoredCards[lesson.id];
+  if (curated) return [lesson.id, curated];
+  const extended = routeQuestions[lesson.id]?.exam;
+  if (extended) {
+    return [lesson.id, extended.map((entry, index): Item => {
+      const { prompt, choices, key, why } = routeProbe(entry, index);
+      return [prompt, choices, key, why];
+    })];
+  }
+  return [lesson.id, [
+    [lesson.exercise, lesson.answers, lesson.correct, lesson.feedback],
+    [lesson.exam, lesson.choices, lesson.key, lesson.intro],
+  ]];
+}));
+
 export function schedule(p: Profile, now: number): Profile {
   const missing = p.completed.filter((id) => cards[id] && !p.reviews?.[id]);
   if (!missing.length) return p;

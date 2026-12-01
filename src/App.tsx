@@ -5,6 +5,7 @@ import { Recovery } from "./Recovery";
 import { appendAttempt } from "./activity";
 import { ActivityLog } from "./ActivityLog";
 import { questionsFor } from "./assessmentModel";
+import { currentExam, examPool, startExam, submitExam } from "./examAttempt";
 import { cases } from "./casework";
 import { inputLabs } from "./inputLabs";
 import { reviewLabs } from "./reviewLabs";
@@ -13,7 +14,7 @@ import { Specializations } from "./Specializations";
 import { qualified, specialties } from "./specialties";
 import { Challenges } from "./Challenges";
 import { schedule, answerReview } from "./review";
-import { LabHub } from "./LabHub";
+import { LabHub, localPracticeId } from "./LabHub";
 import { achievements } from "./achievements";
 import {
   lazy,
@@ -163,6 +164,9 @@ export function App() {
     }));
   }
   const selected = lessons.find((l) => l.id === page);
+  const routeLessons = pentestRoute.map((id) => core.find((lesson) => lesson.id === id)!);
+  const routeNext = routeLessons.find((lesson) =>
+    !p.completed.includes(lesson.id) && available(lesson.requires, p));
   return (
     <Catalog.Provider value={lessons}>
       <div className="shell">
@@ -218,8 +222,8 @@ export function App() {
                 }))
               }
             />
-          ) : page === "labs" ? (
-            <LabHub badges={p.labBadges || []} record={recordLab} />
+          ) : page === "labs" || page === localPracticeId ? (
+            <LabHub key={page} initialId={page === localPracticeId ? localPracticeId : undefined} badges={p.labBadges || []} record={recordLab} />
           ) : page === "import" ? (
             <Materials library={library} update={update} />
           ) : page === "tree" ? (
@@ -247,22 +251,36 @@ export function App() {
                 <LessonView
                   key={selected.id}
                   lesson={selected}
-                  finish={async (errors) => {
+                  attempt={p.exams?.[selected.id]}
+                  begin={async () => {
+                    await save((latest, catalog) => {
+                      const lesson = catalog.find((item) => item.id === selected.id);
+                      if (!lesson || !latest.name || !available(lesson.requires, latest)) return latest;
+                      const previous = latest.exams?.[lesson.id];
+                      const next = startExam(previous, examPool(lesson), Date.now(), crypto.randomUUID());
+                      return next && next !== previous
+                        ? { ...latest, exams: { ...latest.exams, [lesson.id]: next } }
+                        : latest;
+                    });
+                  }}
+                  finish={async (id, answer, errors) => {
                     let before = p;
+                    let passed = false;
                     const after = await save((latest, catalog) => {
                       before = latest;
-                      return appendAttempt(
-                        schedule(
-                          complete(latest, selected.id, catalog),
-                          Date.now(),
-                        ),
-                        "lesson",
-                        selected.title,
-                        true,
-                        errors.length,
-                      );
+                      const lesson = catalog.find((item) => item.id === selected.id);
+                      if (!lesson || !latest.name || !available(lesson.requires, latest)) return latest;
+                      const now = Date.now();
+                      const pool = examPool(lesson);
+                      const previous = latest.exams?.[lesson.id];
+                      const next = submitExam(previous, pool, id, answer, now);
+                      if (!next || next === previous) return latest;
+                      passed = currentExam(next, pool)?.correct === next.answer;
+                      const updated = { ...latest, exams: { ...latest.exams, [lesson.id]: next } };
+                      const profile = passed ? schedule(complete(updated, lesson.id, catalog), now) : updated;
+                      return appendAttempt(profile, "lesson", lesson.title, passed, errors.length + Number(!passed), now);
                     });
-                    if (after) {
+                    if (after && passed) {
                       setResult({ before, after, lesson: selected, errors });
                       location.hash = "result";
                     }
@@ -275,17 +293,26 @@ export function App() {
               <h1>Академия</h1>
               <div className="lab-switch" role="group" aria-label="Маршрут обучения">
                 <button aria-pressed={!focusedAcademy} onClick={() => setFocusedAcademy(false)}>Все темы</button>
-                <button aria-pressed={focusedAcademy} onClick={() => setFocusedAcademy(true)}>Основы пентеста</button>
+                <button aria-pressed={focusedAcademy} onClick={() => setFocusedAcademy(true)}>Пентест и CTF</button>
               </div>
               {focusedAcademy && (
-                <p className="subtitle">
-                  Начните с сетей и Linux, затем научитесь читать HTTP и проверять правила доступа.
-                  Практику по адресации, журналам и правам можно выполнить в <a className="action-link" href="#labs">лабораториях</a>.
-                </p>
+                <>
+                  <p className="subtitle">
+                    Начните с сетей и Linux, затем разберите HTTP и правила доступа.
+                    Для закрепления есть <a className="action-link" href="#labs">лаборатории</a> и{" "}
+                    <a className="action-link" href="#local-practice">локальные задания на Python</a>.
+                  </p>
+                  {routeNext ? (
+                    <p className="study-context">
+                      Следующий шаг · <button onClick={() => start(routeNext)}>{routeNext.title}</button>{" "}
+                      {routeNext.requires ? "Предпосылка уже зачтена." : "Тема доступна без предпосылок."}
+                    </p>
+                  ) : <p className="study-context">Все темы маршрута зачтены. Проверьте удержание в «Испытаниях».</p>}
+                </>
               )}
               <div className="course-list">
                 {(focusedAcademy
-                  ? pentestRoute.map((id) => core.find((lesson) => lesson.id === id)!)
+                  ? routeLessons
                   : lessons).map((l) => (
                   <button
                     disabled={

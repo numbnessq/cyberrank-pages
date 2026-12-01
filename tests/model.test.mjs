@@ -19,7 +19,7 @@ test("Предпосылки и повторное начисление", () => 
   const first = complete(recruit, "dns");
   assert.equal(complete(first, "dns"), first);
   assert.equal(ratings(first).xp, 50);
-  assert.equal(ratings(first).ovr, 2);
+  assert.equal(ratings(first).ovr, 1);
   const all = complete(complete(first, "tcp"), "http");
   assert.deepEqual(decode(JSON.stringify(all)), all);
   assert.equal(ratings(all).level, 2);
@@ -36,19 +36,19 @@ test("Повреждённые и будущие форматы отклоняю
     assert.throws(() => decode(bad));
 });
 
-test("TCP доступен с нуля, HTTP открывается после TCP, старый профиль сохраняет рейтинг", () => {
+test("TCP доступен с нуля, HTTP открывается после TCP, старый профиль сохраняет зачёты и XP", () => {
   const tcp = complete(recruit, "tcp");
   assert.deepEqual(tcp.completed, ["tcp"]);
   assert.deepEqual(complete(tcp, "http").completed, ["tcp", "http"]);
   const old = decode(
     JSON.stringify({ ...recruit, completed: ["dns", "tcp", "http"] }),
   );
-  assert.deepEqual(ratings(old), {
-    values: { NET: 26, SYS: 0, WEB: 20, OFF: 0, DEF: 0, DEV: 0 },
-    ovr: 8,
-    xp: 150,
-    level: 2,
-  });
+  assert.deepEqual(old.completed, ["dns", "tcp", "http"]);
+  const score = ratings(old);
+  assert.equal(score.ovr, 2);
+  assert.equal(score.metrics.knowledge.done, 3);
+  assert.equal(score.xp, 150);
+  assert.equal(score.level, 2);
 });
 import { creditPlacement, probes } from "../src/assessmentModel.ts";
 import { parsePack, restore, backup } from "../src/library.ts";
@@ -152,16 +152,16 @@ test("Специализация требует навыки и практику
 import { evidence } from "../src/scoring.ts";
 import { appendAttempt } from "../src/activity.ts";
 import { removeModule } from "../src/library.ts";
-test("Практика и удержание изменяют Mastery независимо от XP; потолок базового курса 59", () => {
+test("Практика и удержание изменяют владение темой независимо от XP", () => {
   const confirmed = complete(recruit, "tcp"),
     practiced = { ...confirmed, labBadges: ["network-observation"] };
-  assert.equal(evidence(confirmed, "tcp").mastery, 39);
-  assert.equal(evidence(practiced, "tcp").mastery, 51);
+  assert.equal(evidence(confirmed, "tcp").mastery, 54);
+  assert.equal(evidence(practiced, "tcp").mastery, 84);
   const reviewed = {
     ...practiced,
     reviews: { tcp: { attempts: 2, streak: 2, due: 1 } },
   };
-  assert.equal(evidence(reviewed, "tcp").mastery, 59);
+  assert.equal(evidence(reviewed, "tcp").mastery, 99);
   assert.equal(ratings(reviewed).xp, 50);
   const logged = appendAttempt(reviewed, "lab", "Трафик", true, 0, 1234);
   assert.deepEqual(decode(JSON.stringify(logged)), logged);
@@ -239,7 +239,7 @@ test("У каждой веб-лаборатории есть урок и про�
   }
 });
 
-test("Международная программа охватывает шесть направлений и не меняет прежний базовый OVR", () => {
+test("Тема международной программы вносит вклад в учебный OVR", () => {
   for (const track of ["NET", "SYS", "WEB", "OFF", "DEF", "DEV"]) {
     assert.equal(
       globalLessons.filter((lesson) => lesson.track === track).length,
@@ -251,9 +251,9 @@ test("Международная программа охватывает шес�
     assert.ok(lesson.intro.length > 120 && lesson.example.length > 40);
   }
   const previous = { ...recruit, completed: ["dns", "tcp", "http"] };
-  assert.equal(ratings(previous).ovr, 8);
+  assert.equal(ratings(previous).ovr, 2);
   const expanded = complete(previous, "headers");
-  assert.equal(ratings(expanded).ovr, 8);
+  assert.equal(ratings(expanded).ovr, 3);
   assert.equal(ratings(expanded).xp, 200);
   assert.deepEqual(decode(JSON.stringify(expanded)), expanded);
 });
@@ -288,7 +288,7 @@ test("OWASP 2025: A01–A10 представлены по одному разу 
   );
 });
 
-test("Карьерные уроки покрывают шесть направлений, дают XP и сохраняют существующий OVR", () => {
+test("Карьерные уроки покрывают направления и учитываются в общем учебном OVR", () => {
   assert.equal(careerLessons.length, 18);
   assert.equal(new Set(careerLessons.map((lesson) => lesson.track)).size, 6);
   for (const lesson of careerLessons) {
@@ -297,7 +297,7 @@ test("Карьерные уроки покрывают шесть направл
     const answers = questionsFor(lesson).map((question) => question.key);
     const credited = creditPlacement(recruit, lesson.id, answers);
     assert.equal(ratings(credited).xp, 50);
-    assert.equal(ratings(credited).ovr, 0);
+    assert.equal(ratings(credited).ovr, 1);
     assert.deepEqual(decode(JSON.stringify(credited)), credited);
   }
 });
@@ -396,7 +396,9 @@ test("Дополнительные примеры охватывают 25 сам
 test("Регрессия: исходная модель нарушает правила, блокировка всего ломает штатный случай", () => {
   for (const lab of reviewLabs) {
     assert.ok(runReviewChecks(lab, 0).some((item) => !item.passed));
-    assert.ok(runReviewChecks(lab, 1).every((item) => item.passed));
+    const full = runReviewChecks(lab, 1, true);
+    assert.ok(full.length > lab.checks.length);
+    assert.ok(full.every((item) => item.passed));
     assert.ok(runReviewChecks(lab, 2).some((item) => !item.passed));
   }
   const badges = reviewLabs.map((lab) => lab.id);
@@ -434,4 +436,67 @@ test("В разборах меняется порядок выводов и де
 test("Практикум Python объявляет границы проверки реализации", () => {
   const lab = inputLabs.find((item) => item.id === "python-log-report");
   assert.match(lab.explanation, /Код не проверялся/);
+});
+
+test("Экзамен хранит выбор по ID, исчерпывает новые вопросы и сохраняется в копии", async () => {
+  const { examPool, makeQuestion, startExam, submitExam, EXAM_RETRY_MS } = await import("../src/examAttempt.ts");
+  const lesson = lessons.find((item) => item.id === "dns");
+  const [first] = examPool(lesson);
+  const second = makeQuestion("dns:exam:test", "Вторая проверка", ["Да", "Нет"], 0, "Контроль.");
+  const pool = [first, second];
+  const pending = startExam(undefined, pool, 10, "attempt-1", () => 0);
+  assert.notDeepEqual(pending.order, first.options.map((option) => option.id));
+  assert.equal(startExam(pending, pool, 20, "another"), pending);
+  const wrong = first.options.find((option) => option.id !== first.correct).id;
+  const failed = submitExam(pending, pool, pending.id, wrong, 20);
+  assert.equal(submitExam(failed, pool, pending.id, first.correct, 21), failed);
+  assert.equal(failed.answer, wrong);
+  const renewed = startExam(failed, pool, 22, "attempt-2");
+  assert.equal(renewed.question, second.id);
+  assert.equal(submitExam(renewed, pool, pending.id, wrong, 23), renewed);
+  const exhausted = submitExam(renewed, pool, renewed.id, second.options[1].id, 23);
+  assert.equal(exhausted.retryAt, 23 + EXAM_RETRY_MS);
+  assert.equal(startExam(exhausted, pool, 24, "too-soon"), exhausted);
+  const profile = { ...recruit, exams: { dns: exhausted } };
+  assert.deepEqual(decode(JSON.stringify(profile)).exams, profile.exams);
+  assert.equal(decode(JSON.stringify(recruit)).exams, undefined);
+});
+
+test("У 17 тем маршрута минимум шесть вопросов, диагностика не повторяет урок", async () => {
+  const { routeQuestions } = await import("../src/routeQuestions.ts");
+  const { examPool } = await import("../src/examAttempt.ts");
+  assert.equal(Object.keys(routeQuestions).length, 17);
+  for (const id of Object.keys(routeQuestions)) {
+    const lesson = lessons.find((item) => item.id === id);
+    const exams = examPool(lesson).map((question) => question.prompt);
+    const first = questionsFor(lesson);
+    const retry = questionsFor(lesson, true);
+    const check = [...first, ...retry].map((question) => question.prompt);
+    assert.equal(new Set(check).size, 4, id);
+    assert.ok(new Set([lesson.exercise, ...exams, ...check]).size >= 6, id);
+    for (const prompt of check) assert.ok(![lesson.exercise, ...exams].includes(prompt), id);
+  }
+});
+
+test("OVR достигает 99, а пороги зависят от самостоятельной практики и повторения", async () => {
+  const { scoringLabs } = await import("../src/scoring.ts");
+  assert.equal(Object.keys(cards).length, lessons.length);
+  const completed = lessons.map((lesson) => lesson.id);
+  const labIds = scoringLabs.map((lab) => lab.id);
+  const at = (labs, retained) => ({
+    ...recruit,
+    completed,
+    labBadges: labIds.slice(0, labs),
+    reviews: Object.fromEntries(completed.slice(0, retained).map((id) => [id, { due: 0, attempts: 2, streak: 2 }])),
+  });
+  assert.equal(ratings(recruit).ovr, 0);
+  assert.equal(ratings(at(0, 0)).ovr, 49);
+  assert.equal(ratings(at(6, 20)).ovr, 69);
+  assert.equal(ratings(at(15, 47)).limit.cap, 89);
+  assert.equal(ratings(at(12, 48)).limit, undefined);
+  const max = at(15, 80);
+  assert.equal(ratings(max).ovr, 99);
+  assert.equal(ratings(decode(JSON.stringify(max))).ovr, 99);
+  const historical = { at: 1, kind: "lesson", subject: "DNS", passed: true, errors: 0, ovr: 8 };
+  assert.deepEqual(decode(JSON.stringify({ ...recruit, activity: [historical] })).activity, [historical]);
 });
