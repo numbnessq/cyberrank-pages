@@ -408,3 +408,30 @@ test("Отчёт Python принимает любой порядок ключе�
   assert.deepEqual(checkInputLab(lab, ['{"invalid_lines":2,"denied_total":3,"denied_by_user":{"lee":1,"ira":2}}']), [true]);
   assert.deepEqual(checkInputLab(lab, ['{"invalid_lines":"2","denied_total":3,"denied_by_user":{"lee":1,"ira":2}}']), [false]);
 });
+
+test("Текст учебных вариантов использует проверяемый синтаксис и раскрывает KEV", () => {
+  const rights = lessons.find((lesson) => lesson.id === "rights");
+  assert.ok(rights.choices.every((option) => /^[-rwx]{10}$/.test(option)));
+  const json = lessons.find((lesson) => lesson.id === "json");
+  assert.deepEqual(json.choices.map((option) => JSON.parse(option)), ["false", 0, false]);
+  assert.ok(lessonStudy.json.some((line) => typeof line === "string" && line.includes('"false"')));
+  assert.match(lessonStudy.severity[0], /Known Exploited Vulnerabilities/);
+  assert.doesNotMatch(lessons.find((lesson) => lesson.id === "security-review-workflow").title, /Codex Security/);
+});
+
+test("В разборах меняется порядок выводов и действий при сохранении ключей", async () => {
+  const { arrangeCaseAnswers, cases } = await import("../src/casework.ts");
+  for (const exercise of cases) {
+    const mixed = arrangeCaseAnswers(exercise, () => 0);
+    const original = arrangeCaseAnswers(exercise, () => 0.999);
+    assert.notDeepEqual(mixed.conclusions, original.conclusions);
+    assert.notDeepEqual(mixed.followOptions, original.followOptions);
+    assert.deepEqual(mixed.conclusions.map(({ id }) => id).sort(), exercise.choices.map((_, id) => id));
+    assert.ok(mixed.followOptions.includes(exercise.check));
+  }
+});
+
+test("Практикум Python объявляет границы проверки реализации", () => {
+  const lab = inputLabs.find((item) => item.id === "python-log-report");
+  assert.match(lab.explanation, /Код не проверялся/);
+});

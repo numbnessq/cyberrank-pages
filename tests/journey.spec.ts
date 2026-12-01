@@ -238,7 +238,7 @@ test("Ревью политики, регрессия, Python и расшире�
   const report = page.getByRole("textbox", { name: "JSON-отчёт из терминала" });
   await report.fill('{"invalid_lines":2,"denied_total":3,"denied_by_user":{"lee":1,"ira":2}}');
   await report.press("Enter");
-  await expect(page.getByText("Практикум зачтён", { exact: true })).toBeVisible();
+  await expect(page.getByText("Отчёт зачтён · код проверяется отдельно", { exact: true })).toBeVisible();
 
   await page.goto("/#knowledge");
   await page.getByLabel("Найти в материалах").fill("300 сотрудников");

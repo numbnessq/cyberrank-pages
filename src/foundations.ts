@@ -78,7 +78,7 @@ export const foundations: Lesson[] = [
     correct: 1,
     feedback: "Проверяют структуру и количество элементов.",
     exam: "Схема ожидает логическое поле active. Какое значение подходит?",
-    choices: ["«false»", "0", "false"],
+    choices: ['"false"', "0", "false"],
     key: 2,
   },
 ];

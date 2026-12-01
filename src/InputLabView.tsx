@@ -75,7 +75,7 @@ export function InputLabView({ lab, credited, record }: {
         </button>
       </form>
       <p role="status">{status}</p>
-      {credited && <b>Практикум зачтён</b>}
+      {credited && <b>{lab.creditLabel ?? "Практикум зачтён"}</b>}
     </article>
   );
 }

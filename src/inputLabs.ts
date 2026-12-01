@@ -14,6 +14,7 @@ export type InputLab = {
   evidence: string;
   fields: InputField[];
   explanation: string;
+  creditLabel?: string;
   resources?: readonly { file: string; label: string }[];
 };
 
@@ -72,7 +73,8 @@ export const inputLabs: InputLab[] = [
       expected: '{"denied_by_user":{"ira":2,"lee":1},"denied_total":3,"invalid_lines":2}',
       hint: "Проверьте имена полей и типы значений. Учитывайте уникальные отказы входа, пропускайте пустые строки и отдельно считайте некорректные записи.",
     }],
-    explanation: "Сводка совпала с журналом. Для проверки реализации также запустите автотесты Python, где используются другие записи.",
+    explanation: "Отчёт проверен. Код не проверялся на сайте. Для проверки реализации запустите автотесты Python с другим набором записей.",
+    creditLabel: "Отчёт зачтён · код проверяется отдельно",
   },
 ];
 

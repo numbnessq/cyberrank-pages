@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { caseSolved, type CaseFile } from "./casework";
+import { arrangeCaseAnswers, caseSolved, type CaseFile } from "./casework";
 export function CaseView({
   c,
   credited,
@@ -13,7 +13,7 @@ export function CaseView({
     [conclusion, setConclusion] = useState(-1),
     [follow, setFollow] = useState(""),
     [status, setStatus] = useState("");
-  const followOptions = [c.wrongChecks[0], c.check, c.wrongChecks[1]];
+  const [{ conclusions, followOptions }] = useState(() => arrangeCaseAnswers(c));
   return (
     <article className="assessment">
       <small>{c.track} · Анализ свидетельств</small>
@@ -45,9 +45,9 @@ export function CaseView({
           onChange={(e) => setConclusion(+e.target.value)}
         >
           <option value={-1}>Выберите вывод</option>
-          {c.choices.map((s, i) => (
-            <option key={s} value={i}>
-              {s}
+          {conclusions.map(({ id, text }) => (
+            <option key={id} value={id}>
+              {text}
             </option>
           ))}
         </select>

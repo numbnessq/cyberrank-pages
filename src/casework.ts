@@ -56,6 +56,19 @@ export const cases = [
   },
 ];
 export type CaseFile = (typeof cases)[number];
+export function arrangeCaseAnswers(exercise: CaseFile, random = Math.random) {
+  function shuffle<T>(values: T[]): T[] {
+    for (let index = values.length - 1; index > 0; index--) {
+      const other = Math.floor(random() * (index + 1));
+      [values[index], values[other]] = [values[other], values[index]];
+    }
+    return values;
+  }
+  return {
+    conclusions: shuffle(exercise.choices.map((text, id) => ({ id, text }))),
+    followOptions: shuffle([...exercise.wrongChecks, exercise.check]),
+  };
+}
 export const caseSolved = (
   c: CaseFile,
   ids: number[],
