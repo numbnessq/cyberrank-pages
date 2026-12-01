@@ -1,5 +1,7 @@
 """CyberRank. Эталонные реализации для самопроверки после решения."""
 import argparse
+import base64
+import binascii
 import hashlib
 import hmac
 import io
@@ -144,6 +146,129 @@ def body_length(data):
     return {"declared": declared, "actual": actual, "consistent": declared == actual}
 
 
+def delivery_evidence(data):
+    known = dns_inventory(data["dns"])
+    receipts = set(data["receipts"])
+    report = {"mismatch": [], "confirmed": [], "incomplete": []}
+    for request in data["requests"]:
+        ip = ipaddress.ip_address(request["ip"]).compressed
+        if ip not in known.get(request["host"].lower(), []):
+            report["mismatch"].append(request["id"])
+        elif request["status"] == 200 and request["id"] in receipts:
+            report["confirmed"].append(request["id"])
+        else:
+            report["incomplete"].append(request["id"])
+    return {bucket: sorted(ids) for bucket, ids in report.items()}
+
+
+def group_members(data):
+    for line in data["entries"].splitlines():
+        fields = line.split(":")
+        if len(fields) == 4 and fields[0] == data["group"]:
+            return sorted(set(filter(None, fields[3].split(","))))
+    return []
+
+
+def listener_inventory(data):
+    buckets = {"loopback": set(), "other": set()}
+    for row in data.splitlines():
+        fields = row.split()
+        if fields and fields[0] == "LISTEN":
+            address, port = fields[3].rsplit(":", 1)
+            scope = "loopback" if ipaddress.ip_address(address.strip("[]")).is_loopback else "other"
+            buckets[scope].add(int(port))
+    return {scope: sorted(values) for scope, values in buckets.items()}
+
+
+def decode_token(data):
+    report = {}
+    for row in data:
+        try:
+            report[row["id"]] = base64.b64decode(row["encoded"], validate=True).decode("utf-8")
+        except (binascii.Error, ValueError):
+            report[row["id"]] = None
+    return report
+
+
+def strings_offsets(data):
+    return [
+        {"offset": match.start(), "text": match.group().decode("ascii")}
+        for match in re.finditer(rb"[\x20-\x7e]+", bytes.fromhex(data["blob"]))
+        if len(match.group()) >= data["min"]
+    ]
+
+
+def section_table(data):
+    blob = bytes.fromhex(data)
+    if len(blob) < 5 or blob[:4] != b"CRST":
+        return None
+    table_end = 5 + 4 * blob[4]
+    if table_end > len(blob):
+        return None
+    sections = sorted(struct.iter_unpack("<HH", blob[5:table_end]))
+    boundary = table_end
+    for offset, size in sections:
+        if not size or offset < boundary or offset + size > len(blob):
+            return None
+        boundary = offset + size
+    return [{"offset": offset, "size": size} for offset, size in sections]
+
+
+def log_rate(data):
+    groups = {}
+    for event in data["events"]:
+        if event["result"] == "denied":
+            start = event["minute"] // 5 * 5
+            groups.setdefault((start, event["account"]), set()).add(event["id"])
+    return [
+        {"start": start, "account": account, "count": len(ids)}
+        for (start, account), ids in sorted(groups.items()) if len(ids) >= data["threshold"]
+    ]
+
+
+def artifact_intake(data):
+    manifest = data["manifest"]
+    with zipfile.ZipFile(io.BytesIO(bytes.fromhex(data["archive"]))) as archive:
+        names = {item.filename for item in archive.infolist() if not item.is_dir()}
+        changed, verified = [], []
+        for name in sorted(names & manifest.keys()):
+            content = archive.read(name)
+            expected = manifest[name]
+            if len(content) == expected["size"] and hashlib.sha256(content).hexdigest() == expected["sha256"]:
+                verified.append(name)
+            else:
+                changed.append(name)
+    return {
+        "missing": sorted(manifest.keys() - names),
+        "unexpected": sorted(names - manifest.keys()),
+        "changed": changed,
+        "verified": verified,
+    }
+
+
+def identity_triage(data):
+    descendants = set(process_chain(data["process"]))
+    events = (json.loads(row) for row in data["events"].splitlines() if row.strip())
+    return timeline([
+        event for event in events
+        if event["pid"] in descendants and event["action"] == "login" and event["result"] == "denied"
+    ])
+
+
+def control_retest(data):
+    before = {item["id"]: item["actual"] for item in data["before"]}
+    after = {item["id"]: item["actual"] for item in data["after"]}
+    report = {}
+    for name, expected in data["policy"].items():
+        if name not in before or name not in after:
+            report[name] = "missing"
+        elif after[name] == expected:
+            report[name] = "stable" if before[name] == expected else "fixed"
+        else:
+            report[name] = "broken" if before[name] == expected else "open"
+    return report
+
+
 TASKS = {
     "auth-ids": auth_ids,
     "timeline": timeline,
@@ -157,6 +282,16 @@ TASKS = {
     "archive-index": archive_index,
     "process-chain": process_chain,
     "body-length": body_length,
+    "group-members": group_members,
+    "listener-inventory": listener_inventory,
+    "decode-token": decode_token,
+    "strings-offsets": strings_offsets,
+    "section-table": section_table,
+    "log-rate": log_rate,
+    "delivery-evidence": delivery_evidence,
+    "artifact-intake": artifact_intake,
+    "identity-triage": identity_triage,
+    "control-retest": control_retest,
 }
 
 

@@ -98,5 +98,82 @@
       }
     ]
   },
-  "body-length": "485454502f312e3120323030204f4b0d0a436f6e74656e742d4c656e6774683a20340d0a0d0ad191d0b6"
+  "body-length": "485454502f312e3120323030204f4b0d0a436f6e74656e742d4c656e6774683a20340d0a0d0ad191d0b6",
+  "group-members": {
+    "group": "audit",
+    "entries": "staff:x:50:lia\nbroken:audit\naudit:x:104:mo,ana,mo,\n"
+  },
+  "listener-inventory": "LISTEN 0 64 127.0.0.1:8080 0.0.0.0:*\nLISTEN 0 64 [::1]:8080 [::]:*\nLISTEN 0 64 0.0.0.0:80 0.0.0.0:*\nLISTEN 0 64 [::]:8080 [::]:*\nESTAB 0 0 192.0.2.3:50010 192.0.2.4:443",
+  "decode-token": [
+    {"id":"a","encoded":"0LXQttC4"},
+    {"id":"b","encoded":"aGk="},
+    {"id":"c","encoded":"a Gk="},
+    {"id":"d","encoded":"/w=="}
+  ],
+  "strings-offsets": {"blob":"0050524550004162207e80454e4421", "min":4},
+  "section-table": "4352535402100002000d0003006162636465",
+  "log-rate": {
+    "threshold": 2,
+    "events": [
+      {"id":"a","minute":4,"account":"ana","result":"denied"},
+      {"id":"b","minute":1,"account":"ana","result":"denied"},
+      {"id":"b","minute":1,"account":"ana","result":"denied"},
+      {"id":"c","minute":5,"account":"ana","result":"denied"},
+      {"id":"d","minute":5,"account":"ana","result":"allowed"},
+      {"id":"e","minute":6,"account":"bob","result":"denied"},
+      {"id":"f","minute":9,"account":"bob","result":"denied"}
+    ]
+  },
+  "delivery-evidence": {
+    "dns": "edge.test. 30 IN A 192.0.2.7\nedge.test. 30 IN AAAA 2001:db8::7",
+    "requests": [
+      {"id":"R4","host":"EDGE.test.","ip":"2001:0db8:0:0::7","status":200},
+      {"id":"R2","host":"edge.test.","ip":"192.0.2.7","status":202},
+      {"id":"R1","host":"edge.test.","ip":"192.0.2.11","status":200},
+      {"id":"R3","host":"edge.test.","ip":"192.0.2.7","status":200}
+    ],
+    "receipts": ["R4", "R2", "R1"]
+  },
+  "artifact-intake": {
+    "archive": "504b0304140000000000000021000000000000000000000000000600000061756469742f504b03041400000000000000210043bfa6a302000000020000001000000061756469742f6c6f67696e2e6a736f6e7b7d504b030414000000000000002100717b8c1403000000030000000b000000636170747572652e747874424144504b0304140000000000000021008316dc8c0100000001000000090000006e6f7465732e74787478504b010214001400000000000000210000000000000000000000000006000000000000000000000080010000000061756469742f504b010214001400000000000000210043bfa6a3020000000200000010000000000000000000000080012400000061756469742f6c6f67696e2e6a736f6e504b0102140014000000000000002100717b8c1403000000030000000b0000000000000000000000800154000000636170747572652e747874504b01021400140000000000000021008316dc8c01000000010000000900000000000000000000008001800000006e6f7465732e747874504b05060000000004000400e2000000a80000000000",
+    "manifest": {
+      "audit/login.json": {"size":2,"sha256":"44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a"},
+      "capture.txt": {"size":3,"sha256":"c79a4f748fb9d3b7d944cc1037977d40d3a3e56da9bbd6f6aa81f447b2cb7fc5"},
+      "timeline.txt": {"size":0,"sha256":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}
+    }
+  },
+  "identity-triage": {
+    "process": {
+      "root": 5,
+      "snapshot": [
+        {"pid":5,"ppid":1,"comm":"collector"},
+        {"pid":8,"ppid":5,"comm":"worker"},
+        {"pid":9,"ppid":8,"comm":"auth"},
+        {"pid":12,"ppid":1,"comm":"auth"}
+      ]
+    },
+    "events": "{\"id\":\"Z9\",\"pid\":9,\"action\":\"login\",\"result\":\"denied\",\"at\":\"2026-03-01T22:04:00Z\"}\n{\"id\":\"A8\",\"pid\":8,\"action\":\"login\",\"result\":\"denied\",\"at\":\"2026-03-02T01:03:00+03:00\"}\n{\"id\":\"SKIP\",\"pid\":12,\"action\":\"login\",\"result\":\"denied\",\"at\":\"2026-03-01T22:01:00Z\"}\n{\"id\":\"ROOT\",\"pid\":5,\"action\":\"login\",\"result\":\"denied\",\"at\":\"2026-03-01T22:01:00Z\"}"
+  },
+  "control-retest": {
+    "policy": {
+      "guest-read": "denied",
+      "owner-read": "allowed",
+      "revoked-session": "denied",
+      "audit-event": "recorded",
+      "backup-restore": "allowed"
+    },
+    "before": [
+      {"id":"guest-read","actual":"allowed"},
+      {"id":"owner-read","actual":"allowed"},
+      {"id":"revoked-session","actual":"allowed"},
+      {"id":"audit-event","actual":"skipped"},
+      {"id":"backup-restore","actual":"allowed"}
+    ],
+    "after": [
+      {"id":"guest-read","actual":"denied"},
+      {"id":"owner-read","actual":"allowed"},
+      {"id":"revoked-session","actual":"allowed"},
+      {"id":"audit-event","actual":"recorded"}
+    ]
+  }
 }

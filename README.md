@@ -38,4 +38,4 @@
 
 Открытая лицензия для CyberRank пока не объявлена. Сведения о правах и обращениях к сопровождающему собраны в файле [RIGHTS.md](https://github.com/numbnessq/cyberrank-pages/blob/main/RIGHTS.md).
 
-В [локальных заданиях](https://numbnessq.github.io/cyberrank-pages/#local-practice) есть 12 задач на Python с входными данными и проверкой. [Матрица приёмки](docs/PENTEST_CTF_ACCEPTANCE.md) описывает проверенные навыки и состояние программы.
+В [локальных заданиях](https://numbnessq.github.io/cyberrank-pages/#local-practice) есть 18 самостоятельных задач на Python, три составных сценария и защитный разбор исправлений по журналам. [Личный CTF](https://numbnessq.github.io/cyberrank-pages/#ctf) предлагает три набора по шесть задач. [Матрица приёмки](docs/PENTEST_CTF_ACCEPTANCE.md) описывает проверенные навыки и покрытие.
