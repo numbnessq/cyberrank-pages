@@ -10,5 +10,7 @@
 | Хеш и HMAC | Чтение байтов, различия digest и MAC, тестовые векторы HMAC | [hashlib](https://docs.python.org/3/library/hashlib.html), [hmac](https://docs.python.org/3/library/hmac.html), [RFC 4231](https://www.rfc-editor.org/rfc/rfc4231) |
 | Время, заголовок, архив | UTC-смещение, порядок байтов, чтение метаданных ZIP | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339), [datetime](https://docs.python.org/3/library/datetime.html), [struct](https://docs.python.org/3/library/struct.html), [zipfile](https://docs.python.org/3/library/zipfile.html) |
 | Форматы и процессы | Сигнатура PNG и значения PID и PPID | [Спецификация PNG](https://www.w3.org/TR/PNG/), [Документация procps](https://man7.org/linux/man-pages/man1/ps.1.html) |
+| Десять тем MITRE ATT&CK | Тактики и платформы Enterprise, подтехники T1078, разделение стратегии и платформенных аналитик | [Enterprise Matrix](https://attack.mitre.org/matrices/enterprise/), [T1078](https://attack.mitre.org/techniques/T1078/), [Detection Strategies](https://attack.mitre.org/detectionstrategies/) |
+| Ввод Linux и двоичные данные | Явные участники в формате group, представление TCP-прослушивателей, Base64 и чтение чисел little-endian | [group(5)](https://man7.org/linux/man-pages/man5/group.5.html), [ss(8)](https://man7.org/linux/man-pages/man8/ss.8.html), [base64](https://docs.python.org/3/library/base64.html), [struct](https://docs.python.org/3/library/struct.html) |
 
 Сверка относится к перечисленным утверждениям. Полная редакторская проверка программы остаётся открытой.

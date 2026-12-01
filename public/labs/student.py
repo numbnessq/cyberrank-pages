@@ -52,6 +52,46 @@ def body_length(data):
     raise NotImplementedError("Сравните Content-Length с фактическим числом байтов")
 
 
+def delivery_evidence(data):
+    raise NotImplementedError("Сопоставьте DNS, HTTP и подтверждения приложения")
+
+
+def group_members(data):
+    raise NotImplementedError("Прочитайте список членов указанной группы")
+
+
+def listener_inventory(data):
+    raise NotImplementedError("Разнесите порты по видам локального адреса")
+
+
+def decode_token(data):
+    raise NotImplementedError("Декодируйте Base64 и проверьте UTF-8")
+
+
+def strings_offsets(data):
+    raise NotImplementedError("Найдите диапазоны печатных ASCII-байтов")
+
+
+def section_table(data):
+    raise NotImplementedError("Разберите и проверьте таблицу секций")
+
+
+def log_rate(data):
+    raise NotImplementedError("Подсчитайте уникальные отказы в окнах")
+
+
+def artifact_intake(data):
+    raise NotImplementedError("Сверьте состав и целостность содержимого архива")
+
+
+def identity_triage(data):
+    raise NotImplementedError("Отберите и упорядочьте отказы для потомков процесса")
+
+
+def control_retest(data):
+    raise NotImplementedError("Сопоставьте исходные и повторные проверки с политикой")
+
+
 TASKS = {
     "auth-ids": auth_ids,
     "timeline": timeline,
@@ -65,6 +105,16 @@ TASKS = {
     "archive-index": archive_index,
     "process-chain": process_chain,
     "body-length": body_length,
+    "group-members": group_members,
+    "listener-inventory": listener_inventory,
+    "decode-token": decode_token,
+    "strings-offsets": strings_offsets,
+    "section-table": section_table,
+    "log-rate": log_rate,
+    "delivery-evidence": delivery_evidence,
+    "artifact-intake": artifact_intake,
+    "identity-triage": identity_triage,
+    "control-retest": control_retest,
 }
 
 

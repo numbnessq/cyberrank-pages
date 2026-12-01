@@ -1,5 +1,6 @@
 """CyberRank. Запускает выбранную реализацию на основном и новом наборе."""
 import argparse
+import hashlib
 import io
 import json
 import subprocess
@@ -34,6 +35,16 @@ EXPECTED = {
     "archive-index": {"journal/note.txt": 4, "empty": 0},
     "process-chain": [12, 19, 57],
     "body-length": {"declared": 4, "actual": 4, "consistent": True},
+    "group-members": ["ana", "mo"],
+    "listener-inventory": {"loopback": [8080], "other": [80, 8080]},
+    "decode-token": {"a": "ежи", "b": "hi", "c": None, "d": None},
+    "strings-offsets": [{"offset": 1, "text": "PREP"}, {"offset": 6, "text": "Ab ~"}, {"offset": 11, "text": "END!"}],
+    "section-table": [{"offset": 13, "size": 3}, {"offset": 16, "size": 2}],
+    "log-rate": [{"start": 0, "account": "ana", "count": 2}, {"start": 5, "account": "bob", "count": 2}],
+    "delivery-evidence": {"mismatch": ["R1"], "confirmed": ["R4"], "incomplete": ["R2", "R3"]},
+    "artifact-intake": {"missing": ["timeline.txt"], "unexpected": ["notes.txt"], "changed": ["capture.txt"], "verified": ["audit/login.json"]},
+    "identity-triage": ["A8", "Z9"],
+    "control-retest": {"guest-read": "fixed", "owner-read": "stable", "revoked-session": "open", "audit-event": "fixed", "backup-restore": "missing"},
 }
 VARIATIONS = {
     "auth-ids": [
@@ -83,6 +94,66 @@ VARIATIONS = {
         ((b"HTTP/1.1 200 OK\r\ncontent-LENGTH: 2\r\n\r\n" + "ёж".encode("utf-8")).hex(), {"declared": 2, "actual": 4, "consistent": False}),
         (b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n".hex(), {"declared": 0, "actual": 0, "consistent": True}),
     ],
+    "group-members": [
+        ({"group": "logs", "entries": "log:x:1:no\nlogs:x:2:b,a,z"}, ["a", "b", "z"]),
+        ({"group": "logs", "entries": "Logs:x:1:other\nlogs:x:2"}, []),
+    ],
+    "listener-inventory": [
+        ("LISTEN 0 64 127.0.0.2:53 0.0.0.0:*\nLISTEN 0 64 [2001:db8::5]:443 [::]:*", {"loopback": [53], "other": [443]}),
+        ("ESTAB 0 0 192.0.2.5:9 192.0.2.1:99", {"loopback": [], "other": []}),
+    ],
+    "decode-token": [
+        ([{"id": "empty", "encoded": ""}, {"id": "truncated", "encoded": "aGk"}, {"id": "valid", "encoded": "YQ=="}],
+         {"empty": "", "truncated": None, "valid": "a"}),
+    ],
+    "strings-offsets": [
+        ({"blob": "0041420041427f43", "min": 2}, [{"offset": 1, "text": "AB"}, {"offset": 4, "text": "AB"}]),
+        ({"blob": "00ff007f", "min": 1}, []),
+    ],
+    "section-table": [
+        ("43525354020d0003000f0002006162636465", None),
+        ("43525354010a00000000", None),
+        ("43525354010a00", None),
+        ("4352535400", []),
+    ],
+    "log-rate": [
+        ({"threshold": 2, "events": [
+            {"id": "a", "minute": 4, "account": "x", "result": "denied"},
+            {"id": "a", "minute": 4, "account": "x", "result": "denied"},
+            {"id": "b", "minute": 5, "account": "x", "result": "denied"},
+        ]}, []),
+        ({"threshold": 1, "events": [
+            {"id": "a", "minute": 0, "account": "z", "result": "denied"},
+            {"id": "a", "minute": 0, "account": "b", "result": "denied"},
+        ]}, [{"start": 0, "account": "b", "count": 1}, {"start": 0, "account": "z", "count": 1}]),
+    ],
+    "delivery-evidence": [
+        ({"dns": "", "requests": [{"id": "Q", "host": "missing.test.", "ip": "192.0.2.9", "status": 200}], "receipts": ["Q"]},
+         {"mismatch": ["Q"], "confirmed": [], "incomplete": []}),
+        ({"dns": "host.test. 2 IN A 192.0.2.9", "requests": [
+            {"id": "R6", "host": "host.test.", "ip": "192.0.2.9", "status": 200},
+            {"id": "R2", "host": "host.test.", "ip": "192.0.2.9", "status": 200},
+        ], "receipts": ["R2", "R6"]}, {"mismatch": [], "confirmed": ["R2", "R6"], "incomplete": []}),
+    ],
+    "artifact-intake": [
+        ({"archive": make_zip([]), "manifest": {"expected": {"size": 0, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}}},
+         {"missing": ["expected"], "unexpected": [], "changed": [], "verified": []}),
+        ({"archive": make_zip([("dir/", b""), ("a", b"")]), "manifest": {"a": {"size": 1, "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"}}},
+         {"missing": [], "unexpected": [], "changed": ["a"], "verified": []}),
+    ],
+    "identity-triage": [
+        ({"process": {"root": 10, "snapshot": [{"pid": 8, "ppid": 10, "comm": "auth"}]}, "events": NORMAL["identity-triage"]["events"]}, []),
+        ({"process": NORMAL["identity-triage"]["process"], "events": "\n".join(
+            json.dumps({"id": name, "pid": 9, "action": action, "result": result, "at": "2026-03-01T22:00:00Z"})
+            for name, action, result in [("Z", "login", "denied"), ("A", "login", "denied"), ("X", "logout", "denied"), ("Y", "login", "allowed")]
+        )}, ["A", "Z"]),
+    ],
+    "control-retest": [
+        ({"policy": {"publish": "denied"}, "before": [{"id": "publish", "actual": "denied"}],
+          "after": [{"id": "publish", "actual": "allowed"}, {"id": "ignored", "actual": "allowed"}]}, {"publish": "broken"}),
+        ({"policy": {"read": "allowed", "write": "denied"}, "before": [],
+          "after": [{"id": "read", "actual": "allowed"}]}, {"read": "missing", "write": "missing"}),
+    ],
 }
 
 
@@ -108,15 +179,26 @@ def verify(task, module, temp):
     return True
 
 
+def flag_for(task):
+    result = json.dumps(EXPECTED[task], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+    digest = hashlib.sha256(f"cyberrank-v1:{task}:{result}".encode()).hexdigest()
+    return f"CR{{{digest[:20]}}}"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Проверка решения CyberRank")
     parser.add_argument("task", choices=[*NORMAL, "all"])
     parser.add_argument("--module", choices=["student", "reference"], default="student")
+    parser.add_argument("--flag", action="store_true", help="Показать флаг после успешной проверки одного решения")
     args = parser.parse_args()
+    if args.flag and (args.task == "all" or args.module != "student"):
+        parser.error("--flag требует одно задание и реализацию student")
     with tempfile.TemporaryDirectory(prefix="cyberrank-lab-") as directory:
         temp = Path(directory) / "input.json"
         tasks = list(NORMAL) if args.task == "all" else [args.task]
         all_passed = all([verify(task, args.module, temp) for task in tasks])
+    if all_passed and args.flag:
+        print(flag_for(args.task))
     return 0 if all_passed else 1
 
 

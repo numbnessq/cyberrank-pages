@@ -8,6 +8,13 @@ const files = [
   ["check.py", "Проверка решений"],
   ["README.md", "Инструкция Windows и Linux"],
 ];
+export const practiceFolder = import.meta.env.BASE_URL + "labs/";
+
+export function PracticeFiles() {
+  return <ul className="lab-resources" aria-label="Стартовые файлы Python">
+    {files.map(([file, label]) => <li key={file}><a className="action-link" href={practiceFolder + file} download>{label}</a></li>)}
+  </ul>;
+}
 
 export function LocalPractice() {
   const [category, setCategory] = useState("");
@@ -15,14 +22,13 @@ export function LocalPractice() {
   const categories = [...new Set(localPractice.map((exercise) => exercise.category))];
   const levels = [...new Set(localPractice.map((exercise) => exercise.level))];
   const visible = localPractice.filter((exercise) => (!category || exercise.category === category) && (!level || exercise.level === level));
-  const folder = import.meta.env.BASE_URL + "labs/";
+  const folder = practiceFolder;
   return (
     <article className="assessment input-lab">
       <h2>Локальные задания на Python</h2>
       <p>Напишите функцию и запустите проверку на нескольких наборах данных. Сайт показывает условия и файлы, локальные результаты ведутся отдельно от OVR.</p>
-      <ul className="lab-resources" aria-label="Стартовые файлы Python">
-        {files.map(([file, label]) => <li key={file}><a className="action-link" href={folder + file} download>{label}</a></li>)}
-      </ul>
+      <a className="action-link" href="#ctf">Открыть личный CTF</a>
+      <PracticeFiles />
       <div className="practice-filters">
         <label className="case-field">Категория
           <select value={category} onChange={(event) => setCategory(event.target.value)}>
@@ -46,6 +52,9 @@ export function LocalPractice() {
             <p><a className="action-link" href={"#" + exercise.lesson}>Открыть связанный урок</a></p>
             <p>Функция <code>{exercise.fn}</code> в <code>student.py</code>.</p>
             <pre className="lab-evidence"><code>{["py student.py " + exercise.id, "py check.py " + exercise.id].join("\n")}</code></pre>
+            {exercise.category === "Составные сценарии" && (
+              <p><a className="action-link" href={folder + "README.md"} download>Скачать шаблон разбора</a></p>
+            )}
             {exercise.hints.map((hint, index) => (
               <details key={hint}><summary>Подсказка {index + 1}</summary><p>{hint}</p></details>
             ))}

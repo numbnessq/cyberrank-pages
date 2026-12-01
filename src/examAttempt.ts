@@ -1,5 +1,5 @@
 import type { Lesson } from "./course.ts";
-import { routeProbe, routeQuestions } from "./routeQuestions.ts";
+import { questionBank, routeProbe } from "./routeQuestions.ts";
 
 export type ExamQuestion = {
   id: string;
@@ -21,7 +21,7 @@ export type ExamAttempt = {
 
 export const EXAM_RETRY_MS = 5 * 60 * 1000;
 
-function optionId(text: string) {
+export function optionId(text: string) {
   let hash = 2166136261;
   for (let index = 0; index < text.length; index++) {
     hash = Math.imul(hash ^ text.charCodeAt(index), 16777619);
@@ -49,7 +49,7 @@ export function examPool(lesson: Lesson): ExamQuestion[] {
     lesson.key,
     lesson.intro,
   );
-  const extra = routeQuestions[lesson.id]?.exam ?? [];
+  const extra = questionBank[lesson.id]?.exam ?? [];
   return [primary, ...extra.map((item, index) => {
     const probe = routeProbe(item, index);
     return makeQuestion(lesson.id + ":exam:" + (index + 2), probe.prompt, probe.choices, probe.key, probe.why);

@@ -109,6 +109,8 @@ export function removeModule(lib: Library, id: string): Library {
     throw Error("По этому модулю сохранён прогресс.");
   if (lib.modules.some((l) => l.requires === id))
     throw Error("От этого модуля зависят другие занятия.");
+  if (lib.profile.placementSession?.topics.some((topic) => topic.id === id))
+    throw Error("Модуль используется в диагностике. Сбросьте попытку в разделе «Экзамены» перед удалением.");
   const modules = lib.modules.filter((l) => l.id !== id);
   if (!lib.profile.exams?.[id]) return { ...lib, modules };
   const exams = { ...lib.profile.exams };

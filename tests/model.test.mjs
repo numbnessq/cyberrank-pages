@@ -462,11 +462,12 @@ test("Экзамен хранит выбор по ID, исчерпывает н�
   assert.equal(decode(JSON.stringify(recruit)).exams, undefined);
 });
 
-test("У 17 тем маршрута минимум шесть вопросов, диагностика не повторяет урок", async () => {
-  const { routeQuestions } = await import("../src/routeQuestions.ts");
+test("У 27 тем минимум шесть вопросов, диагностика не повторяет урок, все темы ATT&CK покрыты", async () => {
+  const { questionBank } = await import("../src/routeQuestions.ts");
   const { examPool } = await import("../src/examAttempt.ts");
-  assert.equal(Object.keys(routeQuestions).length, 17);
-  for (const id of Object.keys(routeQuestions)) {
+  assert.equal(Object.keys(questionBank).length, 27);
+  assert.ok(attackLessons.every((lesson) => questionBank[lesson.id]));
+  for (const id of Object.keys(questionBank)) {
     const lesson = lessons.find((item) => item.id === id);
     const exams = examPool(lesson).map((question) => question.prompt);
     const first = questionsFor(lesson);
@@ -475,7 +476,58 @@ test("У 17 тем маршрута минимум шесть вопросов, 
     assert.equal(new Set(check).size, 4, id);
     assert.ok(new Set([lesson.exercise, ...exams, ...check]).size >= 6, id);
     for (const prompt of check) assert.ok(![lesson.exercise, ...exams].includes(prompt), id);
+    for (const q of [...first, ...retry]) assert.equal(new Set(q.choices).size, q.choices.length, id);
   }
+});
+
+test("Резервная копия хранит диагностику, а устаревшие ответы не дают второй зачёт", async () => {
+  const { startPlacement, submitPlacement, placementCursor } = await import("../src/placementSession.ts");
+  const started = startPlacement(recruit, lessons, ["dns", "dns", "tcp"], "placement-1");
+  const first = placementCursor(started.placementSession, lessons);
+  assert.equal(first.status, "question");
+  assert.equal(first.topic.id, "dns");
+  const mid = submitPlacement(started, lessons, "placement-1", 0, first.question.correct, 1000);
+  assert.deepEqual(decode(JSON.stringify(mid)), mid);
+  assert.equal(submitPlacement(mid, lessons, "placement-1", 0, null, 1000), mid);
+  assert.equal(submitPlacement(mid, lessons, "placement-2", 1, null, 1000), mid);
+  const second = placementCursor(mid.placementSession, lessons);
+  assert.equal(submitPlacement(mid, lessons, "placement-1", 1, "wrong-id", 1000), mid);
+  const passed = submitPlacement(mid, lessons, "placement-1", 1, second.question.correct, 1000);
+  assert.deepEqual(passed.completed, ["dns"]);
+  assert.equal(passed.activity.length, 1);
+  assert.equal(placementCursor(passed.placementSession, lessons).topic.id, "tcp");
+  assert.equal(submitPlacement(passed, lessons, "placement-1", 1, null, 1000), passed);
+});
+
+test("Личный CTF: 18 уникальных задач, ограничение повторов, истечение, пауза и блокировка после разбора", async () => {
+  const { ctfSets, ctfElapsed, ctfFinished, ctfPoints, contestMs, updateCtf } = await import("../src/ctf.ts");
+  const { ctfFlagDigests } = await import("../src/ctfFlagDigests.ts");
+  const { localPractice } = await import("../src/localPracticeData.ts");
+  const ids = Object.values(ctfSets).flatMap((set) => set.tasks);
+  assert.equal(new Set(ids).size, 18);
+  assert.ok(ids.every((id) => localPractice.some((item) => item.id === id) && /^[a-f0-9]{64}$/.test(ctfFlagDigests[id])));
+  const run = (runs, mode, action) => updateCtf(runs, "evidence", mode, action);
+  const started = run({}, "contest", { kind: "start", now: 1000 });
+  assert.equal(run(started, "contest", { kind: "pause", now: 2000 }), started);
+  assert.equal(run(started, "contest", { kind: "reveal", now: 2000 }), started);
+  const bad = run(started, "contest", { kind: "answer", now: 2000, task: "auth-ids", digest: "wrong" });
+  const valid = { kind: "answer", task: "auth-ids", digest: ctfFlagDigests["auth-ids"] };
+  assert.equal(run(bad, "contest", { ...valid, now: 2001 }), bad);
+  const helped = run(bad, "contest", { kind: "hint", now: 3000, task: "auth-ids" });
+  const solved = run(helped, "contest", { ...valid, now: 10000 });
+  assert.equal(ctfPoints(solved["evidence:contest"]), 75);
+  assert.equal(run(solved, "contest", { ...valid, now: 10001 }), solved);
+  assert.equal(ctfFinished(solved["evidence:contest"], "contest", 1000 + contestMs), true);
+  assert.equal(run(solved, "contest", { ...valid, now: 1000 + contestMs, task: "file-types" }), solved);
+  assert.deepEqual(decode(JSON.stringify({ ...recruit, ctf: solved })).ctf, solved);
+  let practice = run({}, "practice", { kind: "start", now: 1000 });
+  practice = run(practice, "practice", { kind: "pause", now: 2000 });
+  assert.equal(ctfElapsed(practice["evidence:practice"], 9000), 1000);
+  practice = run(practice, "practice", { kind: "resume", now: 9000 });
+  assert.equal(ctfElapsed(practice["evidence:practice"], 10000), 2000);
+  practice = run(practice, "practice", { kind: "finish", now: 11000 });
+  practice = run(practice, "practice", { kind: "reveal", now: 12000 });
+  assert.equal(run(practice, "contest", { kind: "start", now: 13000 }), practice);
 });
 
 test("OVR достигает 99, а пороги зависят от самостоятельной практики и повторения", async () => {

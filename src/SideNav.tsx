@@ -23,6 +23,7 @@ export const pages = [
   ["tree", "Дерево навыков", Waypoints],
   ["academy", "Академия", BookOpen],
   ["labs", "Лаборатории", FlaskConical],
+  ["ctf", "Личный CTF", Flag],
   ["exams", "Экзамены", GraduationCap],
   ["challenges", "Испытания", Flag],
   ["attack", "MITRE ATT&CK", Waypoints],

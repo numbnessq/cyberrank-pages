@@ -1,5 +1,7 @@
+import { attackQuestions } from "./attackQuestions.ts";
+
 type Item = readonly [prompt: string, right: string, wrong1: string, wrong2: string, why: string];
-type RouteQuestions = { exam: readonly [Item, Item]; diagnostic: readonly Item[] };
+export type TopicQuestions = { exam: readonly [Item, Item]; diagnostic: readonly Item[] };
 
 export function routeProbe([prompt, right, wrong1, wrong2, why]: Item, index: number) {
   const choices = [wrong1, wrong2];
@@ -8,7 +10,7 @@ export function routeProbe([prompt, right, wrong1, wrong2, why]: Item, index: nu
   return { prompt, choices, key, why };
 }
 
-export const routeQuestions: Readonly<Partial<Record<string, RouteQuestions>>> = {
+export const routeQuestions: Readonly<Partial<Record<string, TopicQuestions>>> = {
   dns: {
     exam: [
       ["Запись A отсутствует, но ответ содержит AAAA. Какой адрес из неё берёт клиент?", "IPv6", "IPv4", "MAC", "AAAA содержит IPv6. Для IPv4 используется A."],
@@ -193,4 +195,9 @@ export const routeQuestions: Readonly<Partial<Record<string, RouteQuestions>>> =
       ["Три роли тестировали на разных документах. Что мешает сравнить результаты?", "Различается проверяемый объект", "Роли напечатаны в разном порядке", "В журнале разные метки запуска", "Для контроля принадлежности важны сопоставимые условия."],
     ],
   },
+};
+
+export const questionBank: Readonly<Partial<Record<string, TopicQuestions>>> = {
+  ...routeQuestions,
+  ...attackQuestions,
 };

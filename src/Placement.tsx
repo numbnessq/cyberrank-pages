@@ -1,89 +1,54 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Check, Compass, Flag } from "lucide-react";
-import type { Lesson } from "./course";
 import { useCatalog } from "./Catalog";
-import { questionsFor } from "./assessmentModel";
 import type { Profile } from "./model";
-type Round = { id: string; answers: number[] };
-function mixedIndexes(length: number) {
-  const values = Array.from({ length }, (_, index) => index);
-  for (let index = values.length - 1; index > 0; index--) {
-    const other = Math.floor(Math.random() * (index + 1));
-    [values[index], values[other]] = [values[other], values[index]];
-  }
-  return values;
-}
+import { placementCursor, placementQuestions, savedPlacementQuestions } from "./placementSession";
+
 export function Placement({
   p,
-  enrol,
-  credit,
+  routeIds,
+  begin,
+  submit,
+  reset,
 }: {
   p: Profile;
-  enrol: () => void;
-  credit: (
-    lesson: Lesson,
-    answers: number[],
-    alternate: boolean,
-  ) => Promise<boolean>;
+  routeIds?: string[];
+  begin: (ids: string[]) => Promise<void>;
+  submit: (id: string, position: number, answer: string | null) => Promise<void>;
+  reset: (id: string) => Promise<void>;
 }) {
   const lessons = useCatalog();
-  const [queue, setQueue] = useState<{ lesson: Lesson; alternate: boolean; order: number[][] }[]>(
-      [],
-    ),
-    [rounds, setRounds] = useState<Round[]>([]),
-    [answers, setAnswers] = useState<number[]>([]),
-    [busy, setBusy] = useState(false);
-  const pending = lessons.filter((l) => !p.completed.includes(l.id));
-  const entry = queue[rounds.length],
-    id = entry?.lesson.id,
-    l = entry?.lesson,
-    questions = entry ? questionsFor(entry.lesson, entry.alternate) : [];
-  const index = answers.length,
-    q = id && p.name ? questions[index] : undefined;
-  function begin(ids: string[]) {
-    setQueue(
-      ids.map((id) => {
-        const lesson = lessons.find((l) => l.id === id)!;
-        const alternate = !!(
-            (p.activity || []).filter(
-              (a) => a.kind === "placement" && a.subject === lesson.title,
-            ).length % 2
-        );
-        return { lesson, alternate, order: questionsFor(lesson, alternate).map((q) => mixedIndexes(q.choices.length)) };
-      }),
-    );
-    if (!p.name) enrol();
-  }
-  async function answer(i: number) {
-    if (busy || !q || !entry) return;
-    const updated = [...answers, i];
-    if (updated.length < questions.length) {
-      setAnswers(updated);
-      return;
-    }
+  const [busy, setBusy] = useState(false);
+  const submitting = useRef(false);
+  const scope = routeIds ? lessons.filter((lesson) => routeIds.includes(lesson.id)) : lessons;
+  const pending = scope.filter((lesson) => !p.completed.includes(lesson.id));
+  const session = p.placementSession;
+  const cursor = session && placementCursor(session, lessons);
+  const current = cursor?.status === "question" ? cursor : undefined;
+  async function run(action: () => Promise<void>) {
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     try {
-      if (!(await credit(entry.lesson, updated, entry.alternate))) return;
-      setRounds([...rounds, { id, answers: updated }]);
-      setAnswers([]);
+      await action();
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
+  const answer = (id: string | null) => {
+    if (session) void run(() => submit(session.id, session.answers.length, id));
+  };
   return (
     <article className="assessment">
       <div className="assessment-symbol">
         <Compass />
       </div>
-      <small>Экзамены · Входная диагностика</small>
+      <small>{routeIds ? "Пентест и CTF" : "Экзамены"} · Входная диагностика</small>
       <h1>
-        {q
-          ? l!.title
-          : queue.length && p.name
-            ? "Результат диагностики"
-            : "Что вы уже знаете?"}
+        {current?.lesson.title ?? (session ? "Результат диагностики" : "Что вы уже знаете?")}
       </h1>
-      {!queue.length || !p.name ? (
+      {!session ? (
         <>
           <p>
             Подтвердите знакомые темы и пропустите соответствующие уроки. Для
@@ -93,7 +58,8 @@ export function Placement({
           {pending.length ? (
             <button
               className="primary"
-              onClick={() => begin(pending.map((l) => l.id))}
+              disabled={busy}
+              onClick={() => void run(() => begin(pending.map((lesson) => lesson.id)))}
             >
               {"Начать диагностику"}
             </button>
@@ -109,7 +75,7 @@ export function Placement({
             </p>
           )}
           <div className="exam-list">
-            {lessons.map((l) => (
+            {scope.map((l) => (
               <div key={l.id}>
                 <b>{l.title}</b>
                 {p.completed.includes(l.id) ? (
@@ -117,7 +83,8 @@ export function Placement({
                 ) : (
                   <button
                     aria-label={"Проверить только: " + l.title}
-                    onClick={() => begin([l.id])}
+                    disabled={busy}
+                    onClick={() => void run(() => begin([l.id]))}
                   >
                     Проверить
                   </button>
@@ -126,48 +93,59 @@ export function Placement({
             ))}
           </div>
         </>
-      ) : q ? (
+      ) : current ? (
         <>
-          <p>
-            Тема {rounds.length + 1} из {queue.length} · Вопрос {index + 1} из{" "}
-            {questions.length}
+          <p aria-live="polite">
+            Тема {current.topicIndex + 1} из {session.topics.length} · Вопрос {current.questionIndex + 1} из{" "}
+            {current.questions.length}
           </p>
           <progress
             aria-label="Ход диагностики"
-            value={rounds.length * 2 + index}
-            max={queue.length * 2}
+            value={session.answers.length}
+            max={session.topics.length * 2}
           />
-          <h2>{q.prompt}</h2>
+          <h2>{current.question.prompt}</h2>
           <div className="options">
-            {entry.order[index].map((i) => (
-              <button key={i} disabled={busy} onClick={() => answer(i)}>
-                {q.choices[i]}
+            {current.order.map((id) => (
+              <button key={id} disabled={busy} onClick={() => answer(id)}>
+                {current.question.options.find((option) => option.id === id)?.text}
               </button>
             ))}
-            <button disabled={busy} onClick={() => answer(-1)}>
+            <button disabled={busy} onClick={() => answer(null)}>
               Пока не знаю
             </button>
           </div>
+          <p className="study-context">Можно выйти и продолжить с этого вопроса.</p>
+          <button type="button" className="secondary" disabled={busy} onClick={() => void run(() => reset(session.id))}>
+            Прервать диагностику
+          </button>
         </>
       ) : (
         <>
+          {cursor?.status === "changed" && <p role="status">Вопросы изменились. Можно начать новую диагностику.</p>}
           <p>Подтверждённые темы уже учтены в карточке и учебном маршруте.</p>
-          {rounds.map((r, idx) => (
-            <section className="review-round" key={r.id}>
-              <h2>{queue[idx].lesson.title}</h2>
+          {session.topics.slice(0, Math.floor(session.answers.length / 2)).map((topic, index) => {
+            const lesson = lessons.find((item) => item.id === topic.id);
+            if (!lesson) return null;
+            const questions = placementQuestions(lesson, topic.alternate);
+            return <section className="review-round" key={topic.id}>
+              <h2>{lesson.title}</h2>
               <b>
-                {p.completed.includes(r.id)
+                {p.completed.includes(topic.id)
                   ? "Зачтено"
                   : "Рекомендуем пройти урок"}
               </b>
-              {questionsFor(queue[idx].lesson, queue[idx].alternate).map(
-                (probe, i) =>
-                  r.answers[i] === probe.key ? null : (
-                    <p key={i}>{probe.why}</p>
+              {savedPlacementQuestions(topic, questions) && questions.map(
+                (question, i) =>
+                  session.answers[index * 2 + i] === question.correct ? null : (
+                    <p key={question.id}>{question.explanation}</p>
                   ),
               )}
-            </section>
-          ))}
+            </section>;
+          })}
+          <button type="button" className="secondary" disabled={busy} onClick={() => void run(() => reset(session.id))}>
+            Новая диагностика
+          </button>{" "}
           <a className="action-link" href="#academy">
             <Flag size={16} /> Открыть Академию
           </a>

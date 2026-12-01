@@ -145,6 +145,8 @@ test("Первый запуск диагностики и отрицательн
     .click();
   await expect(page.getByText("Рекомендуем пройти урок")).toBeVisible();
   await page.reload();
+  await expect(page.getByText("Рекомендуем пройти урок")).toBeVisible();
+  await page.getByRole("button", { name: "Новая диагностика" }).click();
   await expect(
     page.getByRole("button", { name: "Проверить только: Как работает DNS" }),
   ).toBeVisible();
@@ -267,6 +269,8 @@ test("Полный входной тест засчитывает все тем�
   ).toBeVisible();
   await expect(page.locator(".review-round")).toHaveCount(lessons.length);
   await page.reload();
+  await expect(page.locator(".review-round")).toHaveCount(lessons.length);
+  await page.getByRole("button", { name: "Новая диагностика" }).click();
   await expect(page.getByText("Все вводные темы зачтены.")).toBeVisible();
   await page.goto("/#stats");
   await expect(page.locator(".activity li")).toHaveCount(lessons.length);
@@ -451,3 +455,35 @@ for (const [width, height] of [
       page.getByRole("link", { name: "Карточка MITRE" }),
     ).toHaveAttribute("href", "https://attack.mitre.org/tactics/TA0112/");
   });
+test("Входная диагностика сохраняет начатый вопрос и не принимает ответ из устаревшей вкладки", async ({ page, context }) => {
+  await page.addInitScript(() => localStorage.setItem(
+    "cyberrank.profile.v1",
+    JSON.stringify({ version: 1, name: "Атлас", completed: [] }),
+  ));
+  await page.goto("/#exams");
+  await page.getByRole("button", { name: /Проверить только: Как работает DNS/ }).click();
+  await expect(page.getByText(/Вопрос 1 из 2/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Вопрос 1 из 2/)).toBeVisible();
+  const second = await context.newPage();
+  await second.addInitScript(() => window.addEventListener("storage", (e) => e.stopImmediatePropagation()));
+  await second.goto("/#exams");
+  await expect(second.getByText(/Вопрос 1 из 2/)).toBeVisible();
+  await page.getByRole("button", { name: "Пока не знаю" }).click();
+  await expect(page.getByText(/Вопрос 2 из 2/)).toBeVisible();
+  await second.getByRole("button", { name: "Пока не знаю" }).click();
+  await expect(second.getByText(/Вопрос 2 из 2/)).toBeVisible();
+  await expect(page.getByText(/Вопрос 2 из 2/)).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/Вопрос 2 из 2/)).toBeVisible();
+  await page.getByRole("button", { name: "Пока не знаю" }).click();
+  await expect(page.getByRole("heading", { name: "Результат диагностики" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Результат диагностики" })).toBeVisible();
+  await page.getByRole("button", { name: "Новая диагностика" }).click();
+  await expect(page.getByRole("heading", { name: "Что вы уже знаете?" })).toBeVisible();
+  await page.goto("/#route-exams");
+  await expect(page.getByRole("button", { name: /Проверить только:/ })).toHaveCount(17);
+  await page.getByRole("button", { name: "Начать диагностику" }).click();
+  await expect(page.getByText(/Тема 1 из 17/)).toBeVisible();
+});

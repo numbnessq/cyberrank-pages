@@ -9,16 +9,20 @@ import { inputLabs } from "./inputLabs.ts";
 import { reviewLabs } from "./reviewLabs.ts";
 import { lessons } from "./course.ts";
 import { validExamAttempt, type ExamAttempt } from "./examAttempt.ts";
+import { validPlacement, type PlacementSession } from "./placementSession.ts";
+import { validCtf, type CtfRuns } from "./ctf.ts";
 export type Profile = {
   version: 1;
   name: string;
   completed: string[];
   specialization?: string;
   placement?: string[];
+  placementSession?: PlacementSession;
   labBadges?: string[];
   reviews?: Record<string, Review>;
   activity?: Attempt[];
   exams?: Record<string, ExamAttempt>;
+  ctf?: CtfRuns;
 };
 export const fresh = (): Profile => ({ version: 1, name: "", completed: [] });
 export const available = (requires: string | undefined, p: Profile) =>
@@ -106,6 +110,15 @@ export function decode(raw: string, catalog = lessons): Profile {
       throw Error("Некорректные данные экзамена.");
     }
     checked.exams = p.exams;
+  }
+  if (p.placementSession !== undefined) {
+    if (!checked.name || !validPlacement(p.placementSession, catalog))
+      throw Error("Некорректная попытка диагностики.");
+    checked.placementSession = p.placementSession;
+  }
+  if (p.ctf !== undefined) {
+    if (!checked.name || !validCtf(p.ctf)) throw Error("Некорректные данные CTF.");
+    checked.ctf = p.ctf;
   }
   return checked;
 }

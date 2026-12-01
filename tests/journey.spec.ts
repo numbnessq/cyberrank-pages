@@ -1,4 +1,52 @@
 import { test, expect } from "@playwright/test";
+import { createHash } from "node:crypto";
+
+test("Личный CTF сохраняет таймер и баллы, ограничивает повторы и открывает разбор после финиша", async ({ page }, info) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => localStorage.setItem("cyberrank.profile.v1",
+    JSON.stringify({ version: 1, name: "Атлас", completed: [] })));
+  await page.clock.install();
+  await page.goto("/#ctf");
+  await page.getByRole("button", { name: "Начать набор" }).click();
+  await expect(page.getByRole("navigation", { name: "Задачи набора" }).getByRole("button")).toHaveCount(6);
+  await expect(page.getByRole("button", { name: "Пауза" })).toHaveCount(0);
+  const flag = page.getByRole("textbox", { name: "Флаг" });
+  const verify = page.getByRole("button", { name: "Проверить флаг" });
+  await flag.fill("CR{00000000000000000000}");
+  await verify.click();
+  await expect(page.getByText("Флаг не подошёл.")).toBeVisible();
+  await expect(verify).toBeDisabled();
+  await page.getByRole("button", { name: "Открыть подсказку" }).click();
+  await expect(page.getByText(/Открыто подсказок 1 из 3/)).toBeVisible();
+  await page.clock.runFor(8500);
+  const digest = createHash("sha256").update('cyberrank-v1:auth-ids:["K1","K4"]').digest("hex");
+  await flag.fill("CR{" + digest.slice(0, 20) + "}");
+  await verify.press("Enter");
+  await expect(page.getByText(/1 \/ 6 · 75 баллов/)).toBeVisible();
+  await page.getByText("Мой разбор задачи", { exact: true }).click();
+  await page.getByLabel("Гипотеза").fill("В журнале есть повторная запись одного отказа.");
+  await page.getByRole("button", { name: "Сохранить разбор" }).click();
+  await expect(page.getByText("Разбор сохранён.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(/1 \/ 6 · 75 баллов/)).toBeVisible();
+  await page.getByText("Мой разбор задачи", { exact: true }).click();
+  await expect(page.getByLabel("Гипотеза")).toHaveValue("В журнале есть повторная запись одного отказа.");
+  await page.getByText("Мой разбор задачи", { exact: true }).click();
+  for (const [width, height] of [[360, 800], [390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath("ctf-" + width + ".png"), fullPage: true });
+  }
+  await expect(page.getByRole("button", { name: "Открыть разборы" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Завершить набор" }).click();
+  await page.getByRole("button", { name: "Открыть разборы" }).click();
+  await expect(page.getByRole("heading", { name: "Разбор" })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("ctf-result.png"), fullPage: true });
+  expect(errors).toEqual([]);
+});
 
 test("Ошибка на зачёте сохраняется при перезагрузке и во второй вкладке", async ({ page, context }) => {
   await page.addInitScript(() => localStorage.setItem(
@@ -243,15 +291,19 @@ test("Локальная практика: каталог, подсказки и
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/#local-practice");
   await expect(page.getByRole("heading", { name: "Локальные задания на Python" })).toBeVisible();
-  await expect(page.getByRole("status")).toContainText("12");
+  await expect(page.getByRole("status")).toContainText("22");
+  await page.getByLabel("Категория").selectOption("Составные сценарии");
+  await expect(page.getByRole("status")).toContainText("4");
+  await page.getByText("Сверить маршрут HTTP-доставки", { exact: true }).click();
+  await expect(page.getByRole("link", { name: "Скачать шаблон разбора" })).toHaveAttribute("href", /\/labs\/README\.md$/);
   await page.getByLabel("Категория").selectOption("Linux");
-  await expect(page.getByRole("status")).toContainText("2");
+  await expect(page.getByRole("status")).toContainText("3");
   await page.getByLabel("Сложность").selectOption("Начальный");
-  await expect(page.getByRole("status")).toContainText("1");
+  await expect(page.getByRole("status")).toContainText("2");
   const item = page.getByText("Найти лишнее право на запись", { exact: true });
   await item.locator("..").focus();
   await page.keyboard.press("Enter");
-  const hint = page.getByText("Подсказка 1", { exact: true });
+  const hint = item.locator("xpath=../..").getByText("Подсказка 1", { exact: true });
   await hint.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText("Разделите каждую строку по первому пробельному разделителю.")).toBeVisible();

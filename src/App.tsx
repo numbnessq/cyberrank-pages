@@ -4,7 +4,8 @@ import { careerCases, careerReady, careerRoutes } from "./careers";
 import { Recovery } from "./Recovery";
 import { appendAttempt } from "./activity";
 import { ActivityLog } from "./ActivityLog";
-import { questionsFor } from "./assessmentModel";
+import { startPlacement, submitPlacement } from "./placementSession";
+import { updateCtf } from "./ctf";
 import { currentExam, examPool, startExam, submitExam } from "./examAttempt";
 import { cases } from "./casework";
 import { inputLabs } from "./inputLabs";
@@ -36,13 +37,13 @@ import { Dashboard, Records } from "./Dashboard";
 import { Result, type Outcome } from "./Result";
 import "./rpg.css";
 import { Placement } from "./Placement";
-import { creditPlacement } from "./assessmentModel";
 import { Materials } from "./Materials";
 import { transact } from "./database";
 import type { Library } from "./library";
 import { Catalog } from "./Catalog";
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
 const Reference = lazy(() => import("./Reference").then((m) => ({ default: m.Reference })));
+const CtfTraining = lazy(() => import("./CtfTraining").then((m) => ({ default: m.CtfTraining })));
 const pentestRoute = [
   "dns", "tcp", "cidr", "routes", "linux", "rights", "logs", "http", "cookies",
   "scope", "off-http-evidence", "off-session", "off-access-matrix", "off-workflow",
@@ -63,6 +64,7 @@ export function App() {
     [draft, setDraft] = useState(""),
     [pending, setPending] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const placementAfterEnrol = useRef<string[]>([]);
   useEffect(() => {
     const change = () => {
       setPage(location.hash.slice(1) || "home");
@@ -113,7 +115,8 @@ export function App() {
       return false;
     }
   }
-  function edit(id = "") {
+  function edit(id = "", placementIds: string[] = []) {
+    placementAfterEnrol.current = placementIds;
     setPending(id);
     setDraft(p.name);
     dialog.current?.showModal();
@@ -126,7 +129,9 @@ export function App() {
     e.preventDefault();
     if (
       draft.trim() &&
-      (await save((latest) => ({ ...latest, name: draft.trim() })))
+      (await save((latest, catalog) => startPlacement(
+        { ...latest, name: draft.trim() }, catalog, placementAfterEnrol.current, crypto.randomUUID(),
+      )))
     ) {
       dialog.current?.close();
       if (pending) location.hash = pending;
@@ -189,39 +194,38 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
-          ) : page === "exams" ? (
+          ) : page === "exams" || page === "route-exams" ? (
             <Placement
               p={p}
-              enrol={() => edit("exams")}
-              credit={async (lesson, answers, alternate) =>
-                !!(await save((v, catalog) => {
-                  const current = catalog.find((l) => l.id === lesson.id);
-                  if (
-                    !current ||
-                    JSON.stringify(current) !== JSON.stringify(lesson)
-                  )
-                    throw Error(
-                      "Занятие изменилось. Откройте диагностику заново.",
-                    );
-                  if (!v.name)
-                    throw Error("Создайте профиль для сохранения результата.");
-                  const errors = questionsFor(current, alternate).filter(
-                    (q, i) => q.key !== answers[i],
-                  ).length;
-                  const next = schedule(
-                    creditPlacement(v, current.id, answers, catalog, alternate),
-                    Date.now(),
-                  );
-                  return appendAttempt(
-                    next,
-                    "placement",
-                    current.title,
-                    errors === 0,
-                    errors,
-                  );
-                }))
-              }
+              routeIds={page === "route-exams" ? pentestRoute : undefined}
+              begin={async (ids) => {
+                if (!p.name) edit(page, ids);
+                else await save((v, catalog) => startPlacement(v, catalog, ids, crypto.randomUUID()));
+              }}
+              submit={async (id, position, answer) => {
+                await save((v, catalog) => submitPlacement(v, catalog, id, position, answer, Date.now()));
+              }}
+              reset={async (id) => {
+                await save((v) => {
+                  if (v.placementSession?.id !== id) return v;
+                  const updated = { ...v };
+                  delete updated.placementSession;
+                  return updated;
+                });
+              }}
             />
+          ) : page === "ctf" ? (
+            <Suspense fallback={<p role="status">Загрузка CTF…</p>}>
+              <CtfTraining runs={p.ctf ?? {}} named={!!p.name} enrol={() => edit("ctf")} act={async (set, mode, action) => {
+                const profile = await save((latest) => {
+                  if (!latest.name) return latest;
+                  const runs = latest.ctf ?? {};
+                  const ctf = updateCtf(runs, set, mode, action);
+                  return ctf === runs ? latest : { ...latest, ctf };
+                });
+                return profile ? profile.ctf : undefined;
+              }} />
+            </Suspense>
           ) : page === "labs" || page === localPracticeId ? (
             <LabHub key={page} initialId={page === localPracticeId ? localPracticeId : undefined} badges={p.labBadges || []} record={recordLab} />
           ) : page === "import" ? (
@@ -302,6 +306,7 @@ export function App() {
                     Для закрепления есть <a className="action-link" href="#labs">лаборатории</a> и{" "}
                     <a className="action-link" href="#local-practice">локальные задания на Python</a>.
                   </p>
+                  <a className="action-link" href="#route-exams">Входная диагностика маршрута</a>
                   {routeNext ? (
                     <p className="study-context">
                       Следующий шаг · <button onClick={() => start(routeNext)}>{routeNext.title}</button>{" "}

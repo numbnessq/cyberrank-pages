@@ -2,7 +2,7 @@ import { appliedProbes } from "./appliedProbes.ts";
 import { foundationProbes } from "./foundationProbes.ts";
 import { lessons, type Lesson } from "./course.ts";
 import type { Profile } from "./model.ts";
-import { routeProbe, routeQuestions } from "./routeQuestions.ts";
+import { questionBank, routeProbe } from "./routeQuestions.ts";
 type Probe = { prompt: string; choices: string[]; key: number; why: string };
 export const probes: Record<string, Probe[]> = {
   ...foundationProbes,
@@ -69,7 +69,7 @@ export const probes: Record<string, Probe[]> = {
 };
 export function questionsFor(l: Lesson, alternate = false): Probe[] {
   if (!alternate && probes[l.id]) return probes[l.id];
-  const independent = routeQuestions[l.id]?.diagnostic;
+  const independent = questionBank[l.id]?.diagnostic;
   if (independent) {
     const offset = alternate && !probes[l.id] ? 2 : 0;
     return independent.slice(offset, offset + 2).map((question, index) => routeProbe(question, offset + index));
