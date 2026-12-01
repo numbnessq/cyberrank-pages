@@ -1,0 +1,252 @@
+.reader.lesson-reader {
+  max-width: 930px;
+  padding: clamp(18px, 4vw, 46px);
+  overflow-wrap: anywhere;
+}
+
+.study-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 14px 0;
+  margin: 0 0 25px;
+  border-bottom: 1px solid var(--line);
+  list-style: none;
+  color: var(--soft);
+  font-size: 0.875rem;
+}
+
+.study-progress span {
+  margin-right: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.study-progress [aria-current] {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+.study-guide {
+  display: grid;
+  gap: clamp(20px, 3vw, 34px);
+  margin: 0 0 24px;
+}
+
+.study-guide h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 10px;
+}
+
+.study-guide h2 svg {
+  color: var(--amber);
+  width: 20px;
+  flex-shrink: 0;
+}
+
+.study-guide section p {
+  line-height: 1.75;
+  max-width: 75ch;
+}
+
+.study-guide section p + p {
+  margin-top: 12px;
+}
+.study-guide h3 {
+  margin: 15px 0 4px;
+  font-size: 1rem;
+  color: #b7d9de;
+}
+.study-pitfalls {
+  margin: 5px 0 0;
+  padding-left: 1.3rem;
+  line-height: 1.65;
+}
+
+.study-figure {
+  margin: 0;
+  padding: clamp(14px, 2.5vw, 26px);
+  border: 1px solid #424e50;
+  border-radius: 8px;
+  background: #171d20;
+}
+
+.study-figure figcaption {
+  margin-bottom: 14px;
+  color: #b7d9de;
+  font-weight: 650;
+}
+
+.study-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 30px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.study-steps > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #395259;
+  border-radius: 6px;
+  background: #202b30;
+}
+
+.study-marker {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  margin-bottom: 4px;
+  border: 1px solid #527078;
+  border-radius: 50%;
+  color: #bfe7eb;
+  font-size: 0.78rem;
+}
+
+.study-detail {
+  font-size: 0.88rem;
+  color: #d3dcdb;
+  line-height: 1.45;
+}
+
+.study-arrow {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 6px);
+  transform: translateY(-50%);
+  color: #92bcc4;
+  line-height: 0;
+}
+
+.study-arrow svg {
+  width: 18px;
+  height: 18px;
+}
+
+.study-down {
+  display: none;
+}
+
+.study-takeaway,
+.study-feedback {
+  padding: 12px 15px;
+  border-left: 3px solid #95c7ce;
+  background: #1b292e;
+}
+
+.study-takeaway {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.study-takeaway svg {
+  color: #a4d6db;
+  width: 19px;
+  flex-shrink: 0;
+  margin-top: 4px;
+}
+
+.study-takeaway strong,
+.study-feedback strong {
+  display: block;
+}
+
+.study-source,
+.study-feedback,
+.study-context {
+  margin-bottom: 15px;
+}
+
+.study-context {
+  margin-top: 9px;
+  color: var(--soft);
+}
+
+.study-error {
+  border-color: var(--amber);
+  background: #32271f;
+}
+
+.study-recap {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.study-recap summary {
+  cursor: pointer;
+  color: #bfe7eb;
+}
+
+.study-recap .study-guide,
+.reference-list .study-guide {
+  margin-top: 18px;
+}
+
+@media (max-width: 600px) {
+  .study-steps {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+
+  .study-arrow {
+    top: calc(100% + 4px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .study-right {
+    display: none;
+  }
+
+  .study-down {
+    display: block;
+  }
+}
+
+.study-subnet {
+  margin-top: 18px;
+  color: #d3dcdb;
+  font-size: 0.875rem;
+}
+
+.study-subnet ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+
+.study-subnet li {
+  padding: 8px 3px;
+  text-align: center;
+  background: #202b30;
+  font-variant-numeric: tabular-nums;
+}
+
+.study-subnet .study-selected-block {
+  color: #181d21;
+  background: #a4d6db;
+}
+
+.study-selected-block span {
+  display: block;
+}
+
+@media (max-width: 400px) {
+  .study-subnet ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

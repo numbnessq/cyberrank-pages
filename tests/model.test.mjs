@@ -1,0 +1,410 @@
+import {
+  attackLessons,
+  appliedPracticeLessons,
+} from "../src/attackCurriculum.ts";
+import { enterpriseTactics } from "../src/attackTactics.ts";
+import { careerLessons } from "../src/careerCurriculum.ts";
+import { owaspLessons } from "../src/owaspCurriculum.ts";
+import { globalLessons } from "../src/globalCurriculum.ts";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { fresh, complete, ratings, decode } from "../src/model.ts";
+const recruit = { ...fresh(), name: "Лис" };
+test("Новый профиль и открытие занятия дают нулевые рейтинги", () => {
+  assert.deepEqual(Object.values(ratings(recruit).values), [0, 0, 0, 0, 0, 0]);
+  assert.equal(ratings(recruit).level, 1);
+});
+test("Предпосылки и повторное начисление", () => {
+  assert.equal(complete(recruit, "http"), recruit);
+  const first = complete(recruit, "dns");
+  assert.equal(complete(first, "dns"), first);
+  assert.equal(ratings(first).xp, 50);
+  assert.equal(ratings(first).ovr, 2);
+  const all = complete(complete(first, "tcp"), "http");
+  assert.deepEqual(decode(JSON.stringify(all)), all);
+  assert.equal(ratings(all).level, 2);
+  assert.ok(Object.values(ratings(all).values).every((n) => n >= 0 && n <= 99));
+});
+test("Повреждённые и будущие форматы отклоняются", () => {
+  for (const bad of [
+    "{}",
+    "null",
+    "{",
+    JSON.stringify({ ...recruit, version: 2 }),
+    JSON.stringify({ ...recruit, completed: ["http"] }),
+  ])
+    assert.throws(() => decode(bad));
+});
+
+test("TCP доступен с нуля, HTTP открывается после TCP, старый профиль сохраняет рейтинг", () => {
+  const tcp = complete(recruit, "tcp");
+  assert.deepEqual(tcp.completed, ["tcp"]);
+  assert.deepEqual(complete(tcp, "http").completed, ["tcp", "http"]);
+  const old = decode(
+    JSON.stringify({ ...recruit, completed: ["dns", "tcp", "http"] }),
+  );
+  assert.deepEqual(ratings(old), {
+    values: { NET: 26, SYS: 0, WEB: 20, OFF: 0, DEF: 0, DEV: 0 },
+    ovr: 8,
+    xp: 150,
+    level: 2,
+  });
+});
+import { creditPlacement, probes } from "../src/assessmentModel.ts";
+import { parsePack, restore, backup } from "../src/library.ts";
+import { initialFs, run, solved } from "../src/linuxLab.ts";
+import { readFileSync } from "node:fs";
+const example = JSON.parse(
+  readFileSync(
+    new URL("../public/example-module.json", import.meta.url),
+    "utf8",
+  ),
+);
+test("Диагностика: HTTP без TCP, ошибки, повтор и чтение сохранения", () => {
+  const answers = probes.http.map((q) => q.key);
+  assert.equal(creditPlacement(recruit, "http", [-1, 2]), recruit);
+  const passed = creditPlacement(recruit, "http", answers);
+  assert.equal(ratings(passed).xp, 50);
+  assert.deepEqual(decode(JSON.stringify(passed)), passed);
+  assert.equal(creditPlacement(passed, "http", answers), passed);
+  assert.equal(creditPlacement(fresh(), "http", answers).completed.length, 0);
+});
+test("Пакет: версия, дубликаты, отсутствующая зависимость, цикл и индекс", () => {
+  const [item] = parsePack(example);
+  for (const value of [
+    { ...example, version: 2 },
+    { ...example, modules: [item, item] },
+    ...[
+      { requires: "missing" },
+      { requires: item.id },
+      { key: 9 },
+      { track: "NONE" },
+      { id: "home" },
+    ].map((change) => ({ ...example, modules: [{ ...item, ...change }] })),
+  ])
+    assert.throws(() => parsePack(value));
+  assert.throws(() => parsePack(example, [item]));
+});
+test("Резервная копия сохраняет локальный урок, диагностический зачёт и практикум", () => {
+  const modules = parsePack(example),
+    profile = {
+      ...creditPlacement(
+        recruit,
+        "logs",
+        probes.logs.map((q) => q.key),
+      ),
+      labBadges: ["linux-file-preservation"],
+    };
+  profile.completed = [...profile.completed, modules[0].id];
+  assert.deepEqual(restore(backup({ profile, modules })), { profile, modules });
+  assert.throws(() =>
+    restore({ ...backup({ profile, modules }), modules: [] }),
+  );
+});
+test("Команды Linux работают только с виртуальным деревом и проверяют содержимое", () => {
+  let s = initialFs();
+  assert.equal(run(s, "pwd").text, "/home/learner");
+  assert.equal(run(s, "cd /missing").state, s);
+  assert.equal(run(s, "unknown").state, s);
+  s = run(s, "mkdir evidence").state;
+  assert.equal(solved(s), false);
+  s = run(s, "cp /samples/event.log evidence").state;
+  assert.equal(solved(s), true);
+  assert.equal(
+    run(run(s, "cd evidence").state, "cat ../evidence/event.log").text,
+    s.files["/samples/event.log"],
+  );
+});
+import { answerReview, schedule } from "../src/review.ts";
+import { cases, caseSolved } from "../src/casework.ts";
+test("Повторение учитывает срок, одну попытку и новый вариант, XP сохраняется", () => {
+  const p = schedule(complete(recruit, "dns"), 1000);
+  const due = p.reviews.dns.due;
+  assert.equal(answerReview(p, "dns", 0, due - 1, 0), p);
+  const first = answerReview(p, "dns", 0, due, 0);
+  assert.equal(first.reviews.dns.streak, 1);
+  assert.equal(answerReview(first, "dns", 0, due, 0), first);
+  const second = answerReview(first, "dns", 1, first.reviews.dns.due, 1);
+  assert.equal(second.reviews.dns.streak, 2);
+  assert.deepEqual(decode(JSON.stringify(second)), second);
+  assert.equal(ratings(second).xp, 50);
+  const miss = answerReview(p, "dns", 2, due, 0);
+  assert.equal(miss.reviews.dns.streak, 0);
+  assert.ok(miss.reviews.dns.due > due);
+});
+test("Расследование требует свидетельств, допустимого вывода и следующей проверки", () => {
+  for (const c of cases) {
+    assert.equal(caseSolved(c, c.evidence, c.key, c.check), true);
+    assert.equal(caseSolved(c, [0, 1], c.key, c.check), false);
+    assert.equal(caseSolved(c, c.evidence, c.key, c.wrongChecks[0]), false);
+  }
+});
+import { specialties, qualified, activeTitle } from "../src/specialties.ts";
+test("Специализация требует навыки и практикум и сохраняется в копии", () => {
+  const s = specialties[0],
+    p = { ...recruit, completed: ["dns", "tcp"] };
+  assert.equal(qualified(p, s), false);
+  assert.throws(() => decode(JSON.stringify({ ...p, specialization: s.id })));
+  const active = { ...p, labBadges: [s.lab], specialization: s.id };
+  assert.deepEqual(decode(JSON.stringify(active)), active);
+  assert.equal(activeTitle(active), s.name);
+});
+import { evidence } from "../src/scoring.ts";
+import { appendAttempt } from "../src/activity.ts";
+import { removeModule } from "../src/library.ts";
+test("Практика и удержание изменяют Mastery независимо от XP; потолок базового курса 59", () => {
+  const confirmed = complete(recruit, "tcp"),
+    practiced = { ...confirmed, labBadges: ["network-observation"] };
+  assert.equal(evidence(confirmed, "tcp").mastery, 39);
+  assert.equal(evidence(practiced, "tcp").mastery, 51);
+  const reviewed = {
+    ...practiced,
+    reviews: { tcp: { attempts: 2, streak: 2, due: 1 } },
+  };
+  assert.equal(evidence(reviewed, "tcp").mastery, 59);
+  assert.equal(ratings(reviewed).xp, 50);
+  const logged = appendAttempt(reviewed, "lab", "Трафик", true, 0, 1234);
+  assert.deepEqual(decode(JSON.stringify(logged)), logged);
+  assert.equal(logged.activity[0].ovr, ratings(reviewed).ovr);
+});
+test("Удаление защищает пройденные и обязательные модули", () => {
+  const [a] = parsePack(example),
+    b = { ...a, id: "private-second", requires: a.id };
+  assert.throws(() =>
+    removeModule({ profile: recruit, modules: [a, b] }, a.id),
+  );
+  assert.throws(() =>
+    removeModule(
+      { profile: { ...recruit, completed: [a.id] }, modules: [a] },
+      a.id,
+    ),
+  );
+  assert.deepEqual(
+    removeModule({ profile: recruit, modules: [a] }, a.id).modules,
+    [],
+  );
+});
+test("Локальная диагностика засчитывает занятие до его предпосылки и входит в копию", () => {
+  const modules = parsePack(example),
+    catalog = [...modules];
+  const l = modules[0],
+    p = creditPlacement(recruit, l.id, [l.correct, l.key], catalog);
+  assert.deepEqual(p.completed, [l.id]);
+  assert.deepEqual(restore(backup({ profile: p, modules })), {
+    profile: p,
+    modules,
+  });
+});
+import { lessons as curriculum } from "../src/course.ts";
+import { questionsFor } from "../src/assessmentModel.ts";
+import { cards } from "../src/review.ts";
+test("Темы имеют входные задания и достижимые предпосылки", () => {
+  assert.equal(curriculum.length, 80);
+  const ids = new Set(curriculum.map((l) => l.id));
+  assert.equal(ids.size, curriculum.length);
+  for (const l of curriculum) {
+    const questions = questionsFor(l);
+    assert.equal(questions.length, 2);
+    if (
+      !l.id.startsWith("off-") &&
+      !globalLessons.includes(l) &&
+      !owaspLessons.includes(l) &&
+      !careerLessons.includes(l) &&
+      !attackLessons.includes(l) &&
+      !appliedPracticeLessons.includes(l)
+    )
+      assert.equal(cards[l.id].length, 2);
+    for (const q of questions)
+      assert.ok(q.key >= 0 && q.key < q.choices.length);
+    const seen = new Set();
+    let node = l;
+    while (node?.requires) {
+      assert.ok(!seen.has(node.id) && ids.has(node.requires));
+      seen.add(node.id);
+      node = curriculum.find((x) => x.id === node.requires);
+    }
+  }
+});
+
+import { evaluatePolicy, policyLabs } from "../src/policyLabs.ts";
+test("У каждой веб-лаборатории есть урок и проверка частичного результата", () => {
+  assert.equal(policyLabs.length, 4);
+  for (const lab of policyLabs) {
+    assert.ok(curriculum.some((lesson) => lesson.id === lab.lesson));
+    assert.ok(evaluatePolicy(lab, {}).every((row) => !row.passed));
+    const decisions = Object.fromEntries(
+      lab.cases.map((row) => [row.id, row.expected]),
+    );
+    assert.ok(evaluatePolicy(lab, decisions).every((row) => row.passed));
+  }
+});
+
+test("Международная программа охватывает шесть направлений и не меняет прежний базовый OVR", () => {
+  for (const track of ["NET", "SYS", "WEB", "OFF", "DEF", "DEV"]) {
+    assert.equal(
+      globalLessons.filter((lesson) => lesson.track === track).length,
+      3,
+    );
+  }
+  for (const lesson of globalLessons) {
+    assert.equal(new URL(lesson.reading.url).protocol, "https:");
+    assert.ok(lesson.intro.length > 120 && lesson.example.length > 40);
+  }
+  const previous = { ...recruit, completed: ["dns", "tcp", "http"] };
+  assert.equal(ratings(previous).ovr, 8);
+  const expanded = complete(previous, "headers");
+  assert.equal(ratings(expanded).ovr, 8);
+  assert.equal(ratings(expanded).xp, 200);
+  assert.deepEqual(decode(JSON.stringify(expanded)), expanded);
+});
+
+test("OWASP 2025: A01–A10 представлены по одному разу и проверяются", () => {
+  const ids = Array.from(
+    { length: 10 },
+    (_, i) => "A" + String(i + 1).padStart(2, "0"),
+  );
+  for (const id of ids) {
+    const matches = curriculum.filter((lesson) =>
+      lesson.title.startsWith(id + ":2025"),
+    );
+    assert.equal(matches.length, 1, id);
+    const [lesson] = matches;
+    assert.ok(lesson.example.length > 35 && lesson.feedback.length > 20, id);
+    assert.equal(new URL(lesson.reading.url).hostname, "owasp.org", id);
+    const answers = questionsFor(lesson).map((question) => question.key);
+    assert.deepEqual(
+      creditPlacement(recruit, lesson.id, answers).completed,
+      [lesson.id],
+      id,
+    );
+    assert.equal(
+      creditPlacement(recruit, lesson.id, [-1, answers[1]]),
+      recruit,
+      id,
+    );
+  }
+  assert.ok(
+    curriculum.some((lesson) => lesson.id === "security-review-workflow"),
+  );
+});
+
+test("Карьерные уроки покрывают шесть направлений, дают XP и сохраняют существующий OVR", () => {
+  assert.equal(careerLessons.length, 18);
+  assert.equal(new Set(careerLessons.map((lesson) => lesson.track)).size, 6);
+  for (const lesson of careerLessons) {
+    assert.ok(curriculum.includes(lesson));
+    assert.equal(new URL(lesson.reading.url).protocol, "https:");
+    const answers = questionsFor(lesson).map((question) => question.key);
+    const credited = creditPlacement(recruit, lesson.id, answers);
+    assert.equal(ratings(credited).xp, 50);
+    assert.equal(ratings(credited).ovr, 0);
+    assert.deepEqual(decode(JSON.stringify(credited)), credited);
+  }
+});
+
+test("Enterprise v20.1 охвачен всеми тактиками и десятью уроками", () => {
+  const expected =
+    "TA0043 TA0042 TA0001 TA0002 TA0003 TA0004 TA0005 TA0112 TA0006 TA0007 TA0008 TA0009 TA0011 TA0010 TA0040".split(
+      " ",
+    );
+  assert.deepEqual(
+    enterpriseTactics.map((tactic) => tactic.id),
+    expected,
+  );
+  assert.equal(attackLessons.length, 10);
+  assert.equal(
+    new Set(appliedPracticeLessons.map((lesson) => lesson.track)).size,
+    6,
+  );
+  for (const tactic of enterpriseTactics) {
+    assert.ok(attackLessons.some((lesson) => lesson.id === tactic.lesson));
+    assert.ok(tactic.evidence.length > 5);
+  }
+});
+import { lessons } from '../src/course.ts';
+import { lessonStudy } from '../src/lessonStudy.ts';
+import { checkInputLab, inputLabs } from '../src/inputLabs.ts';
+import { initialPermissionsFs, permissionsLabId, permissionsSolved } from '../src/linuxLab.ts';
+import { reviewLabs, runReviewChecks } from '../src/reviewLabs.ts';
+import { studyExamples } from '../src/studyExamples.ts';
+
+test('Каждый встроенный урок имеет теорию, схему, учебный пример и вывод', () => {
+  assert.deepEqual(Object.keys(lessonStudy).sort(), lessons.map((lesson) => lesson.id).sort());
+  for (const lesson of lessons) {
+    const [fundamentals, mechanics, diagram, example, walkthrough, takeaway] = lessonStudy[lesson.id];
+    for (const paragraph of [fundamentals, mechanics, example, walkthrough, takeaway]) {
+      assert.ok(paragraph.trim(), lesson.id);
+    }
+    assert.equal(diagram.length, 3, lesson.id);
+    for (const step of diagram) {
+      assert.match(step, /^[^|]+\|[^|]+$/, lesson.id);
+    }
+  }
+});
+
+test("Длина ответа не выдаёт ключ в практике, экзамене и диагностике", () => {
+  const groups = [
+    lessons.map((lesson) => [lesson.answers, lesson.correct]),
+    lessons.map((lesson) => [lesson.choices, lesson.key]),
+    Object.values(probes).flat().map((probe) => [probe.choices, probe.key]),
+  ];
+  for (const questions of groups) {
+    let longest = 0;
+    let shortest = 0;
+    for (const [options, key] of questions) {
+      assert.equal(new Set(options).size, options.length);
+      const correct = options[key].length;
+      const distractors = options.filter((_, index) => index !== key);
+      longest += Number(distractors.every((option) => option.length < correct));
+      shortest += Number(distractors.every((option) => option.length > correct));
+    }
+    assert.ok(longest / questions.length < 0.45);
+    assert.ok(shortest / questions.length < 0.45);
+  }
+});
+
+test("Самостоятельный ввод и chmod проверяют результат и сохраняют новые зачёты", () => {
+  const initial = initialPermissionsFs();
+  assert.match(run(initial, "ls -l incident.log").text, /^-rw-rw-rw-/);
+  assert.equal(permissionsSolved(run(initial, "chmod 644 incident.log").state), false);
+  const fixed = run(initial, "chmod 640 incident.log").state;
+  assert.ok(permissionsSolved(fixed));
+  assert.match(run(fixed, "ls -l incident.log").text, /^-rw-r-----/);
+  assert.match(run(fixed, "grep DENIED incident.log").text, /req=R19/);
+  assert.equal(permissionsSolved(initial), false);
+  for (const lab of inputLabs) {
+    const answers = lab.fields.map((field) => " " + field.expected + " ");
+    assert.ok(checkInputLab(lab, answers).every(Boolean));
+    answers[0] = "неверно";
+    assert.equal(checkInputLab(lab, answers)[0], false);
+  }
+  const badges = [permissionsLabId, ...inputLabs.map((lab) => lab.id)];
+  assert.deepEqual(decode(JSON.stringify({ ...recruit, labBadges: badges })).labBadges, badges);
+});
+
+test("Дополнительные примеры охватывают 25 самых коротких уроков", () => {
+  const wordCount = (id) => lessonStudy[id].filter((part) => typeof part === "string")
+    .join(" ").split(/\s+/).length;
+  const shortest = [...lessons].sort((a, b) => wordCount(a.id) - wordCount(b.id)).slice(0, 25);
+  assert.deepEqual(Object.keys(studyExamples).sort(), shortest.map((lesson) => lesson.id).sort());
+  for (const [basic, advanced, pitfalls] of Object.values(studyExamples)) {
+    assert.ok(basic.length > 65 && advanced.length > 75);
+    assert.equal(pitfalls.length, 2);
+  }
+});
+
+test("Регрессия: исходная модель нарушает правила, блокировка всего ломает штатный случай", () => {
+  for (const lab of reviewLabs) {
+    assert.ok(runReviewChecks(lab, 0).some((item) => !item.passed));
+    assert.ok(runReviewChecks(lab, 1).every((item) => item.passed));
+    assert.ok(runReviewChecks(lab, 2).some((item) => !item.passed));
+  }
+  const badges = reviewLabs.map((lab) => lab.id);
+  assert.deepEqual(decode(JSON.stringify({ ...recruit, labBadges: badges })).labBadges, badges);
+});
+
+test("Отчёт Python принимает любой порядок ключей и проверяет вложенные типы", () => {
+  const lab = inputLabs.find((item) => item.id === "python-log-report");
+  assert.deepEqual(checkInputLab(lab, ['{"invalid_lines":2,"denied_total":3,"denied_by_user":{"lee":1,"ira":2}}']), [true]);
+  assert.deepEqual(checkInputLab(lab, ['{"invalid_lines":"2","denied_total":3,"denied_by_user":{"lee":1,"ira":2}}']), [false]);
+});

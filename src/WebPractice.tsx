@@ -1,0 +1,165 @@
+import { useState } from "react";
+import { CheckCircle2, FlaskConical } from "lucide-react";
+import { careerReady } from "./careers";
+import { evaluatePolicy, policyLabs, type PolicyLab } from "./policyLabs";
+import { webLessons } from "./webAssessment";
+import type { Lesson } from "./course";
+import type { Profile } from "./model";
+
+function PolicyExercise({
+  lab,
+  credited,
+  record,
+}: {
+  lab: PolicyLab;
+  credited: boolean;
+  record: (id: string) => Promise<boolean>;
+}) {
+  const [decisions, setDecisions] = useState<Record<string, string>>({});
+  const [results, setResults] = useState<ReturnType<typeof evaluatePolicy>>();
+  const [busy, setBusy] = useState(false);
+  const passed = results?.filter((test) => test.passed).length ?? 0;
+  const label =
+    lab.id === "lab-http-evidence"
+      ? ["Достаточно", "Недостаточно"]
+      : ["Разрешить", "Отклонить"];
+  return (
+    <div className="policy-exercise">
+      <p>{lab.brief}</p>
+      <fieldset className="policy-cases">
+        <legend>Проверочные случаи</legend>
+        {lab.cases.map((test) => (
+          <div className="policy-case" key={test.id}>
+            <label>
+              {test.input}
+              <select
+                value={decisions[test.id] ?? ""}
+                onChange={(e) => {
+                  setDecisions({ ...decisions, [test.id]: e.target.value });
+                  setResults(undefined);
+                }}
+                disabled={busy}
+              >
+                <option value="">Выберите решение</option>
+                <option value="allow">{label[0]}</option>
+                <option value="deny">{label[1]}</option>
+              </select>
+            </label>
+            {results?.some(
+              (result) => result.id === test.id && !result.passed,
+            ) && <p>Перепроверьте условие для этого случая.</p>}
+          </div>
+        ))}
+      </fieldset>
+      <button
+        className="primary"
+        disabled={busy || !lab.cases.every((test) => decisions[test.id])}
+        onClick={async () => {
+          const graded = evaluatePolicy(lab, decisions);
+          setResults(graded);
+          if (!graded.every((test) => test.passed)) return;
+          setBusy(true);
+          try {
+            await record(lab.id);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        Запустить проверку
+      </button>
+      {results && (
+        <p role="status">
+          Проверки пройдены · {passed} из {lab.cases.length}
+        </p>
+      )}
+      {credited && (
+        <p className="policy-earned">
+          <CheckCircle2 size={16} /> Практикум зачтён
+        </p>
+      )}
+      {results?.every((test) => test.passed) && (
+        <ul>
+          {results.map((test) => (
+            <li key={test.id}>{test.reason}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function WebPractice({
+  profile,
+  record,
+  start,
+}: {
+  profile: Profile;
+  start: (lesson: Lesson) => void;
+  record: (id: string) => Promise<boolean>;
+}) {
+  const [selected, setSelected] = useState("");
+  const done = policyLabs.filter((lab) =>
+    profile.labBadges?.includes(lab.id),
+  ).length;
+  return (
+    <section className="career-foundation web-practice">
+      <h2>
+        <FlaskConical size={22} /> Практика Red Team
+      </h2>
+      <p>
+        {done} из {policyLabs.length} практикумов зачтено. Пройдите или зачтите
+        связанные уроки, затем проверьте решения на учебных данных.
+      </p>
+      <div className="policy-list">
+        {policyLabs.map((lab) => {
+          const lesson = webLessons.find((item) => item.id === lab.lesson)!;
+          const ready =
+            careerReady(profile) && profile.completed.includes(lab.lesson);
+          const open = ready && selected === lab.id;
+          return (
+            <section className="policy-module" key={lab.id}>
+              <h3>{lab.title}</h3>
+              <p>Теория · {lesson.title}</p>
+              <div className="career-actions">
+                <button
+                  disabled={
+                    !careerReady(profile) ||
+                    (!profile.completed.includes(lesson.id) &&
+                      !profile.completed.includes(lesson.requires!))
+                  }
+                  onClick={() => start(lesson)}
+                >
+                  Открыть урок
+                </button>
+                <button
+                  aria-expanded={open}
+                  disabled={!ready}
+                  onClick={() => setSelected(open ? "" : lab.id)}
+                >
+                  {open ? "Свернуть" : "Открыть лабораторию"}
+                </button>
+              </div>
+              <small>
+                {profile.labBadges?.includes(lab.id)
+                  ? "Зачтено"
+                  : !careerReady(profile)
+                    ? "Нужна общая подготовка"
+                    : !ready
+                      ? "Нужен зачёт урока"
+                      : "Доступно"}
+              </small>
+              {open && (
+                <PolicyExercise
+                  lab={lab}
+                  credited={!!profile.labBadges?.includes(lab.id)}
+                  record={record}
+                />
+              )}
+            </section>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

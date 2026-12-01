@@ -1,0 +1,9 @@
+{"id":"r01","user":"ira","event":"login","result":"denied"}
+{"id":"r02","user":"lee","event":"login","result":"allowed"}
+{"id":"r03","user":"lee","event":"login","result":"denied"}
+{"id":"r03","user":"lee","event":"login","result":"denied"}
+{"id":"r04","user":"ira","event":"login","result":"denied"}
+{"id":"r05","user":"ira","event":"logout","result":"denied"}
+{"id":"r06","user":"","event":"login","result":"denied"}
+broken JSON
+{"id":"r07","user":"sam","event":"login","result":"allowed"}

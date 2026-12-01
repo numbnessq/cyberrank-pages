@@ -1,0 +1,101 @@
+import { policyLabs } from "./policyLabs.ts";
+import { careerCases } from "./careers.ts";
+import { validActivity, type Attempt } from "./activity.ts";
+import { specialties, qualified } from "./specialties.ts";
+import { validReviews, type Review } from "./review.ts";
+import { cases } from "./casework.ts";
+import { linuxLabs } from "./linuxLab.ts";
+import { inputLabs } from "./inputLabs.ts";
+import { reviewLabs } from "./reviewLabs.ts";
+import { lessons } from "./course.ts";
+export type Profile = {
+  version: 1;
+  name: string;
+  completed: string[];
+  specialization?: string;
+  placement?: string[];
+  labBadges?: string[];
+  reviews?: Record<string, Review>;
+  activity?: Attempt[];
+};
+export const fresh = (): Profile => ({ version: 1, name: "", completed: [] });
+export const available = (requires: string | undefined, p: Profile) =>
+  !requires || p.completed.includes(requires);
+export function complete(p: Profile, id: string, catalog = lessons): Profile {
+  const lesson = catalog.find((l) => l.id === id);
+  if (
+    !p.name ||
+    !lesson ||
+    !available(lesson.requires, p) ||
+    p.completed.includes(id)
+  )
+    return p;
+  return { ...p, completed: [...p.completed, id] };
+}
+export function decode(raw: string, catalog = lessons): Profile {
+  const p = JSON.parse(raw);
+  if (
+    !p ||
+    p.version !== 1 ||
+    typeof p.name !== "string" ||
+    p.name.length > 24 ||
+    !Array.isArray(p.completed)
+  )
+    throw Error("Формат профиля не поддерживается.");
+  let checked: Profile = { ...fresh(), name: p.name.trim() };
+  const placements: unknown = p.placement;
+  if (
+    placements !== undefined &&
+    (!Array.isArray(placements) ||
+      new Set(placements).size !== placements.length ||
+      placements.some(
+        (id) => !catalog.some((l) => l.id === id) || !p.completed.includes(id),
+      ))
+  )
+    throw Error("Некорректные результаты диагностики.");
+  for (const id of p.completed) {
+    if (Array.isArray(placements) && placements.includes(id)) {
+      if (!checked.name || checked.completed.includes(id))
+        throw Error("Некорректный зачёт.");
+      checked = {
+        ...checked,
+        completed: [...checked.completed, id],
+        placement: [...(checked.placement || []), id],
+      };
+      continue;
+    }
+    const next = complete(checked, id, catalog);
+    if (next === checked) throw Error("Нарушена последовательность навыков.");
+    checked = next;
+  }
+  if (p.labBadges !== undefined) {
+    if (
+      !Array.isArray(p.labBadges) ||
+      new Set(p.labBadges).size !== p.labBadges.length ||
+      p.labBadges.some(
+        (id: unknown) =>
+          ![...linuxLabs, ...inputLabs, ...reviewLabs, ...cases, ...careerCases, ...policyLabs].some((c) => c.id === id),
+      ) ||
+      (!checked.name && p.labBadges.length)
+    )
+      throw Error("Некорректный результат практикума.");
+    checked = { ...checked, labBadges: [...p.labBadges] };
+  }
+  if (p.reviews !== undefined) {
+    if (!validReviews(p.reviews, checked))
+      throw Error("Некорректное расписание испытаний.");
+    checked = { ...checked, reviews: p.reviews };
+  }
+  if (p.specialization !== undefined) {
+    const spec = specialties.find((s) => s.id === p.specialization);
+    if (!spec || !qualified(checked, spec))
+      throw Error("Условия специализации не выполнены.");
+    checked.specialization = spec.id;
+  }
+  if (p.activity !== undefined) {
+    if (!validActivity(p.activity)) throw Error("Некорректный журнал попыток.");
+    checked.activity = p.activity;
+  }
+  return checked;
+}
+export { ratings } from "./scoring.ts";

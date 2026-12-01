@@ -1,0 +1,81 @@
+import { useState } from "react";
+import { caseSolved, type CaseFile } from "./casework";
+export function CaseView({
+  c,
+  credited,
+  record,
+}: {
+  c: CaseFile;
+  credited: boolean;
+  record: () => Promise<boolean>;
+}) {
+  const [evidence, setEvidence] = useState<number[]>([]),
+    [conclusion, setConclusion] = useState(-1),
+    [follow, setFollow] = useState(""),
+    [status, setStatus] = useState("");
+  const followOptions = [c.wrongChecks[0], c.check, c.wrongChecks[1]];
+  return (
+    <article className="assessment">
+      <small>{c.track} · Анализ свидетельств</small>
+      <h2>{c.title}</h2>
+      <p>{c.intro}</p>
+      <fieldset className="case-events">
+        <legend>Журнал наблюдений</legend>
+        {c.events.map((event, i) => (
+          <label key={event}>
+            <input
+              type="checkbox"
+              checked={evidence.includes(i)}
+              onChange={(e) =>
+                setEvidence(
+                  e.target.checked
+                    ? [...evidence, i]
+                    : evidence.filter((n) => n !== i),
+                )
+              }
+            />
+            <code>{event}</code>
+          </label>
+        ))}
+      </fieldset>
+      <label className="case-field">
+        Какой вывод подтверждён?
+        <select
+          value={conclusion}
+          onChange={(e) => setConclusion(+e.target.value)}
+        >
+          <option value={-1}>Выберите вывод</option>
+          {c.choices.map((s, i) => (
+            <option key={s} value={i}>
+              {s}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="case-field">
+        Что проверить дальше?
+        <select value={follow} onChange={(e) => setFollow(e.target.value)}>
+          <option value="">Выберите проверку</option>
+          {followOptions.map((s) => (
+            <option key={s}>{s}</option>
+          ))}
+        </select>
+      </label>
+      <button
+        className="primary"
+        disabled={evidence.length === 0 || conclusion < 0 || !follow}
+        onClick={async () => {
+          if (!caseSolved(c, evidence, conclusion, follow))
+            setStatus(
+              "Проверьте выбранные записи, пределы наблюдения и следующий шаг.",
+            );
+          else if (await record()) setStatus(c.explain);
+        }}
+      >
+        Сдать разбор
+      </button>
+      <p role="status">{status}</p>
+      {credited && <b>Практикум зачтён</b>}
+    </article>
+  );
+}

@@ -1,0 +1,32 @@
+{
+  "name": "cyberrank",
+  "version": "0.1.0",
+  "description": "",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "lint": "eslint src",
+    "test": "node --test tests/model.test.mjs",
+    "e2e": "playwright test"
+  },
+  "type": "module",
+  "dependencies": {
+    "@xyflow/react": "13.0.3",
+    "html-to-image": "1.11.13",
+    "lucide-react": "1.79.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "private": true,
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/cli": "0.1.25",
+    "@playwright/test": "1.65.1",
+    "@types/react": "19.3.1",
+    "@types/react-dom": "19.3.0",
+    "eslint": "10.15.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.74.0",
+    "vite": "8.3.8"
+  }
+}

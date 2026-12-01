@@ -1,0 +1,281 @@
+.atlas-tools {
+  display: flex;
+  gap: 10px;
+  margin: 20px 0 14px;
+  position: relative;
+}
+.atlas-tools label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 12px;
+  background: #16191c;
+  border: 1px solid #555b60;
+  border-radius: 4px;
+}
+.atlas-tools input {
+  border: 0;
+  background: transparent;
+  width: 180px;
+}
+.atlas-results {
+  position: absolute;
+  top: 100%;
+  z-index: 8;
+  left: 0;
+  width: min(360px, 100%);
+  background: #202328;
+  border: 1px solid #615647;
+  padding: 8px;
+  max-height: 300px;
+  overflow: auto;
+}
+.atlas-results button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+}
+.atlas-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(205px, 20%, 285px);
+  border: 1px solid #4c4a46;
+  background: #17191c;
+}
+.atlas-canvas {
+  position: relative;
+  height: clamp(430px, 67vh, 800px);
+  background:
+    repeating-radial-gradient(
+      circle at center,
+      transparent 0 84px,
+      #906a411b 85px,
+      transparent 86px
+    ),
+    radial-gradient(ellipse at center, #282825, #111519 74%);
+}
+.map-corner {
+  position: absolute;
+  left: 14px;
+  top: 12px;
+  font-size: 12px;
+  color: #c7b59f;
+  pointer-events: none;
+}
+.react-flow__node-orb {
+  background: none;
+  border: 0;
+}
+.orb {
+  position: relative;
+  color: var(--orb);
+  background: #171c20;
+  border: 2px solid var(--orb);
+  width: 33px;
+  height: 33px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.orb svg {
+  width: 17px;
+}
+.orb .react-flow__handle {
+  opacity: 0;
+  left: 50%;
+  right: auto;
+  top: 50%;
+  pointer-events: none;
+}
+.orb span {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 17px;
+  line-height: 1.12;
+  white-space: nowrap;
+  color: #f4eee6;
+  background: #191c1fee;
+  padding: 3px 5px;
+}
+.orb.topic:not(.detail):not(.chosen) span {
+  display: none;
+}
+.orb.track {
+  width: 64px;
+  height: 64px;
+  border-radius: 19px;
+  transform: rotate(45deg);
+  background: #202426;
+}
+.orb.track svg,
+.orb.track span {
+  transform: rotate(-45deg);
+}
+.orb.track span {
+  top: 90%;
+  left: 72%;
+  transform-origin: left center;
+}
+.orb.root {
+  width: 105px;
+  height: 105px;
+  padding: 5px;
+  border: 4px double var(--orb);
+  box-shadow:
+    0 0 0 9px #211c17,
+    0 0 0 10px #81674e;
+}
+.orb.root img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.orb.root span {
+  top: 110%;
+}
+.orb.chosen,
+.react-flow__node:focus-visible .orb {
+  outline: 2px solid white;
+  outline-offset: 5px;
+}
+.orb.earned {
+  background: #25463d;
+}
+.orb.detail span {
+  white-space: normal;
+  width: 175px;
+  text-align: center;
+}
+.inspector {
+  padding: 24px 18px;
+  background: #202225;
+  border-left: 1px solid #514d47;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 12px;
+}
+.inspector > svg,
+.signal {
+  color: var(--amber);
+}
+.inspector p {
+  font-size: 14px;
+  color: #c8c9c7;
+}
+.map-legend {
+  border-top: 1px solid #494947;
+  margin-top: auto;
+  padding-top: 16px;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}
+.map-legend span {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.react-flow__minimap {
+  background: #292c2e !important;
+}
+.react-flow__controls-button {
+  color: #222 !important;
+  background: #e2dad0 !important;
+}
+.react-flow__attribution a {
+  color: #333;
+}
+.atlas-tools select {
+  max-width: 100%;
+}
+@media (max-width: 900px) {
+  .atlas-shell {
+    grid-template-columns: 1fr;
+  }
+  .inspector {
+    border-left: 0;
+    border-top: 1px solid #514d47;
+  }
+  .map-legend {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 4px;
+  }
+  .atlas-canvas {
+    height: 490px;
+  }
+}
+@media (max-width: 550px) {
+  .atlas-tools {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .atlas-tools input {
+    width: 100%;
+  }
+  .atlas-tools select {
+    font-size: 13px;
+  }
+  .atlas-canvas {
+    height: 410px;
+  }
+  .react-flow__minimap {
+    transform: scale(0.6);
+    transform-origin: bottom right;
+  }
+  .orb.track span {
+    font-size: 22px;
+  }
+}
+.orb.root {
+  width: 115px;
+  height: 115px;
+}
+.orb.track {
+  width: 67px;
+  height: 67px;
+  border: 3px double var(--orb);
+}
+.orb.track svg {
+  width: 32px;
+  height: 32px;
+}
+.orb.track span {
+  font:
+    600 22px/1.1 "Segoe UI",
+    sans-serif;
+  background: #171b1e;
+  color: var(--orb);
+}
+.orb.topic.open {
+  background: #24414b;
+  border-color: #a8dfec;
+}
+.orb.topic.open:not(.detail) span,
+.orb.topic:not(.detail):hover span,
+.react-flow__node:focus-visible .orb span {
+  display: block;
+}
+.orb.detail + .react-flow__handle {
+  pointer-events: none;
+}
+.atlas-canvas .react-flow__controls-button {
+  padding: 5px;
+  width: 29px;
+  height: 29px;
+  fill: #2b2927;
+}
+.atlas-canvas .react-flow__controls-button svg {
+  width: 14px;
+  height: 14px;
+  fill: #2b2927;
+}
+.atlas-canvas .react-flow__minimap {
+  border: 1px solid #564c40;
+}
+.atlas-canvas .react-flow__controls {
+  border: 1px solid #665746;
+}
