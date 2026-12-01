@@ -1,0 +1,102 @@
+{
+  "auth-ids": "08:01 request=K1 action=login result=denied\n08:02 request=K2 action=login result=ok\n08:03 request=K1 action=login result=denied\n08:04 request=K3 action=logout result=denied\n08:05 request=K4 action=login result=denied\n08:06 request=K5 action=login",
+  "timeline": [
+    {
+      "id": "dns",
+      "at": "2026-03-01T10:01:00+03:00"
+    },
+    {
+      "id": "http",
+      "at": "2026-03-01T07:09:00Z"
+    },
+    {
+      "id": "tcp",
+      "at": "2026-03-01T07:04:00Z"
+    }
+  ],
+  "http-outcome": "HTTP/1.1 202 Accepted\r\nContent-Type: application/json\r\nX-Trace: t2\r\n\r\n{\"state\":\"queued\"}",
+  "dns-inventory": "edge.test. 300 IN A 192.0.2.7\nedge.test. 300 IN AAAA 2001:0db8::7\ncdn.test. 30 IN CNAME edge.test.\nother.test. 30 IN MX 10 edge.test.",
+  "file-hash": {
+    "files": [
+      {
+        "name": "journal.txt",
+        "hex": "616263"
+      },
+      {
+        "name": "note.txt",
+        "hex": "61626364"
+      }
+    ],
+    "expected": {
+      "journal.txt": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+      "note.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    }
+  },
+  "bundle-mac": {
+    "key": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+    "messages": [
+      {
+        "id": "alpha",
+        "body": "4869205468657265",
+        "tag": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+      },
+      {
+        "id": "beta",
+        "body": "486920546865726500",
+        "tag": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+      }
+    ]
+  },
+  "file-types": [
+    {
+      "name": "photo.txt",
+      "hex": "89504e470d0a1a0a0000"
+    },
+    {
+      "name": "packet.png",
+      "hex": "504b0304000000"
+    },
+    {
+      "name": "empty.pdf",
+      "hex": ""
+    },
+    {
+      "name": "notes",
+      "hex": "255044462d312e370a"
+    }
+  ],
+  "binary-header": "43524b423e000300000004deadbeef",
+  "permission-report": "640 /etc/app.conf\n666 /var/tmp/open handbook\n622 /srv/public/a.txt\n775 /srv/group.txt\nwrong /bad",
+  "archive-index": "504b030414000000000000002100000000000000000000000000080000006a6f75726e616c2f504b03041400000000000000210014fabdcf0400000004000000100000006a6f75726e616c2f6e6f74652e7478746e6f7465504b03041400000000000000210000000000000000000000000005000000656d707479504b01021400140000000000000021000000000000000000000000000800000000000000000000008001000000006a6f75726e616c2f504b010214001400000000000000210014fabdcf04000000040000001000000000000000000000008001260000006a6f75726e616c2f6e6f74652e747874504b0102140014000000000000002100000000000000000000000000050000000000000000000000800158000000656d707479504b05060000000003000300a70000007b0000000000",
+  "process-chain": {
+    "root": 9,
+    "snapshot": [
+      {
+        "pid": 9,
+        "ppid": 1,
+        "comm": "svc"
+      },
+      {
+        "pid": 19,
+        "ppid": 12,
+        "comm": "child"
+      },
+      {
+        "pid": 12,
+        "ppid": 9,
+        "comm": "worker"
+      },
+      {
+        "pid": 31,
+        "ppid": 1,
+        "comm": "worker"
+      },
+      {
+        "pid": 57,
+        "ppid": 9,
+        "comm": "helper"
+      }
+    ]
+  },
+  "body-length": "485454502f312e3120323030204f4b0d0a436f6e74656e742d4c656e6774683a20340d0a0d0ad191d0b6"
+}
