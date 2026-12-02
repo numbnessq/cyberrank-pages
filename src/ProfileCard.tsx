@@ -6,8 +6,33 @@ import { tracks } from "./course";
 import { directions } from "./directions";
 import { frames, frameFor } from "./collection";
 import { scoringWeights } from "./scoring";
+import { useCatalog } from "./Catalog";
+import { examPool, examResult, examRounds } from "./examAttempt";
 
 const scoreLabels = { knowledge: "Знания", practice: "Практика", retention: "Удержание" };
+function EvidenceSummary({ p }: { p: Profile }) {
+  const catalog = useCatalog();
+  const exams = catalog.flatMap((lesson) => {
+    const attempt = p.exams?.[lesson.id];
+    if (!attempt) return [];
+    const pool = examPool(lesson, attempt);
+    return examResult(attempt, pool)?.errors === 0 ? [examRounds(attempt, pool)] : [];
+  });
+  const tasks = Object.values(p.ctf ?? {}).flatMap((run) => Object.entries(run?.tasks ?? {}));
+  const distinct = (predicate: (task: (typeof tasks)[number][1]) => boolean) =>
+    new Set(tasks.filter(([, task]) => predicate(task)).map(([id]) => id)).size;
+  return <details className="score-breakdown">
+    <summary>Учебные результаты</summary>
+    <dl>
+      <div><dt>Зачёты по двум заданиям</dt><dd>{exams.length}</dd></div>
+      <div><dt>В том числе с ручным вводом</dt><dd>{exams.filter((rounds) => rounds.some(({ question }) => question.input)).length}</dd></div>
+      <div><dt>Зачтённые практикумы в браузере</dt><dd>{p.labBadges?.length ?? 0}</dd></div>
+      <div><dt>Принятые флаги CTF</dt><dd>{distinct((task) => task.solvedAt !== undefined)}</dd></div>
+      <div><dt>Задачи CTF с сохранённым разбором</dt><dd>{distinct((task) => !!task.writeup && Object.values(task.writeup).some((text) => text.trim()))}</dd></div>
+    </dl>
+    <p>Письменные разборы проверяются самостоятельно. Оценка качества текста и профессиональная аттестация в эти результаты не входят.</p>
+  </details>;
+}
 export function ProfileCard({
   p,
   studio = false,
@@ -111,6 +136,7 @@ export function ProfileCard({
             ) : <p>{r.ovr === 99 ? "Достигнут максимум 99 OVR." : "Все пороги сняты. До максимума: " + (99 - r.ovr) + " OVR."}</p>}
             <p>OVR отражает учебный прогресс в CyberRank.</p>
           </details>
+          <EvidenceSummary p={p} />
           <button onClick={download} disabled={preview}>
             <Download size={16} /> Экспорт PNG
           </button>{" "}

@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Check, Compass, Flag } from "lucide-react";
 import { useCatalog } from "./Catalog";
 import type { Profile } from "./model";
-import { placementCursor, placementQuestions, savedPlacementQuestions } from "./placementSession";
+import { placementCursor, savedPlacementQuestions } from "./placementSession";
 
 export function Placement({
   p,
@@ -127,7 +127,7 @@ export function Placement({
           {session.topics.slice(0, Math.floor(session.answers.length / 2)).map((topic, index) => {
             const lesson = lessons.find((item) => item.id === topic.id);
             if (!lesson) return null;
-            const questions = placementQuestions(lesson, topic.alternate);
+            const questions = savedPlacementQuestions(lesson, topic)?.questions ?? [];
             return <section className="review-round" key={topic.id}>
               <h2>{lesson.title}</h2>
               <b>
@@ -135,7 +135,7 @@ export function Placement({
                   ? "Зачтено"
                   : "Рекомендуем пройти урок"}
               </b>
-              {savedPlacementQuestions(topic, questions) && questions.map(
+              {questions.map(
                 (question, i) =>
                   session.answers[index * 2 + i] === question.correct ? null : (
                     <p key={question.id}>{question.explanation}</p>

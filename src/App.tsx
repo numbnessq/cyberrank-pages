@@ -261,7 +261,7 @@ export function App() {
                       const lesson = catalog.find((item) => item.id === selected.id);
                       if (!lesson || !latest.name || !available(lesson.requires, latest)) return latest;
                       const previous = latest.exams?.[lesson.id];
-                      const next = startExam(previous, examPool(lesson), Date.now(), crypto.randomUUID());
+                      const next = startExam(previous, examPool(lesson, previous), Date.now(), crypto.randomUUID());
                       return next && next !== previous
                         ? { ...latest, exams: { ...latest.exams, [lesson.id]: next } }
                         : latest;
@@ -275,8 +275,8 @@ export function App() {
                       const lesson = catalog.find((item) => item.id === selected.id);
                       if (!lesson || !latest.name || !available(lesson.requires, latest)) return latest;
                       const now = Date.now();
-                      const pool = examPool(lesson);
                       const previous = latest.exams?.[lesson.id];
+                      const pool = examPool(lesson, previous);
                       const next = submitExam(previous, pool, id, question, answer, now);
                       if (!next || next === previous) return latest;
                       const updated = { ...latest, exams: { ...latest.exams, [lesson.id]: next } };

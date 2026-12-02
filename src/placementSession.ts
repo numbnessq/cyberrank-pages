@@ -1,5 +1,5 @@
 import { appendAttempt } from "./activity.ts";
-import { creditPlacement, questionsFor } from "./assessmentModel.ts";
+import { creditPlacement, lessonProbes, questionsFor } from "./assessmentModel.ts";
 import type { Lesson } from "./course.ts";
 import { makeQuestion, optionId } from "./examAttempt.ts";
 import type { Profile } from "./model.ts";
@@ -33,8 +33,9 @@ export function validPlacement(value: unknown, catalog: Lesson[]): value is Plac
       session.topics![Math.floor(position / questionsPerTopic)].order[position % questionsPerTopic].includes(answer));
 }
 
-export function placementQuestions(lesson: Lesson, alternate: boolean) {
-  return questionsFor(lesson, alternate).map((question, index) =>
+function placementQuestions(lesson: Lesson, alternate: boolean, legacy = false) {
+  const probes = legacy ? lessonProbes(lesson) : questionsFor(lesson, alternate);
+  return probes.map((question, index) =>
     makeQuestion(lesson.id + ":placement:" + index, question.prompt, question.choices, question.key, question.why));
 }
 
@@ -65,13 +66,20 @@ export function startPlacement(p: Profile, catalog: Lesson[], ids: string[], id:
   return topics.length ? { ...p, placementSession: { version: 1, id, topics, answers: [] } } : p;
 }
 
-export function savedPlacementQuestions(
+function compatibleQuestions(
   topic: Topic, questions: ReturnType<typeof placementQuestions>,
 ) {
   return questions.length === questionsPerTopic && topic.signature === questionSignature(questions) &&
     questions.every((question, index) =>
       question.options.length === topic.order[index].length &&
       topic.order[index].every((id) => question.options.some((option) => option.id === id)));
+}
+
+export function savedPlacementQuestions(lesson: Lesson, topic: Topic) {
+  const questions = placementQuestions(lesson, topic.alternate);
+  if (compatibleQuestions(topic, questions)) return { questions, legacy: false };
+  const legacy = placementQuestions(lesson, topic.alternate, true);
+  return compatibleQuestions(topic, legacy) ? { questions: legacy, legacy: true } : undefined;
 }
 
 export function placementCursor(session: PlacementSession, catalog: Lesson[]) {
@@ -81,11 +89,11 @@ export function placementCursor(session: PlacementSession, catalog: Lesson[]) {
   const topic = session.topics[topicIndex];
   if (!topic) return { status: "done" } as const;
   const lesson = catalog.find((item) => item.id === topic.id);
-  const questions = lesson ? placementQuestions(lesson, topic.alternate) : [];
-  if (!lesson || !savedPlacementQuestions(topic, questions)) return { status: "changed" } as const;
+  const saved = lesson && savedPlacementQuestions(lesson, topic);
+  if (!lesson || !saved) return { status: "changed" } as const;
   return {
-    status: "question", topic, lesson, topicIndex, questionIndex, questions,
-    question: questions[questionIndex], order: topic.order[questionIndex],
+    status: "question", topic, lesson, topicIndex, questionIndex, ...saved,
+    question: saved.questions[questionIndex], order: topic.order[questionIndex],
   } as const;
 }
 
@@ -103,6 +111,6 @@ export function submitPlacement(
   const errors = cursor.questions.filter((question, index) => question.correct !== topicAnswers[index]).length;
   const indices = cursor.questions.map((question, index) =>
     question.options.findIndex((option) => option.id === topicAnswers[index]));
-  const next = creditPlacement(updated, cursor.lesson.id, indices, catalog, cursor.topic.alternate);
+  const next = creditPlacement(updated, cursor.lesson.id, indices, catalog, cursor.topic.alternate, cursor.legacy);
   return appendAttempt(schedule(next, now), "placement", cursor.lesson.title, errors === 0, errors);
 }

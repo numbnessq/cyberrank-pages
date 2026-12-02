@@ -16,3 +16,5 @@
 Сверка относится к перечисленным утверждениям. Полная редакторская проверка программы остаётся открытой.
 
 2 декабря проверены назначение младших битов RCODE, различие NXDOMAIN и пустого NOERROR, а также формат вывода dig. [Поля DNS-заголовка](https://www.rfc-editor.org/rfc/rfc1035.html#section-4.1.1) · [Отрицательные ответы DNS](https://www.rfc-editor.org/rfc/rfc2308.html#section-2) · [Документация BIND](https://bind9.readthedocs.io/en/latest/manpages.html)
+
+Для вопросов расширенной программы проверены типы JSON, правила HTTP-кеширования, различие OWASP Top 10 и проверочного стандарта ASVS, управление рисками в CSF, жизненный цикл аутентификаторов и назначение build provenance. [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259.html) · [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111.html) · [OWASP Top 10:2025](https://top10.owasp.org/2025/) · [ASVS](https://asvs.owasp.org/) · [NIST CSF](https://www.nist.gov/cyberframework) · [NIST SP 800-63B-4](https://pages.nist.gov/800-63-4/sp800-63b.html) · [SLSA 1.2](https://slsa.dev/spec/v1.2/build-provenance)

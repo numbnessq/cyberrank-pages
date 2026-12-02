@@ -474,10 +474,10 @@ test("Экзамен хранит выбор по ID, исчерпывает н�
   assert.equal(examResult(submitExam(incomplete, dnsPool, initial.id, initial.rounds[1].question, " nxdomain ", 2), dnsPool).errors, 0);
 });
 
-test("У 27 тем минимум шесть вопросов, диагностика не повторяет урок, все темы ATT&CK покрыты", async () => {
+test("У всех 80 тем минимум шесть вопросов, тренировочный вопрос не попадает в экзамен или диагностику", async () => {
   const { questionBank } = await import("../src/routeQuestions.ts");
   const { examPool } = await import("../src/examAttempt.ts");
-  assert.equal(Object.keys(questionBank).length, 27);
+  assert.deepEqual(Object.keys(questionBank).sort(), lessons.map((lesson) => lesson.id).sort());
   assert.ok(attackLessons.every((lesson) => questionBank[lesson.id]));
   for (const id of Object.keys(questionBank)) {
     const lesson = lessons.find((item) => item.id === id);
@@ -485,10 +485,64 @@ test("У 27 тем минимум шесть вопросов, диагност�
     const first = questionsFor(lesson);
     const retry = questionsFor(lesson, true);
     const check = [...first, ...retry].map((question) => question.prompt);
-    assert.equal(new Set(check).size, 4, id);
+    assert.equal(first.length, 2, id);
+    assert.equal(retry.length, 2, id);
+    assert.equal(new Set(first.map((question) => question.prompt)).size, 2, id);
+    assert.equal(new Set(retry.map((question) => question.prompt)).size, 2, id);
     assert.ok(new Set([lesson.exercise, ...exams, ...check]).size >= 6, id);
+    assert.ok(!exams.includes(lesson.exercise), id);
     for (const prompt of check) assert.ok(![lesson.exercise, ...exams].includes(prompt), id);
     for (const q of [...first, ...retry]) assert.equal(new Set(q.choices).size, q.choices.length, id);
+  }
+  for (const ids of [Object.keys(await import("../src/foundationBank.ts").then((m) => m.foundationBank)),
+    Object.keys(await import("../src/securityBank.ts").then((m) => m.securityBank)),
+    Object.keys(await import("../src/careerBank.ts").then((m) => m.careerBank))]) {
+    const items = ids.flatMap((id) => [...questionBank[id].exam, ...questionBank[id].diagnostic]);
+    assert.ok(items.filter(([, a, b, c]) => a.length > Math.max(b.length, c.length)).length / items.length < 0.45);
+    assert.ok(items.filter(([, a, b, c]) => a.length < Math.min(b.length, c.length)).length / items.length < 0.45);
+  }
+});
+
+test("Новый банк сохраняет начатые экзамены и диагностику старого каталога", async () => {
+  const { examPool, makeQuestion, optionId, startExam, submitExam, examResult } = await import("../src/examAttempt.ts");
+  const { lessonProbes } = await import("../src/assessmentModel.ts");
+  const { placementCursor, submitPlacement } = await import("../src/placementSession.ts");
+  const lesson = lessons.find((item) => item.id === "json");
+  const [primary] = examPool(lesson);
+  const previous = makeQuestion("json:practice", lesson.exercise, lesson.answers, lesson.correct, lesson.feedback);
+  const exam = startExam(undefined, [primary, previous], 10, "old-library", () => 0.999);
+  const mid = submitExam(exam, [primary, previous], exam.id, primary.id, primary.correct, 20);
+  const resumed = examPool(lesson, mid);
+  assert.ok(resumed.find((item) => item.id === previous.id).historical);
+  assert.equal(startExam(mid, resumed, 21, "fresh"), mid);
+  assert.equal(examResult(submitExam(mid, resumed, mid.id, previous.id, previous.correct, 22), resumed).errors, 0);
+  assert.ok(!examPool(lesson).some((item) => item.id === previous.id));
+
+  const topicQuestions = lessonProbes(lesson).map((question, index) =>
+    makeQuestion("json:placement:" + index, question.prompt, question.choices, question.key, question.why));
+  const topic = { id: "json", alternate: false,
+    signature: optionId(JSON.stringify(topicQuestions.map(({ prompt, options, correct }) => ({ prompt, options, correct })))),
+    order: topicQuestions.map((question) => question.options.map((option) => option.id)) };
+  const profile = { ...recruit, placementSession: { version: 1, id: "old-placement", topics: [topic], answers: [topicQuestions[0].correct] } };
+  assert.equal(placementCursor(profile.placementSession, lessons).legacy, true);
+  assert.ok(submitPlacement(profile, lessons, "old-placement", 1, topicQuestions[1].correct, 30).completed.includes("json"));
+});
+
+test("Ручной ввод в 14 темах требует интерпретации данных и хранит регистр путей", async () => {
+  const { examPool, startExam, submitExam, examResult } = await import("../src/examAttempt.ts");
+  const topics = lessons.filter((lesson) => examPool(lesson).some((question) => question.input));
+  assert.equal(topics.length, 14);
+  for (const lesson of topics) {
+    const pool = examPool(lesson);
+    assert.ok(pool.filter((question) => question.input).length >= 2, lesson.id);
+    const attempt = startExam(undefined, pool, 10, "manual", () => 0.999);
+    const [first, second] = attempt.rounds.map((round) => pool.find((question) => question.id === round.question));
+    assert.ok(second.input && !second.options.length, lesson.id);
+    const mid = submitExam(attempt, pool, attempt.id, first.id, first.correct, 11);
+    assert.equal(examResult(submitExam(mid, pool, mid.id, second.id, second.input.expected, 12), pool).errors, 0, lesson.id);
+    if (lesson.id === "linux") {
+      assert.equal(examResult(submitExam(mid, pool, mid.id, second.id, second.input.expected.toUpperCase(), 12), pool).errors, 1);
+    }
   }
 });
 

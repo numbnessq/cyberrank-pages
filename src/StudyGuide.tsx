@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowRight, BookOpen, CheckCircle2 } from "lucide-react";
 import { findLessonStudy } from "./lessonStudy";
 import { examplesFor } from "./studyExamples";
+import { practicalStudyData } from "./practicalStudyData";
 import type { Lesson } from "./course";
 import "./study.css";
 
@@ -16,6 +17,7 @@ export function StudyGuide({ lesson }: { lesson: Lesson }) {
   }
   const [fundamentals, mechanics, diagram, example, walkthrough, takeaway] = study;
   const examples = examplesFor(lesson.id);
+  const workshop = practicalStudyData[lesson.id];
 
   return (
     <div className="study-guide">
@@ -90,6 +92,14 @@ export function StudyGuide({ lesson }: { lesson: Lesson }) {
         <p>Самостоятельно запросите <code>/jobs/request</code> и <code>/jobs/result</code>. Для каждого ответа выпишите статус, X-Trace и состояние из тела. Объясните, в какой записи видно принятие запроса, а в какой готовность результата. Проверьте незнакомый путь и определите, что подтверждает его статус. Для разбора в браузере откройте локальный адрес и посмотрите вкладку Network после обновления страницы.</p>
         <p>Если браузер показывает ошибку соединения, проверьте, запущен ли процесс и совпадает ли порт. HTTP 404 подтверждает, что сервер ответил. Чтобы остановить сервер, нажмите Ctrl+C в терминале запуска.</p>
         <p className="study-source"><a download className="action-link" href={import.meta.env.BASE_URL + "labs/http_lab.py"}>Скачать учебный HTTP-сервер</a>{" · "}<a className="action-link" href="https://www.rfc-editor.org/rfc/rfc9110.html">RFC 9110 · методы и статусы HTTP</a></p>
+      </section>}
+      {workshop && <section>
+        <h2>Разбор перед самостоятельной проверкой</h2>
+        <p>{workshop.example}</p>
+        <h3>Попробуйте сами</h3>
+        <p>{workshop.exercise}</p>
+        <p><strong>Что проверить.</strong> {workshop.check}</p>
+        {workshop.local && <a className="action-link" href="#local-practice">{workshop.local}</a>}
       </section>}
       <p className="study-takeaway">
         <CheckCircle2 aria-hidden="true" />

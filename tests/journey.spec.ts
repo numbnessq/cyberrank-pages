@@ -1,5 +1,45 @@
 import { test, expect } from "@playwright/test";
 import { createHash } from "node:crypto";
+import { lessons } from "../src/course";
+
+for (const [id, label, answer] of [
+  ["linux", "Абсолютный путь", "/srv/logs/today.log"],
+  ["def-detection", "Recall в процентах", "75"],
+  ["owasp-a08", "ID файла", "P32"],
+  ["dev-trust-ci", "ID публикации", "B42"],
+] as const) {
+  test("Независимый практический зачёт · " + id, async ({ page }, info) => {
+    const lesson = lessons.find((item) => item.id === id)!;
+    await page.addInitScript((requires) => {
+      Math.random = () => 0.999;
+      const completed = requires ? [requires] : [];
+      localStorage.setItem("cyberrank.profile.v1", JSON.stringify({ version: 1, name: "Атлас", completed, placement: completed }));
+    }, lesson.requires);
+    await page.goto("/#" + id);
+    await expect(page.getByRole("heading", { name: "Разбор перед самостоятельной проверкой" })).toBeVisible();
+    await page.getByRole("button", { name: "Перейти к практике" }).click();
+    await page.getByRole("button", { name: lesson.answers[lesson.correct], exact: true }).click();
+    await page.getByRole("button", { name: lesson.choices[lesson.key], exact: true }).click();
+    const field = page.getByRole("textbox", { name: label });
+    await expect(field).toBeVisible();
+    await expect(page.getByText("+50 XP", { exact: true })).toHaveCount(0);
+    if (id === "linux") {
+      for (const [width, height] of [[390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ reducedMotion: "reduce" });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await page.screenshot({ path: info.outputPath("practical-" + width + ".png"), fullPage: true });
+      }
+    }
+    await field.fill(answer);
+    await field.press("Enter");
+    await expect(page.getByText("+50 XP", { exact: true })).toBeVisible();
+    await page.goto("/#character");
+    const results = page.getByText("Учебные результаты", { exact: true });
+    await results.press("Enter");
+    await expect(results.locator("..").getByRole("definition").nth(1)).toHaveText("1");
+  });
+}
 
 test("Личный CTF сохраняет таймер и баллы, ограничивает повторы и открывает разбор после финиша", async ({ page }, info) => {
   const errors: string[] = [];

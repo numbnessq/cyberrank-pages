@@ -1,5 +1,6 @@
 import type { Lesson } from "./course.ts";
 import { questionBank, routeProbe } from "./routeQuestions.ts";
+import { practicalExamData } from "./practicalExamData.ts";
 
 export type ExamQuestion = {
   id: string;
@@ -7,7 +8,8 @@ export type ExamQuestion = {
   options: { id: string; text: string }[];
   correct: string;
   explanation: string;
-  input?: { label: string; evidence: string; expected: string };
+  input?: { label: string; format: string; evidence: string; expected: string; caseSensitive?: boolean };
+  historical?: boolean;
 };
 
 type LegacyExam = {
@@ -45,7 +47,7 @@ export function makeQuestion(
   };
 }
 
-export function examPool(lesson: Lesson): ExamQuestion[] {
+export function examPool(lesson: Lesson, attempt?: ExamAttempt): ExamQuestion[] {
   const primary = makeQuestion(
     lesson.id + ":exam:1",
     lesson.exam,
@@ -54,10 +56,14 @@ export function examPool(lesson: Lesson): ExamQuestion[] {
     lesson.intro,
   );
   const extra = questionBank[lesson.id]?.exam;
+  const practice = makeQuestion(lesson.id + ":practice", lesson.exercise, lesson.answers, lesson.correct, lesson.feedback);
   const variants = extra?.map((item, index) => {
     const probe = routeProbe(item, index);
     return makeQuestion(lesson.id + ":exam:" + (index + 2), probe.prompt, probe.choices, probe.key, probe.why);
-  }) ?? [makeQuestion(lesson.id + ":practice", lesson.exercise, lesson.answers, lesson.correct, lesson.feedback)];
+  }) ?? [practice];
+  if (extra && attempt?.version === 2 && attempt.rounds.some(({ question }) => question === practice.id)) {
+    variants.push({ ...practice, historical: true });
+  }
   const examples = lesson.id === "dns" ? [
     ["NXDOMAIN", "FLAGS: 0x8183\nQUESTION: archive.training.test. IN A\nANSWER COUNT: 0\nAUTHORITY: training.test. SOA …", "Младшая тетрада 3 даёт NXDOMAIN: запрошенное имя не существует."],
     ["SERVFAIL", "FLAGS: 0x8182\nQUESTION: reports.training.test. IN AAAA\nANSWER COUNT: 0", "Младшая тетрада 2 даёт SERVFAIL. Резолвер не смог обработать запрос, существование имени не установлено."],
@@ -71,15 +77,18 @@ export function examPool(lesson: Lesson): ExamQuestion[] {
     ["R45", "front 200 R46 /jobs/result\nfront 202 R45 /jobs/request\nworker R46 state=cancelled\nworker R45 state=ready", "Журнал обработчика подтверждает готовность R45. Фронтовой статус сам по себе не связывает разные ID."],
     ["R70", "front 202 R72 /jobs/request\nfront 202 R70 /jobs/request\nworker R72 state=queued\nworker R70 state=ready", "Оба запроса приняты. Готовность подтверждена только для R70."],
   ] : [];
-  const prompt = lesson.id === "dns" ? "Восстановите текстовый код ответа из поля FLAGS."
+  const example = practicalExamData[lesson.id];
+  const prompt = example?.prompt ?? (lesson.id === "dns" ? "Восстановите текстовый код ответа из поля FLAGS."
     : lesson.id === "cidr" ? "Вычислите адрес сети и запишите его с длиной префикса."
-    : "Какой идентификатор связывает принятый запрос с подтверждённой готовностью результата?";
-  const label = lesson.id === "dns" ? "Код ответа DNS" : lesson.id === "cidr" ? "Адрес сети с префиксом" : "Идентификатор запроса";
-  return [primary, ...variants, ...examples.map(([expected, evidence, explanation], index) => ({
+    : "Какой идентификатор связывает принятый запрос с подтверждённой готовностью результата?");
+  const label = example?.label ?? (lesson.id === "dns" ? "Код ответа DNS" : lesson.id === "cidr" ? "Адрес сети с префиксом" : "Идентификатор запроса");
+  const format = example?.format ?? (lesson.id === "dns" ? "Введите название латиницей."
+    : lesson.id === "cidr" ? "Формат ответа — адрес/префикс." : "Введите только идентификатор.");
+  return [primary, ...variants, ...(example?.cases ?? examples).map(([expected, evidence, explanation], index) => ({
     id: lesson.id + ":input:" + (index + 1),
     prompt,
     options: [], correct: optionId(expected), explanation,
-    input: { label, evidence, expected },
+    input: { label, format, evidence, expected, caseSensitive: lesson.id === "linux" },
   }))];
 }
 
@@ -152,12 +161,13 @@ export function startExam(
     return previous;
   }
   const nextCycle = previous?.version !== 2 || (result && previous.retryAt > 0);
-  const used = nextCycle ? [] : previous.used.filter((id) => pool.some((question) => question.id === id));
+  const eligible = pool.filter((question) => !question.historical);
+  const used = nextCycle ? [] : previous.used.filter((id) => eligible.some((question) => question.id === id));
   const rank = (items: ExamQuestion[]) => shuffle(items, random).sort((a, b) => Number(used.includes(a.id)) - Number(used.includes(b.id)));
-  const input = pool.filter((question) => question.input);
+  const input = eligible.filter((question) => question.input);
   const selected = input.length
-    ? [rank(pool.filter((question) => !question.input))[0], rank(input)[0]]
-    : rank(pool).slice(0, 2);
+    ? [rank(eligible.filter((question) => !question.input))[0], rank(input)[0]]
+    : rank(eligible).slice(0, 2);
   return {
     version: 2, id,
     rounds: selected.map((question) => ({ question: question.id, signature: signature(question),
@@ -178,11 +188,11 @@ export function submitExam(
   const rounds = examRounds(attempt, pool);
   const current = rounds.find(({ round }) => round.answer === null);
   if (rounds.length !== 2 || !current || current.question.id !== questionId) return attempt;
-  const normalized = answer.trim().toUpperCase();
-  if (current.question.input ? !/^[A-Z0-9./ ]{1,60}$/.test(normalized) : !current.round.order.includes(answer))
+  const normalized = current.question.input?.caseSensitive ? answer.trim() : answer.trim().toUpperCase();
+  if (current.question.input ? !/^[A-Za-z0-9./ ]{1,60}$/.test(normalized) : !current.round.order.includes(answer))
     return attempt;
   const updated = { ...attempt, rounds: attempt.rounds.map((round) => round === current.round
     ? { ...round, answer: current.question.input ? optionId(normalized) : answer } : round) };
-  const exhausted = pool.every((candidate) => attempt.used.includes(candidate.id));
+  const exhausted = pool.every((candidate) => candidate.historical || attempt.used.includes(candidate.id));
   return exhausted && examResult(updated, pool)?.errors ? { ...updated, retryAt: now + EXAM_RETRY_MS } : updated;
 }

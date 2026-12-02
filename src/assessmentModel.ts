@@ -71,9 +71,12 @@ export function questionsFor(l: Lesson, alternate = false): Probe[] {
   if (!alternate && probes[l.id]) return probes[l.id];
   const independent = questionBank[l.id]?.diagnostic;
   if (independent) {
-    const offset = alternate && !probes[l.id] ? 2 : 0;
+    const offset = alternate && !probes[l.id] && independent.length >= 4 ? 2 : 0;
     return independent.slice(offset, offset + 2).map((question, index) => routeProbe(question, offset + index));
   }
+  return lessonProbes(l);
+}
+export function lessonProbes(l: Lesson): Probe[] {
   return [
     { prompt: l.exercise, choices: l.answers, key: l.correct, why: l.feedback },
     {
@@ -90,10 +93,11 @@ export function creditPlacement(
   answers: number[],
   catalog = lessons,
   alternate = false,
+  legacy = false,
 ): Profile {
   const l = catalog.find((l) => l.id === id);
   if (!l) return p;
-  const questions = questionsFor(l, alternate);
+  const questions = legacy ? lessonProbes(l) : questionsFor(l, alternate);
   if (
     !p.name ||
     !questions ||

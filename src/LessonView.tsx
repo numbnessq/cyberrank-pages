@@ -16,7 +16,7 @@ export function LessonView({ lesson, attempt, begin, finish }: {
   const [mistakes, setMistakes] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now);
   const heading = useRef<HTMLHeadingElement>(null);
-  const pool = examPool(lesson);
+  const pool = examPool(lesson, attempt);
   const rounds = showStudy ? [] : examRounds(attempt, pool);
   const exam = rounds.length === 2;
   const index = rounds.findIndex(({ round }) => round.answer === null);
@@ -100,10 +100,7 @@ export function LessonView({ lesson, attempt, begin, finish }: {
                 <label className="case-field">{pending.question.input.label}
                   <input name="answer" required maxLength={60} pattern="[A-Za-z0-9.\/ ]+" autoComplete="off" spellCheck={false} aria-describedby="exam-format" />
                 </label>
-                <p id="exam-format" className="study-context">
-                  {lesson.id === "dns" ? "Введите название латиницей." :
-                    lesson.id === "cidr" ? "Формат ответа — адрес/префикс." : "Введите только идентификатор."}
-                </p>
+                <p id="exam-format" className="study-context">{pending.question.input.format}</p>
                 <button className="primary" disabled={busy}>Сохранить ответ</button>
               </form>
             ) : (

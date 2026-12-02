@@ -17,7 +17,8 @@ export function Result({ value: v }: { value: Outcome }) {
   const unlocked = useCatalog().filter(
     (l) => !available(l.requires, v.before) && available(l.requires, v.after),
   );
-  const exam = examRounds(v.after.exams?.[v.lesson.id], examPool(v.lesson));
+  const attempt = v.after.exams?.[v.lesson.id];
+  const exam = examRounds(attempt, examPool(v.lesson, attempt));
   return (
     <article className="result">
       <Award size={44} />

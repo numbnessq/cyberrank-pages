@@ -1,7 +1,19 @@
 import { attackQuestions } from "./attackQuestions.ts";
+import { foundationBank } from "./foundationBank.ts";
+import { securityBank } from "./securityBank.ts";
+import { careerBank } from "./careerBank.ts";
 
 type Item = readonly [prompt: string, right: string, wrong1: string, wrong2: string, why: string];
 export type TopicQuestions = { exam: readonly [Item, Item]; diagnostic: readonly Item[] };
+export type TopicItems = readonly [exam1: Item, exam2: Item, diagnostic1: Item, diagnostic2: Item];
+
+const curriculumQuestions = Object.fromEntries(
+  Object.entries({ ...foundationBank, ...securityBank, ...careerBank }).map(
+    ([id, [exam1, exam2, diagnostic1, diagnostic2]]) => [
+      id, { exam: [exam1, exam2], diagnostic: [diagnostic1, diagnostic2] } satisfies TopicQuestions,
+    ],
+  ),
+);
 
 export function routeProbe([prompt, right, wrong1, wrong2, why]: Item, index: number) {
   const choices = [wrong1, wrong2];
@@ -198,6 +210,7 @@ export const routeQuestions: Readonly<Partial<Record<string, TopicQuestions>>> =
 };
 
 export const questionBank: Readonly<Partial<Record<string, TopicQuestions>>> = {
+  ...curriculumQuestions,
   ...routeQuestions,
   ...attackQuestions,
 };
