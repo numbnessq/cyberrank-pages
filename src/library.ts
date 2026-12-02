@@ -1,6 +1,10 @@
 import { lessons, tracks, type Lesson, type Track } from "./course.ts";
-import { decode, type Profile } from "./model.ts";
-export type Library = { profile: Profile; modules: Lesson[] };
+import { decode, fresh, type Profile } from "./model.ts";
+export type Library = { profile: Profile; modules: Lesson[]; progressResetId?: string };
+
+export function resetProgress(library: Library, id: string): Library {
+  return { ...library, profile: { ...fresh(), name: library.profile.name }, progressResetId: id };
+}
 const object = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
 function string(v: unknown, max = 8000): string {
@@ -86,10 +90,11 @@ export function restore(value: unknown): Library {
   ]);
   return { profile, modules };
 }
-export const backup = (library: Library) => ({
+export const backup = ({ profile, modules }: Library) => ({
   format: "cyberrank-backup",
   version: 1,
-  ...library,
+  profile,
+  modules,
 });
 export function toFile(value: unknown, name: string) {
   const url = URL.createObjectURL(
@@ -115,5 +120,5 @@ export function removeModule(lib: Library, id: string): Library {
   if (!lib.profile.exams?.[id]) return { ...lib, modules };
   const exams = { ...lib.profile.exams };
   delete exams[id];
-  return { modules, profile: { ...lib.profile, exams } };
+  return { ...lib, modules, profile: { ...lib.profile, exams } };
 }

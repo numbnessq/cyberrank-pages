@@ -1,6 +1,49 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 const file = "public/example-module.json";
+test("Сброс прогресса подтверждается, сохраняет библиотеку и синхронизируется между вкладками", async ({ page, context }, info) => {
+  await page.addInitScript(() => localStorage.setItem("cyberrank.profile.v1",
+    JSON.stringify({ version: 1, name: "Астра", completed: ["dns", "tcp", "http"] })));
+  await page.goto("/#import");
+  await page.getByLabel("Выбрать JSON").setInputFiles(file);
+  await page.getByRole("button", { name: "Добавить занятия" }).click();
+  await expect(page.getByRole("status")).toContainText("добавлены");
+  const second = await context.newPage();
+  await second.goto("/#academy");
+  const dns = second.getByRole("button", { name: /^NET Как работает DNS (Пройдено|Открыть)$/ });
+  await expect(dns).toContainText("Пройдено");
+  await page.goto("/#settings");
+  const opener = page.getByRole("button", { name: "Сбросить прогресс", exact: true });
+  await opener.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Сбросить учебный прогресс?" });
+  await expect(dialog.getByRole("button", { name: "Отмена" })).toBeFocused();
+  for (const [width, height] of [[390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath("reset-" + width + ".png") });
+  }
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await expect(dns).toContainText("Пройдено");
+  await opener.click();
+  await dialog.getByRole("button", { name: "Сбросить прогресс" }).click();
+  await expect(page.getByRole("status")).toHaveText("Прогресс сброшен.");
+  expect(await page.evaluate(() => localStorage.getItem("cyberrank.profile.v1"))).toBeNull();
+  await expect(page.getByText("Локальный профиль · Астра")).toBeVisible();
+  await expect(dns).toContainText("Открыть");
+  await expect(second.getByRole("button", { name: /Сопоставление временных меток/ })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Локальный профиль · Астра")).toBeVisible();
+  await page.goto("/#import");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Скачать копию" }).click();
+  const copy = JSON.parse(readFileSync((await (await downloading).path())!, "utf8"));
+  expect(copy.profile).toEqual({ version: 1, name: "Астра", completed: [] });
+  expect(copy.modules).toHaveLength(1);
+  expect(copy).not.toHaveProperty("progressResetId");
+});
 test("Миграция, диагностика одной темы и пропуск ранее подтверждённого урока", async ({
   page,
 }) => {

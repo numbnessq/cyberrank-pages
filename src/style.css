@@ -439,6 +439,24 @@ dd {
   display: flex;
   gap: 12px;
 }
+.progress-reset {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  max-width: 40rem;
+}
+.progress-reset p {
+  margin: .75rem 0;
+}
+.danger-action {
+  color: #ffd2ca;
+  border-color: #b97367;
+}
+.danger-action:hover:not(:disabled) {
+  color: #fff0ec;
+  background: #472722;
+  border-color: #e7a195;
+}
 .options {
   flex-direction: column;
   margin: 20px 0;

@@ -10,6 +10,21 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, complete, ratings, decode } from "../src/model.ts";
 const recruit = { ...fresh(), name: "Лис" };
+test("Сброс очищает учебные данные, сохраняя позывной, уроки и формат копии", async () => {
+  const { resetProgress, backup, restore } = await import("../src/library.ts");
+  const modules = parsePack(example);
+  const previous = {
+    profile: { ...recruit, completed: ["dns"], placement: ["dns"], specialization: "red",
+      placementSession: {}, labBadges: ["example"], reviews: {}, activity: [], exams: {}, ctf: {} },
+    modules,
+  };
+  const reset = resetProgress(previous, "reset-1");
+  assert.deepEqual(reset.profile, { ...fresh(), name: "Лис" });
+  assert.equal(reset.modules, modules);
+  assert.deepEqual(previous.profile.completed, ["dns"]);
+  assert.equal(reset.progressResetId, "reset-1");
+  assert.deepEqual(restore(backup(reset)), { profile: reset.profile, modules });
+});
 test("Новый профиль и открытие занятия дают нулевые рейтинги", () => {
   assert.deepEqual(Object.values(ratings(recruit).values), [0, 0, 0, 0, 0, 0]);
   assert.equal(ratings(recruit).level, 1);

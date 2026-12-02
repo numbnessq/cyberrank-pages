@@ -56,7 +56,7 @@ export function Materials({
         if (preview.kind === "restore") {
           if (JSON.stringify(current) !== preview.previous)
             throw Error("Профиль изменился. Откройте копию ещё раз.");
-          return preview.state;
+          return { ...preview.state, progressResetId: current.progressResetId };
         }
         const items = parsePack(
           { version: 1, modules: preview.items },

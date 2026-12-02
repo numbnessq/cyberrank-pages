@@ -39,7 +39,7 @@ import "./rpg.css";
 import { Placement } from "./Placement";
 import { Materials } from "./Materials";
 import { transact } from "./database";
-import type { Library } from "./library";
+import { resetProgress, type Library } from "./library";
 import { Catalog } from "./Catalog";
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
 const Reference = lazy(() => import("./Reference").then((m) => ({ default: m.Reference })));
@@ -59,11 +59,18 @@ export function App() {
   );
   const p = library?.profile || fresh();
   const [error, setError] = useState(""),
-    [result, setResult] = useState<Outcome | null>(null),
+    [result, setResult] = useState<(Outcome & { progressResetId?: string }) | null>(null),
     [page, setPage] = useState(location.hash.slice(1) || "home"),
     [draft, setDraft] = useState(""),
     [pending, setPending] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
+  const resetDialog = useRef<HTMLDialogElement>(null);
+  const resetCancel = useRef<HTMLButtonElement>(null);
+  const resetExpected = useRef<string | undefined>(undefined);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetError, setResetError] = useState("");
+  const [resetNotice, setResetNotice] = useState("");
+  const progressResetId = library?.progressResetId;
   const placementAfterEnrol = useRef<string[]>([]);
   useEffect(() => {
     const change = () => {
@@ -104,15 +111,45 @@ export function App() {
   }
   async function save(action: (latest: Profile, catalog: Lesson[]) => Profile) {
     try {
-      const lib = await update((v) => ({
+      const lib = await update((v) => v.progressResetId !== progressResetId ? v : ({
         ...v,
         profile: action(v.profile, [...core, ...v.modules]),
       }));
+      if (lib.progressResetId !== progressResetId) {
+        setError("Прогресс был сброшен. Повторите действие с нового состояния.");
+        return false;
+      }
       setError("");
       return lib.profile;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка сохранения.");
       return false;
+    }
+  }
+  async function confirmReset(event: FormEvent) {
+    event.preventDefault();
+    if (resetBusy) return;
+    setResetBusy(true);
+    setResetError("");
+    try {
+      const id = crypto.randomUUID();
+      const saved = await update((current) => current.progressResetId === resetExpected.current
+        ? resetProgress(current, id) : current);
+      if (saved.progressResetId === id) {
+        try {
+          localStorage.removeItem("cyberrank.profile.v1");
+        } catch {
+          /* IndexedDB is the authoritative profile. */
+        }
+      }
+      setResult(null);
+      setError("");
+      setResetNotice(saved.progressResetId === id ? "Прогресс сброшен." : "Прогресс уже был сброшен в другой вкладке.");
+      resetDialog.current?.close();
+    } catch (e) {
+      setResetError(e instanceof Error ? e.message : "Не удалось сбросить прогресс.");
+    } finally {
+      setResetBusy(false);
     }
   }
   function edit(id = "", placementIds: string[] = []) {
@@ -176,7 +213,7 @@ export function App() {
     <Catalog.Provider value={lessons}>
       <div className="shell">
         <SideNav page={page} />
-        <main className="workspace">
+        <main className="workspace" key={page === "settings" ? "settings" : progressResetId ?? "workspace"}>
           {error && (
             <p role="alert" className="warning">
               {error}
@@ -241,7 +278,7 @@ export function App() {
                 <ProfileCard studio p={p} edit={() => edit()} />
               </div>
             </>
-          ) : page === "result" && result ? (
+          ) : page === "result" && result && result.progressResetId === progressResetId ? (
             <Result value={result} />
           ) : selected &&
             p.name &&
@@ -287,7 +324,7 @@ export function App() {
                       return appendAttempt(profile, "lesson", lesson.title, passed, errors.length + outcome.errors, now);
                     });
                     if (after && passed) {
-                      setResult({ before, after, lesson: selected, errors });
+                      setResult({ before, after, lesson: selected, errors, progressResetId });
                       location.hash = "result";
                     }
                   }}
@@ -410,6 +447,18 @@ export function App() {
                 Локальный профиль · {p.name || "Рекрут"}
               </p>
               <button onClick={() => edit()}>Изменить позывной</button>
+              <section className="progress-reset">
+                <h2>Учебный прогресс</h2>
+                <p>Начните обучение заново с тем же позывным и библиотекой уроков.</p>
+                <button type="button" className="danger-action" onClick={() => {
+                  resetExpected.current = progressResetId;
+                  setResetNotice("");
+                  setResetError("");
+                  resetDialog.current?.showModal();
+                  resetCancel.current?.focus();
+                }}>Сбросить прогресс</button>
+                {resetNotice && <p role="status">{resetNotice}</p>}
+              </section>
             </>
           ) : pages.some(([id]) => id === page) && page !== "home" ? (
             <section className="coming">
@@ -448,6 +497,19 @@ export function App() {
               <button className="primary" disabled={!draft.trim()}>
                 Сохранить
               </button>
+            </div>
+          </form>
+        </dialog>
+        <dialog ref={resetDialog} aria-labelledby="reset-title" aria-describedby="reset-description"
+          onCancel={(event) => { if (resetBusy) event.preventDefault(); }}>
+          <form onSubmit={confirmReset}>
+            <h2 id="reset-title">Сбросить учебный прогресс?</h2>
+            <p id="reset-description">Зачёты, рейтинг, достижения, история попыток и разборы CTF будут удалены. Позывной и импортированные уроки сохранятся.</p>
+            <p>Вернуть результаты можно из заранее скачанной резервной копии.</p>
+            {resetError && <p role="alert">{resetError}</p>}
+            <div className="actions">
+              <button type="button" ref={resetCancel} disabled={resetBusy} onClick={() => resetDialog.current?.close()}>Отмена</button>
+              <button type="submit" className="danger-action" disabled={resetBusy}>{resetBusy ? "Сбрасываем…" : "Сбросить прогресс"}</button>
             </div>
           </form>
         </dialog>
