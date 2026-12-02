@@ -6,7 +6,7 @@ import { appendAttempt } from "./activity";
 import { ActivityLog } from "./ActivityLog";
 import { startPlacement, submitPlacement } from "./placementSession";
 import { updateCtf } from "./ctf";
-import { currentExam, examPool, startExam, submitExam } from "./examAttempt";
+import { examPool, examResult, startExam, submitExam } from "./examAttempt";
 import { cases } from "./casework";
 import { inputLabs } from "./inputLabs";
 import { reviewLabs } from "./reviewLabs";
@@ -267,7 +267,7 @@ export function App() {
                         : latest;
                     });
                   }}
-                  finish={async (id, answer, errors) => {
+                  finish={async (id, question, answer, errors) => {
                     let before = p;
                     let passed = false;
                     const after = await save((latest, catalog) => {
@@ -277,12 +277,14 @@ export function App() {
                       const now = Date.now();
                       const pool = examPool(lesson);
                       const previous = latest.exams?.[lesson.id];
-                      const next = submitExam(previous, pool, id, answer, now);
+                      const next = submitExam(previous, pool, id, question, answer, now);
                       if (!next || next === previous) return latest;
-                      passed = currentExam(next, pool)?.correct === next.answer;
                       const updated = { ...latest, exams: { ...latest.exams, [lesson.id]: next } };
+                      const outcome = examResult(next, pool);
+                      if (!outcome) return updated;
+                      passed = outcome.errors === 0;
                       const profile = passed ? schedule(complete(updated, lesson.id, catalog), now) : updated;
-                      return appendAttempt(profile, "lesson", lesson.title, passed, errors.length + Number(!passed), now);
+                      return appendAttempt(profile, "lesson", lesson.title, passed, errors.length + outcome.errors, now);
                     });
                     if (after && passed) {
                       setResult({ before, after, lesson: selected, errors });

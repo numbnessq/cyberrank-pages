@@ -44,6 +44,7 @@ test("Библиотека, граф, экзамен приватного уро
   browser,
   baseURL,
 }) => {
+  await page.addInitScript(() => { Math.random = () => 0.999; });
   await page.addInitScript(() =>
     localStorage.setItem(
       "cyberrank.profile.v1",
@@ -63,6 +64,7 @@ test("Библиотека, граф, экзамен приватного уро
   await page.getByRole("button", { name: "Перейти к практике" }).click();
   await page.getByRole("button", { name: "07:15" }).click();
   await page.getByRole("button", { name: "14:30" }).click();
+  await page.getByRole("button", { name: "07:15" }).click();
   await expect(page.getByText("+50 XP", { exact: true })).toBeVisible();
   await page.goto("/#import");
   const event = page.waitForEvent("download");

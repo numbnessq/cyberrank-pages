@@ -439,27 +439,39 @@ test("Практикум Python объявляет границы проверк
 });
 
 test("Экзамен хранит выбор по ID, исчерпывает новые вопросы и сохраняется в копии", async () => {
-  const { examPool, makeQuestion, startExam, submitExam, EXAM_RETRY_MS } = await import("../src/examAttempt.ts");
+  const { examPool, examResult, makeQuestion, startExam, submitExam, EXAM_RETRY_MS } = await import("../src/examAttempt.ts");
   const lesson = lessons.find((item) => item.id === "dns");
   const [first] = examPool(lesson);
   const second = makeQuestion("dns:exam:test", "Вторая проверка", ["Да", "Нет"], 0, "Контроль.");
   const pool = [first, second];
-  const pending = startExam(undefined, pool, 10, "attempt-1", () => 0);
-  assert.notDeepEqual(pending.order, first.options.map((option) => option.id));
+  const pending = startExam(undefined, pool, 10, "attempt-1", () => 0.999);
+  assert.equal(pending.rounds[0].question, first.id);
+  assert.equal(startExam(undefined, pool, 10, "mixed", () => 0).rounds[0].question, second.id);
   assert.equal(startExam(pending, pool, 20, "another"), pending);
   const wrong = first.options.find((option) => option.id !== first.correct).id;
-  const failed = submitExam(pending, pool, pending.id, wrong, 20);
-  assert.equal(submitExam(failed, pool, pending.id, first.correct, 21), failed);
-  assert.equal(failed.answer, wrong);
-  const renewed = startExam(failed, pool, 22, "attempt-2");
-  assert.equal(renewed.question, second.id);
-  assert.equal(submitExam(renewed, pool, pending.id, wrong, 23), renewed);
-  const exhausted = submitExam(renewed, pool, renewed.id, second.options[1].id, 23);
+  const partial = submitExam(pending, pool, pending.id, first.id, wrong, 20);
+  assert.equal(examResult(partial, pool), undefined);
+  assert.equal(submitExam(partial, pool, pending.id, first.id, first.correct, 21), partial);
+  assert.equal(partial.rounds[0].answer, wrong);
+  assert.equal(submitExam(partial, pool, "other", second.id, second.correct, 22), partial);
+  const exhausted = submitExam(partial, pool, pending.id, second.id, second.correct, 23);
+  assert.equal(examResult(exhausted, pool).errors, 1);
   assert.equal(exhausted.retryAt, 23 + EXAM_RETRY_MS);
   assert.equal(startExam(exhausted, pool, 24, "too-soon"), exhausted);
+  assert.notEqual(startExam(exhausted, pool, exhausted.retryAt, "retry"), exhausted);
   const profile = { ...recruit, exams: { dns: exhausted } };
   assert.deepEqual(decode(JSON.stringify(profile)).exams, profile.exams);
+  const old = { version: 1, id: "old", question: first.id, used: [first.id], order: first.options.map((item) => item.id), answer: first.correct, retryAt: 0 };
+  const legacy = { ...recruit, completed: ["dns"], exams: { dns: old } };
+  assert.deepEqual(decode(JSON.stringify(legacy)).completed, ["dns"]);
+  assert.equal(startExam(decode(JSON.stringify(legacy)).exams.dns, pool, 24, "upgrade").version, 2);
   assert.equal(decode(JSON.stringify(recruit)).exams, undefined);
+  assert.ok(lessons.every((lesson) => new Set(examPool(lesson).map((question) => question.prompt)).size >= 2));
+  const dnsPool = examPool(lesson);
+  const initial = startExam(undefined, dnsPool, 0, "dns-first", () => 0.999);
+  const incomplete = submitExam(initial, dnsPool, initial.id, first.id, first.correct, 1);
+  assert.equal(examResult(incomplete, dnsPool), undefined);
+  assert.equal(examResult(submitExam(incomplete, dnsPool, initial.id, initial.rounds[1].question, " nxdomain ", 2), dnsPool).errors, 0);
 });
 
 test("У 27 тем минимум шесть вопросов, диагностика не повторяет урок, все темы ATT&CK покрыты", async () => {

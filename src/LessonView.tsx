@@ -1,13 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { StudyGuide } from "./StudyGuide";
-import { currentExam, examPool, type ExamAttempt } from "./examAttempt";
+import { examPool, examRounds, examResult, type ExamAttempt } from "./examAttempt";
 import { tracks, type Lesson } from "./course";
 
 export function LessonView({ lesson, attempt, begin, finish }: {
   lesson: Lesson;
   attempt?: ExamAttempt;
   begin: () => Promise<void>;
-  finish: (attemptId: string, answerId: string, errors: string[]) => Promise<void>;
+  finish: (attemptId: string, questionId: string, answer: string, errors: string[]) => Promise<void>;
 }) {
   const [practice, setPractice] = useState(false);
   const [showStudy, setShowStudy] = useState(false);
@@ -17,13 +17,17 @@ export function LessonView({ lesson, attempt, begin, finish }: {
   const [now, setNow] = useState(Date.now);
   const heading = useRef<HTMLHeadingElement>(null);
   const pool = examPool(lesson);
-  const exam = !showStudy && attempt ? currentExam(attempt, pool) : undefined;
+  const rounds = showStudy ? [] : examRounds(attempt, pool);
+  const exam = rounds.length === 2;
+  const index = rounds.findIndex(({ round }) => round.answer === null);
+  const pending = rounds[index];
+  const result = examResult(attempt, pool);
   const step = exam ? 2 : Number(practice);
   const seconds = Math.max(0, Math.ceil(((attempt?.retryAt ?? 0) - now) / 1000));
 
   useLayoutEffect(() => {
     if (step > 0) heading.current?.focus();
-  }, [step, attempt?.id, attempt?.answer]);
+  }, [step, attempt?.id, index]);
 
   useEffect(() => {
     if (!attempt?.retryAt) return;
@@ -60,13 +64,18 @@ export function LessonView({ lesson, attempt, begin, finish }: {
   }
 
   async function submitAnswer(id: string) {
-    if (busy || !attempt || attempt.answer !== null) return;
+    if (busy || !attempt || !pending) return;
     setBusy(true);
     try {
-      await finish(attempt.id, id, mistakes);
+      await finish(attempt.id, pending.question.id, id, mistakes);
     } finally {
       setBusy(false);
     }
+  }
+  function submitInput(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const answer = new FormData(event.currentTarget).get("answer");
+    if (typeof answer === "string" && answer.trim()) void submitAnswer(answer);
   }
 
   return (
@@ -80,27 +89,41 @@ export function LessonView({ lesson, attempt, begin, finish }: {
           </li>
         ))}
       </ol>
-      {exam && attempt ? (
-        attempt.answer === null ? (
+      {exam ? (
+        pending ? (
           <>
-            <h2 ref={heading} tabIndex={-1}>{exam.prompt}</h2>
-            <p className="study-context">Один ответ на попытку. Разбор откроется после ответа.</p>
+            <h2 ref={heading} tabIndex={-1}>{pending.question.prompt}</h2>
+            <p className="study-context" aria-live="polite">Задание {index + 1} из {rounds.length}. Для зачёта нужны оба ответа. Разбор откроется после завершения.</p>
+            {pending.question.input ? (
+              <form key={pending.question.id} onSubmit={submitInput}>
+                <pre className="lab-evidence">{pending.question.input.evidence}</pre>
+                <label className="case-field">{pending.question.input.label}
+                  <input name="answer" required maxLength={60} pattern="[A-Za-z0-9.\/ ]+" autoComplete="off" spellCheck={false} aria-describedby="exam-format" />
+                </label>
+                <p id="exam-format" className="study-context">
+                  {lesson.id === "dns" ? "Введите название латиницей." :
+                    lesson.id === "cidr" ? "Формат ответа — адрес/префикс." : "Введите только идентификатор."}
+                </p>
+                <button className="primary" disabled={busy}>Сохранить ответ</button>
+              </form>
+            ) : (
             <div className="options">
-              {attempt.order.map((id) => (
+              {pending.round.order.map((id) => (
                 <button key={id} disabled={busy} onClick={() => void submitAnswer(id)}>
-                  {exam.options.find((item) => item.id === id)?.text}
+                  {pending.question.options.find((item) => item.id === id)?.text}
                 </button>
               ))}
             </div>
+            )}
           </>
         ) : (
           <>
-            <h2 ref={heading} tabIndex={-1}>{attempt.answer === exam.correct ? "Попытка зачтена" : "Попытка не зачтена"}</h2>
-            <p className="study-feedback">
-              <strong>Разбор ответа</strong>
-              {exam.options.find((item) => item.id === exam.correct)?.text}. {exam.explanation}
-            </p>
-            {attempt.answer !== exam.correct && (
+            <h2 ref={heading} tabIndex={-1}>{result?.errors === 0 ? "Попытка зачтена" : "Попытка не зачтена"}</h2>
+            {rounds.map(({ round, question }) => <p className="study-feedback" key={question.id}>
+              <strong>{round.answer === question.correct ? "Верно" : "Ошибка"} · {question.prompt}</strong>
+              {question.input?.expected ?? question.options.find((item) => item.id === question.correct)?.text}. {question.explanation}
+            </p>)}
+            {result?.errors !== 0 && (
               <>
                 {seconds > 0 && <p>Пауза до новой попытки: {seconds} с.</p>}
                 <button className="primary" disabled={busy || seconds > 0} onClick={() => void beginAttempt()}>

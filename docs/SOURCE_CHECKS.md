@@ -14,3 +14,5 @@
 | Ввод Linux и двоичные данные | Явные участники в формате group, представление TCP-прослушивателей, Base64 и чтение чисел little-endian | [group(5)](https://man7.org/linux/man-pages/man5/group.5.html), [ss(8)](https://man7.org/linux/man-pages/man8/ss.8.html), [base64](https://docs.python.org/3/library/base64.html), [struct](https://docs.python.org/3/library/struct.html) |
 
 Сверка относится к перечисленным утверждениям. Полная редакторская проверка программы остаётся открытой.
+
+2 декабря проверены назначение младших битов RCODE, различие NXDOMAIN и пустого NOERROR, а также формат вывода dig. [Поля DNS-заголовка](https://www.rfc-editor.org/rfc/rfc1035.html#section-4.1.1) · [Отрицательные ответы DNS](https://www.rfc-editor.org/rfc/rfc2308.html#section-2) · [Документация BIND](https://bind9.readthedocs.io/en/latest/manpages.html)

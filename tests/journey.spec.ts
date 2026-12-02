@@ -49,6 +49,7 @@ test("Личный CTF сохраняет таймер и баллы, огран
 });
 
 test("Ошибка на зачёте сохраняется при перезагрузке и во второй вкладке", async ({ page, context }) => {
+  await context.addInitScript(() => { Math.random = () => 0.999; });
   await page.addInitScript(() => localStorage.setItem(
     "cyberrank.profile.v1",
     JSON.stringify({ version: 1, name: "Атлас", completed: [] }),
@@ -64,6 +65,11 @@ test("Ошибка на зачёте сохраняется при переза�
     await expect(exam).toBeVisible();
     await expect(second.getByRole("heading", { name: /страница не открылась/ })).toBeVisible();
     await page.getByRole("button", { name: "Для имени открыт TCP-сеанс" }).click();
+    await expect(second.getByRole("textbox", { name: "Код ответа DNS" })).toBeVisible();
+    await expect(second.getByText("Попытка не зачтена", { exact: true })).toHaveCount(0);
+    await page.reload();
+    await page.getByRole("textbox", { name: "Код ответа DNS" }).fill("NXDOMAIN");
+    await page.getByRole("button", { name: "Сохранить ответ" }).click();
     await expect(page.getByRole("heading", { name: "Попытка не зачтена" })).toBeVisible();
     await expect(second.getByRole("heading", { name: "Попытка не зачтена" })).toBeVisible();
     await page.reload();
@@ -75,9 +81,10 @@ test("Ошибка на зачёте сохраняется при переза�
 });
 test("Профиль → разбор DNS → практика → экзамен → сохранение", async ({
   page,
-}) => {
+}, info) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  await page.addInitScript(() => { Math.random = () => 0.999; });
   await page.goto("/");
   await page.getByRole("button", { name: "Начать занятие" }).click();
   await page.getByLabel("Позывной").fill("Атлас");
@@ -89,6 +96,19 @@ test("Профиль → разбор DNS → практика → экзаме�
   await page
     .getByRole("button", { name: "Для имени получен IPv4-адрес" })
     .click();
+  await expect(page.getByText("+50 XP", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Код ответа DNS" })).toBeVisible();
+  const initialViewport = page.viewportSize()!;
+  for (const [width, height] of [[360, 800], [390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath("dns-exam-" + width + ".png"), fullPage: true });
+  }
+  await page.setViewportSize(initialViewport);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.getByRole("textbox", { name: "Код ответа DNS" }).fill("nxdomain");
+  await page.getByRole("button", { name: "Сохранить ответ" }).press("Enter");
   await expect(page.getByText("+50 XP", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Разбор ответов" }),
@@ -220,6 +240,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [390, 844
 }
 
 test("Сетевая тема CIDR объясняет расчёт до проверки на новом адресе", async ({ page }) => {
+  await page.addInitScript(() => { Math.random = () => 0.999; });
   await page.addInitScript(() => localStorage.setItem(
     "cyberrank.profile.v1",
     JSON.stringify({ version: 1, name: "Атлас", completed: ["dns"] }),
@@ -231,6 +252,26 @@ test("Сетевая тема CIDR объясняет расчёт до пров
   await page.getByRole("button", { name: "198.51.100.128/26", exact: true }).click();
   await expect(page.getByRole("heading", { name: /203.0.113.207\/26/ })).toBeFocused();
   await page.getByRole("button", { name: "203.0.113.210", exact: true }).click();
+  await page.getByRole("textbox", { name: "Адрес сети с префиксом" }).fill("203.0.113.64/27");
+  await page.getByRole("button", { name: "Сохранить ответ" }).click();
+  await expect(page.getByText("+50 XP", { exact: true })).toBeVisible();
+});
+
+test("HTTP даёт скачиваемый стенд и отдельную задачу на корреляцию", async ({ page }) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0.999;
+    localStorage.setItem("cyberrank.profile.v1", JSON.stringify({ version: 1, name: "Атлас", completed: ["tcp"] }));
+  });
+  await page.goto("/#http");
+  const lab = page.getByRole("link", { name: "Скачать учебный HTTP-сервер" });
+  const url = new URL((await lab.getAttribute("href"))!, page.url());
+  expect((await page.request.get(url.href)).ok()).toBe(true);
+  await page.getByRole("button", { name: "Перейти к практике" }).click();
+  await page.getByRole("button", { name: "/cover.png", exact: true }).click();
+  await page.getByRole("button", { name: "Обмен между прокси и вышестоящим сервером" }).click();
+  await expect(page.getByText("+50 XP", { exact: true })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Идентификатор запроса" }).fill("r28");
+  await page.getByRole("button", { name: "Сохранить ответ" }).click();
   await expect(page.getByText("+50 XP", { exact: true })).toBeVisible();
 });
 

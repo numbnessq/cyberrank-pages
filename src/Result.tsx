@@ -3,6 +3,7 @@ import { Award } from "lucide-react";
 import { type Lesson } from "./course";
 import { ratings, available, type Profile } from "./model";
 import { frameFor } from "./collection";
+import { examPool, examRounds } from "./examAttempt";
 export type Outcome = {
   before: Profile;
   after: Profile;
@@ -16,6 +17,7 @@ export function Result({ value: v }: { value: Outcome }) {
   const unlocked = useCatalog().filter(
     (l) => !available(l.requires, v.before) && available(l.requires, v.after),
   );
+  const exam = examRounds(v.after.exams?.[v.lesson.id], examPool(v.lesson));
   return (
     <article className="result">
       <Award size={44} />
@@ -43,7 +45,7 @@ export function Result({ value: v }: { value: Outcome }) {
         <p className="milestone">Новый уровень · {b.level}</p>
       )}
       {!a.xp && b.xp > 0 && (
-        <p className="milestone">Достижение · Первый подтверждённый навык</p>
+        <p className="milestone">Достижение · Первый учебный зачёт</p>
       )}
       {unlocked.map((l) => (
         <p className="milestone" key={l.id}>
@@ -54,6 +56,10 @@ export function Result({ value: v }: { value: Outcome }) {
         <p className="milestone">Новая рамка · {frameFor(b.ovr).name}</p>
       )}
       <h2>Разбор ответов</h2>
+      {exam.map(({ question }) => <p key={question.id}>
+        <b>{question.prompt}</b>{" "}
+        {question.input?.expected ?? question.options.find((item) => item.id === question.correct)?.text}. {question.explanation}
+      </p>)}
       {v.errors.length ? (
         <ul>
           {v.errors.map((s, i) => (
@@ -61,7 +67,7 @@ export function Result({ value: v }: { value: Outcome }) {
           ))}
         </ul>
       ) : (
-        <p>Все ответы верны с первой попытки.</p>
+        <p>Оба экзаменационных ответа верны.</p>
       )}
       <a className="action-link" href="#home">
         В центр подготовки →

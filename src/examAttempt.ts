@@ -7,9 +7,10 @@ export type ExamQuestion = {
   options: { id: string; text: string }[];
   correct: string;
   explanation: string;
+  input?: { label: string; evidence: string; expected: string };
 };
 
-export type ExamAttempt = {
+type LegacyExam = {
   version: 1;
   id: string;
   question: string;
@@ -18,6 +19,9 @@ export type ExamAttempt = {
   answer: string | null;
   retryAt: number;
 };
+type ExamRound = { question: string; signature: string; order: string[]; answer: string | null };
+export type ExamRun = { version: 2; id: string; rounds: ExamRound[]; used: string[]; retryAt: number };
+export type ExamAttempt = LegacyExam | ExamRun;
 
 export const EXAM_RETRY_MS = 5 * 60 * 1000;
 
@@ -49,32 +53,88 @@ export function examPool(lesson: Lesson): ExamQuestion[] {
     lesson.key,
     lesson.intro,
   );
-  const extra = questionBank[lesson.id]?.exam ?? [];
-  return [primary, ...extra.map((item, index) => {
+  const extra = questionBank[lesson.id]?.exam;
+  const variants = extra?.map((item, index) => {
     const probe = routeProbe(item, index);
     return makeQuestion(lesson.id + ":exam:" + (index + 2), probe.prompt, probe.choices, probe.key, probe.why);
-  })];
+  }) ?? [makeQuestion(lesson.id + ":practice", lesson.exercise, lesson.answers, lesson.correct, lesson.feedback)];
+  const examples = lesson.id === "dns" ? [
+    ["NXDOMAIN", "FLAGS: 0x8183\nQUESTION: archive.training.test. IN A\nANSWER COUNT: 0\nAUTHORITY: training.test. SOA …", "Младшая тетрада 3 даёт NXDOMAIN: запрошенное имя не существует."],
+    ["SERVFAIL", "FLAGS: 0x8182\nQUESTION: reports.training.test. IN AAAA\nANSWER COUNT: 0", "Младшая тетрада 2 даёт SERVFAIL. Резолвер не смог обработать запрос, существование имени не установлено."],
+    ["NOERROR", "FLAGS: 0x8180\nQUESTION: v6only.training.test. IN A\nANSWER COUNT: 0\nAUTHORITY: training.test. SOA …", "Младшая тетрада 0 даёт NOERROR. В этом ответе запрошенной записи A нет."],
+  ] : lesson.id === "cidr" ? [
+    ["203.0.113.64/27", "Хост: 203.0.113.73/27", "Префикс /27 даёт шаг 32. Октет 73 находится в диапазоне 64–95."],
+    ["198.51.100.160/28", "Хост: 198.51.100.174/28", "Префикс /28 даёт шаг 16. Октет 174 находится в диапазоне 160–175."],
+    ["192.0.2.128/25", "Хост: 192.0.2.199/25", "Префикс /25 делит октет пополам. Октет 199 находится в диапазоне 128–255."],
+  ] : lesson.id === "http" ? [
+    ["R28", "front 202 R28 /jobs/request\nfront 200 R31 /jobs/result\nworker R28 state=ready\nworker R31 state=queued", "Только R28 связан с исходным запросом и подтверждением готовности от обработчика."],
+    ["R45", "front 200 R46 /jobs/result\nfront 202 R45 /jobs/request\nworker R46 state=cancelled\nworker R45 state=ready", "Журнал обработчика подтверждает готовность R45. Фронтовой статус сам по себе не связывает разные ID."],
+    ["R70", "front 202 R72 /jobs/request\nfront 202 R70 /jobs/request\nworker R72 state=queued\nworker R70 state=ready", "Оба запроса приняты. Готовность подтверждена только для R70."],
+  ] : [];
+  const prompt = lesson.id === "dns" ? "Восстановите текстовый код ответа из поля FLAGS."
+    : lesson.id === "cidr" ? "Вычислите адрес сети и запишите его с длиной префикса."
+    : "Какой идентификатор связывает принятый запрос с подтверждённой готовностью результата?";
+  const label = lesson.id === "dns" ? "Код ответа DNS" : lesson.id === "cidr" ? "Адрес сети с префиксом" : "Идентификатор запроса";
+  return [primary, ...variants, ...examples.map(([expected, evidence, explanation], index) => ({
+    id: lesson.id + ":input:" + (index + 1),
+    prompt,
+    options: [], correct: optionId(expected), explanation,
+    input: { label, evidence, expected },
+  }))];
 }
 
 export function validExamAttempt(value: unknown): value is ExamAttempt {
   if (typeof value !== "object" || value === null) return false;
-  const entry = value as Partial<ExamAttempt>;
+  const entry = value as Partial<Omit<ExamRun & Omit<LegacyExam, "version">, "version">> & { version?: number };
   const tokens = (values: unknown, limit: number): values is string[] =>
-    Array.isArray(values) && values.length > 0 && values.length <= limit &&
+    Array.isArray(values) && values.length <= limit &&
     new Set(values).size === values.length &&
     values.every((token) => typeof token === "string" && token.length > 0 && token.length <= 100);
-  return entry.version === 1 && typeof entry.id === "string" && entry.id.length > 0 && entry.id.length <= 100 &&
-    typeof entry.question === "string" && tokens(entry.order, 8) && entry.order.length >= 2 &&
-    tokens(entry.used, 100) && entry.used.includes(entry.question) &&
-    (entry.answer === null || (typeof entry.answer === "string" && entry.order.includes(entry.answer))) &&
-    typeof entry.retryAt === "number" && Number.isSafeInteger(entry.retryAt) &&
-    entry.retryAt >= 0 && entry.retryAt <= 8.64e15;
+  const token = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= 100;
+  if (!token(entry.id) || !tokens(entry.used, 100) || !entry.used.length ||
+    typeof entry.retryAt !== "number" || !Number.isSafeInteger(entry.retryAt) ||
+    entry.retryAt < 0 || entry.retryAt > 8.64e15) return false;
+  if (entry.version === 1) return token(entry.question) && entry.used.includes(entry.question) &&
+    tokens(entry.order, 8) && entry.order.length >= 2 &&
+    (entry.answer === null || (token(entry.answer) && entry.order.includes(entry.answer)));
+  if (entry.version !== 2 || !Array.isArray(entry.rounds) || entry.rounds.length !== 2) return false;
+  const used = entry.used;
+  return entry.rounds.every((round) => round && token(round.question) && used.includes(round.question) &&
+    token(round.signature) && tokens(round.order, 8) && round.order.length !== 1 &&
+    (round.answer === null || (token(round.answer) &&
+      (round.order.length ? round.order.includes(round.answer) : /^option-[a-z0-9]+$/.test(round.answer))))) &&
+    new Set(entry.rounds.map((round) => round.question)).size === entry.rounds.length &&
+    !(entry.rounds[0].answer === null && entry.rounds[1].answer !== null) &&
+    (entry.retryAt === 0 || entry.rounds.every((round) => round.answer !== null));
 }
 
-export function currentExam(attempt: ExamAttempt | undefined, pool: ExamQuestion[]) {
-  return pool.find((question) => question.id === attempt?.question &&
-    question.options.length === attempt.order.length &&
-    attempt.order.every((id) => question.options.some((option) => option.id === id)));
+const signature = (question: ExamQuestion) =>
+  optionId(JSON.stringify([question.prompt, question.options, question.correct, question.input?.evidence]));
+
+export function examRounds(attempt: ExamAttempt | undefined, pool: ExamQuestion[]) {
+  if (attempt?.version !== 2) return [];
+  const state = attempt.rounds.map((round) => ({
+    round,
+    question: pool.find((question) => question.id === round.question && signature(question) === round.signature &&
+      question.options.length === round.order.length &&
+      round.order.every((id) => question.options.some((option) => option.id === id))),
+  }));
+  return state.flatMap(({ round, question }) => question ? [{ round, question }] : []);
+}
+
+export function examResult(attempt: ExamAttempt | undefined, pool: ExamQuestion[]) {
+  const rounds = examRounds(attempt, pool);
+  if (rounds.length !== 2 || rounds.some(({ round }) => round.answer === null)) return undefined;
+  return { errors: rounds.filter(({ round, question }) => round.answer !== question.correct).length };
+}
+
+function shuffle<T>(values: T[], random: () => number) {
+  const result = [...values];
+  for (let index = result.length - 1; index > 0; index--) {
+    const other = Math.floor(random() * (index + 1));
+    [result[index], result[other]] = [result[other], result[index]];
+  }
+  return result;
 }
 
 export function startExam(
@@ -83,25 +143,26 @@ export function startExam(
   now: number,
   id: string,
   random = Math.random,
-): ExamAttempt | undefined {
-  if (!pool.length) return undefined;
-  const current = currentExam(previous, pool);
-  if (previous && current && (previous.answer === null || previous.answer === current.correct || previous.retryAt > now)) {
+): ExamRun | undefined {
+  if (pool.length < 2) return undefined;
+  const rounds = examRounds(previous, pool);
+  const result = examResult(previous, pool);
+  if (previous?.version === 2 && rounds.length === 2 &&
+      (!result || result.errors === 0 || previous.retryAt > now)) {
     return previous;
   }
-  const used = previous?.used.filter((id) => pool.some((question) => question.id === id)) ?? [];
-  const eligible = pool.filter((question) => !used.includes(question.id));
-  const candidates = !previous ? pool.slice(0, 1) : eligible.length ? eligible : pool;
-  const question = candidates[Math.floor(random() * candidates.length)];
-  const order = question.options.map((option) => option.id);
-  for (let index = order.length - 1; index > 0; index--) {
-    const other = Math.floor(random() * (index + 1));
-    [order[index], order[other]] = [order[other], order[index]];
-  }
+  const nextCycle = previous?.version !== 2 || (result && previous.retryAt > 0);
+  const used = nextCycle ? [] : previous.used.filter((id) => pool.some((question) => question.id === id));
+  const rank = (items: ExamQuestion[]) => shuffle(items, random).sort((a, b) => Number(used.includes(a.id)) - Number(used.includes(b.id)));
+  const input = pool.filter((question) => question.input);
+  const selected = input.length
+    ? [rank(pool.filter((question) => !question.input))[0], rank(input)[0]]
+    : rank(pool).slice(0, 2);
   return {
-    version: 1, id, question: question.id, order,
-    used: eligible.length ? [...used, question.id] : [question.id],
-    answer: null, retryAt: 0,
+    version: 2, id,
+    rounds: selected.map((question) => ({ question: question.id, signature: signature(question),
+      order: shuffle(question.options.map((option) => option.id), random), answer: null })),
+    used: [...new Set([...used, ...selected.map((question) => question.id)])], retryAt: 0,
   };
 }
 
@@ -109,16 +170,19 @@ export function submitExam(
   attempt: ExamAttempt | undefined,
   pool: ExamQuestion[],
   id: string,
+  questionId: string,
   answer: string,
   now: number,
 ): ExamAttempt | undefined {
-  if (!attempt || attempt.id !== id || attempt.answer !== null || !attempt.order.includes(answer)) return attempt;
-  const question = currentExam(attempt, pool);
-  if (!question) return attempt;
+  if (attempt?.version !== 2 || attempt.id !== id) return attempt;
+  const rounds = examRounds(attempt, pool);
+  const current = rounds.find(({ round }) => round.answer === null);
+  if (rounds.length !== 2 || !current || current.question.id !== questionId) return attempt;
+  const normalized = answer.trim().toUpperCase();
+  if (current.question.input ? !/^[A-Z0-9./ ]{1,60}$/.test(normalized) : !current.round.order.includes(answer))
+    return attempt;
+  const updated = { ...attempt, rounds: attempt.rounds.map((round) => round === current.round
+    ? { ...round, answer: current.question.input ? optionId(normalized) : answer } : round) };
   const exhausted = pool.every((candidate) => attempt.used.includes(candidate.id));
-  return {
-    ...attempt,
-    answer,
-    retryAt: exhausted && question.correct !== answer ? now + EXAM_RETRY_MS : 0,
-  };
+  return exhausted && examResult(updated, pool)?.errors ? { ...updated, retryAt: now + EXAM_RETRY_MS } : updated;
 }
