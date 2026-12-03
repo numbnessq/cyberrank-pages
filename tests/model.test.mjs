@@ -591,6 +591,62 @@ test("Резервная копия хранит диагностику, а ус
   assert.equal(submitPlacement(passed, lessons, "placement-1", 1, null, 1000), passed);
 });
 
+test("Входной тест даёт 40 новых заданий, сохраняет ход и не начисляет прогресс", async () => {
+  const { orientationBank, beginOrientation, answerOrientation, orientationReport } = await import("../src/orientation.ts");
+  assert.ok(orientationBank.length >= 80);
+  for (const success of [false, true]) {
+    let profile = { ...fresh(), orientation: beginOrientation(undefined, 1000, 42, "first") };
+    const seen = new Set();
+    for (let cursor = 0; cursor < 40; cursor++) {
+      const state = profile.orientation;
+      const question = orientationBank.find(({ id }) => id === state.run.questions[cursor]);
+      assert.ok(question);
+      if (!success && cursor >= 16) assert.equal(question.difficulty, 1, question.id);
+      assert.ok(!seen.has(question.id));
+      seen.add(question.id);
+      const correct = question.kind === "entry" ? question.expected : question.correct;
+      const next = answerOrientation(state, "first", cursor, success ? correct : null, 2000);
+      assert.equal(answerOrientation(next, "first", cursor, correct, 2000), next);
+      profile = decode(JSON.stringify({ ...profile, orientation: next }));
+    }
+    assert.equal(profile.orientation.run.questions.length, 40);
+    assert.equal(profile.orientation.run.finishedAt, 2000);
+    assert.deepEqual(profile.completed, []);
+    assert.equal(ratings(profile).ovr, 0);
+    assert.equal(orientationReport(profile.orientation).filter(({ level }) => level === "confident").length, success ? 8 : 0);
+    assert.equal(beginOrientation(profile.orientation, 86401999, 44, "too-soon"), profile.orientation);
+    let next = beginOrientation(profile.orientation, 86402000, 44, "second");
+    for (let cursor = 0; cursor < 40; cursor++) {
+      const id = next.run.questions[cursor];
+      assert.ok(id && !seen.has(id), id);
+      next = answerOrientation(next, "second", cursor, null, 86402001);
+    }
+    assert.equal(next.used.length, 80);
+  }
+});
+
+test("Банк входного теста отделён от экзаменов, сбалансирован и без слов-подсказок", async () => {
+  const { orientationBank, orientationBlocks } = await import("../src/orientation.ts");
+  const { examPool } = await import("../src/examAttempt.ts");
+  const normalize = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const exam = new Set(lessons.flatMap((lesson) => examPool(lesson).map(({ prompt }) => normalize(prompt))));
+  assert.equal(orientationBlocks.length, 8);
+  for (const { id } of orientationBlocks) {
+    const block = orientationBank.filter(({ block }) => block === id);
+    assert.ok(block.length >= 10, id);
+    assert.ok(block.filter(({ kind }) => kind === "entry").length >= block.length * 0.3, id);
+  }
+  assert.ok(orientationBank.every(({ prompt }) => !exam.has(normalize(prompt))));
+  const items = orientationBank.filter(({ kind }) => kind === "choice");
+  const cues = /(?:^|[^\p{L}])(только|без|все|сразу|точно)(?=$|[^\p{L}])/iu;
+  const correct = items.map((item) => item.options.find(({ id }) => id === item.correct).text);
+  const wrong = items.flatMap((item) => item.options.filter(({ id }) => id !== item.correct).map(({ text }) => text));
+  assert.ok(wrong.filter((text) => cues.test(text)).length / wrong.length <= correct.filter((text) => cues.test(text)).length / correct.length);
+  const longest = items.filter((item, index) => item.options.every(({ id, text }) =>
+    id === item.correct || text.length < correct[index].length));
+  assert.ok(longest.length / items.length <= 0.4);
+});
+
 test("У каждой встроенной темы два банка по шесть различных вопросов", async () => {
   const { placementBank } = await import("../src/placementSession.ts");
   const { examPool } = await import("../src/examAttempt.ts");

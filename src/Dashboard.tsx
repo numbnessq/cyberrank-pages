@@ -11,6 +11,7 @@ import { directions, colors } from "./directions";
 import { ratings, available, type Profile } from "./model";
 import { ProfileCard } from "./ProfileCard";
 import { FirstWinBanner } from "./FirstWin";
+import { OrientationInvitation } from "./OrientationView";
 export function RadarChart({ p }: { p: Profile }) {
   const r = ratings(p),
     pt = (i: number, s: number) => [
@@ -132,10 +133,12 @@ export function Dashboard({
   p,
   edit,
   start,
+  skipOrientation,
 }: {
   p: Profile;
   edit: () => void;
   start: (l: Lesson) => void;
+  skipOrientation: () => Promise<void>;
 }) {
   const lessons = useCatalog();
   const r = ratings(p),
@@ -146,6 +149,8 @@ export function Dashboard({
   return (
     <>
       {!p.engagement?.firstWin && <FirstWinBanner />}
+      {!p.name && !p.orientation?.skipped && p.orientation?.run?.finishedAt === undefined &&
+        <OrientationInvitation state={p.orientation} skip={skipOrientation} />}
       <h1>Центр подготовки</h1>
       <nav className="training-shortcuts" aria-label="Быстрые задания">
         <a className="action-link" href="#daily">Ежедневный вызов</a>

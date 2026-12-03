@@ -1,0 +1,23 @@
+.orientation-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  margin-bottom: 1.5rem;
+  border: 1px solid #554d43;
+  border-radius: .45rem;
+  background: #211f1d;
+}
+.orientation-invite h2, .orientation-invite p { margin: 0; }
+.orientation-invite p { margin-top: .35rem; color: #dec8b6; }
+.orientation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.orientation-actions button, .orientation-actions .primary { min-height: 44px; }
+.orientation-actions .primary.action-link { display: inline-flex; align-items: center; padding: .45rem .8rem; border-radius: .25rem; }
+.orientation .orientation-actions { margin-top: .8rem; }
+.orientation-report { display: grid; gap: .8rem; list-style: none; padding: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
+.orientation-report li { padding: .9rem; border: 1px solid #5b5248; border-radius: .4rem; overflow-wrap: anywhere; }
+.orientation-report strong, .orientation-report span { display: block; }
+.orientation-report span { color: #efb071; margin-block: .35rem; }
+.orientation-report p { margin: 0; }

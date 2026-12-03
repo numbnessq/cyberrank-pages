@@ -12,6 +12,7 @@ import { examPool, examResult, validExamAttempt, type ExamAttempt } from "./exam
 import { validPlacement, validPlacementAttempts, type PlacementAttempts, type PlacementSession } from "./placementSession.ts";
 import { validCtf, type CtfRuns } from "./ctf.ts";
 import { validEngagement, type Engagement } from "./engagement.ts";
+import { validOrientation, type Orientation } from "./orientation.ts";
 export type Profile = {
   version: 1;
   name: string;
@@ -27,6 +28,7 @@ export type Profile = {
   exams?: Record<string, ExamAttempt>;
   ctf?: CtfRuns;
   engagement?: Engagement;
+  orientation?: Orientation;
 };
 export const fresh = (): Profile => ({ version: 1, name: "", completed: [] });
 export const available = (requires: string | undefined, p: Profile) =>
@@ -145,6 +147,10 @@ export function decode(raw: string, catalog = lessons): Profile {
   if (p.engagement !== undefined) {
     if (!checked.name || !validEngagement(p.engagement)) throw Error("Некорректный прогресс мини-заданий.");
     checked.engagement = p.engagement;
+  }
+  if (p.orientation !== undefined) {
+    if (!validOrientation(p.orientation)) throw Error("Некорректная попытка входного теста.");
+    checked.orientation = p.orientation;
   }
   return checked;
 }

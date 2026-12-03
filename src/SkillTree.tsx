@@ -33,6 +33,7 @@ import { tracks, type Lesson, type Track } from "./course";
 import { colors, directions } from "./directions";
 import { available, type Profile } from "./model";
 import { layout, createTopics, title } from "./atlas";
+import { orientationReport } from "./orientation";
 import "./tree.css";
 type GraphNode = Node<
   {
@@ -43,6 +44,7 @@ type GraphNode = Node<
     state: string;
     detail: boolean;
     active: boolean;
+    suggestedSkip: boolean;
   },
   "orb"
 >;
@@ -71,6 +73,7 @@ function Orb({ data: d }: NodeProps<GraphNode>) {
         d.kind,
         d.detail ? "detail" : "",
         d.active ? "chosen" : "",
+        d.suggestedSkip ? "suggested-skip" : "",
         d.state === "Пройдено"
           ? "earned"
           : d.state === "Доступно"
@@ -138,6 +141,9 @@ function Atlas({ p, start }: { p: Profile; start: (l: Lesson) => void }) {
           ? "Доступно"
           : "Закрыто";
   };
+  const suggested = new Set(orientationReport(p.orientation)
+    .filter(({ level, startAt }) => level === "confident" && !p.completed.includes(startAt))
+    .map(({ startAt }) => startAt));
   const nodes: GraphNode[] = Array.from(positions, ([id, position]) => {
     const n = topics.find((k) => k.id === id),
       t = n?.track || (id as Track);
@@ -145,7 +151,7 @@ function Atlas({ p, start }: { p: Profile; start: (l: Lesson) => void }) {
       id,
       position,
       type: "orb",
-      ariaLabel: title(id, topics),
+      ariaLabel: title(id, topics) + (suggested.has(id) ? ". Пропущено по тесту" : ""),
       data: {
         title:
           narrow && !detail && directions.includes(id as Track)
@@ -156,6 +162,7 @@ function Atlas({ p, start }: { p: Profile; start: (l: Lesson) => void }) {
         state: state(id),
         detail,
         active: sel === id,
+        suggestedSkip: suggested.has(id),
         kind: n ? "topic" : id === "root" ? "root" : "track",
       },
     };
@@ -336,6 +343,7 @@ function Atlas({ p, start }: { p: Profile; start: (l: Lesson) => void }) {
           {topic ? (
             <>
               <b className="signal">{status}</b>
+              {suggested.has(sel) && <small className="tree-optional">Пропущено по тесту</small>}
               {topic.lesson &&
                 p.completed.includes(sel) &&
                 !sel.startsWith("private-") && (
@@ -347,6 +355,12 @@ function Atlas({ p, start }: { p: Profile; start: (l: Lesson) => void }) {
                 {topic.lesson?.intro ||
                   "Учебный модуль для этой темы готовится."}
               </p>
+              {suggested.has(sel) && topic.lesson && (
+                <details>
+                  <summary>Прочитать учебный пример</summary>
+                  <p>{topic.lesson.example}</p>
+                </details>
+              )}
               {topic.parent !== topic.track && (
                 <p>
                   Связанный навык

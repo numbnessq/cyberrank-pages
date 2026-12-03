@@ -1,5 +1,17 @@
 # Сверка учебных материалов
 
+## Источники короткого входного теста · 4 декабря 2026
+
+| Тема | Сверенные утверждения | Открытый первоисточник |
+|---|---|---|
+| Сети | Совпадение маршрута по наиболее длинному префиксу, подтверждение TCP и смысл полей ответа DNS | [RFC 4632](https://www.rfc-editor.org/rfc/rfc4632.html), [RFC 9293](https://www.rfc-editor.org/rfc/rfc9293.html), [RFC 1035](https://www.rfc-editor.org/rfc/rfc1035.html) |
+| HTTP и веб | Статусы 202, 204, 206 и 304, диапазоны ответа, атрибуты Secure и HttpOnly | [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110.html), [RFC 6265](https://www.rfc-editor.org/rfc/rfc6265.html) |
+| Linux | Разрешение пути, права на файл и каталог, связь PID и PPID | [path_resolution(7)](https://man7.org/linux/man-pages/man7/path_resolution.7.html), [chmod(1)](https://man7.org/linux/man-pages/man1/chmod.1.html), [ps(1)](https://man7.org/linux/man-pages/man1/ps.1.html) |
+| Данные и Python | Типы после разбора JSON, преобразование UTF-8 между строками и байтами | [Python JSON](https://docs.python.org/3/library/json.html), [Python Unicode HOWTO](https://docs.python.org/3/howto/unicode.html) |
+| Криптография | HMAC использует ключ, Base64 кодирует байты для текстовой передачи | [Python hmac](https://docs.python.org/3/library/hmac.html), [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) |
+| Веб-защита | Серверная авторизация, параметризация SQL и безопасный вывод текста | [OWASP Authorization](https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html), [OWASP SQL Injection Prevention](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html), [OWASP XSS Prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html) |
+| Журналы и методика | UTC-смещение, согласование области и правила проведения оценки | [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html), [NIST SP 800-115](https://csrc.nist.gov/pubs/sp/800/115/final) |
+
 Сверено 1 декабря 2026 года. Таблица перечисляет утверждения, на которых основаны обновлённые темы и задания.
 
 | Материал | Что проверено | Первичный источник |

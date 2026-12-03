@@ -143,6 +143,8 @@
 .orb.earned {
   background: #25463d;
 }
+.orb.topic.suggested-skip { color: #b6b5b0; border-color: #9c9b96; background: #272a2a; }
+.tree-optional { display: block; color: #b6b5b0; }
 .orb.detail span {
   white-space: normal;
   width: 175px;

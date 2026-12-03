@@ -37,6 +37,8 @@ import { Dashboard, Records } from "./Dashboard";
 import { FirstWin } from "./FirstWin";
 import { PolicyStudio } from "./PolicyStudio";
 import { DailyChallenge } from "./DailyChallenge";
+import { OrientationView } from "./OrientationView";
+import { answerOrientation, beginOrientation, skipOrientation } from "./orientation";
 import { clearDailyGuest, mergeDailyGuest, readDailyGuest } from "./dailyModel";
 import { Result, type Outcome } from "./Result";
 import "./rpg.css";
@@ -129,6 +131,11 @@ export function App() {
     } catch (e) {
       setError(e instanceof Error ? e.message : "Ошибка сохранения.");
       return false;
+    }
+  }
+  async function leaveOrientation() {
+    if (await save((latest) => ({ ...latest, orientation: skipOrientation(latest.orientation) }))) {
+      location.hash = "home";
     }
   }
   async function confirmReset(event: FormEvent) {
@@ -241,6 +248,19 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
+          ) : page === "orientation" ? (
+            <OrientationView state={p.orientation} skip={leaveOrientation} start={async () => {
+              const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+              await save((latest) => ({
+                ...latest,
+                orientation: beginOrientation(latest.orientation, Date.now(), seed, crypto.randomUUID()),
+              }));
+            }} answer={async (id, index, response) => {
+              await save((latest) => ({
+                ...latest,
+                orientation: answerOrientation(latest.orientation, id, index, response, Date.now()),
+              }));
+            }} />
           ) : page === "daily" ? (
             <DailyChallenge named={!!p.name} progress={p.engagement} save={async (action) => {
               await save((latest) => latest.name ? { ...latest, engagement: action(latest.engagement) } : latest);
@@ -293,9 +313,12 @@ export function App() {
           ) : page === "import" ? (
             <Materials library={library} update={update} />
           ) : page === "tree" ? (
-            <Suspense fallback={<p>Загрузка карты…</p>}>
-              <SkillTree p={p} start={start} />
-            </Suspense>
+            <>
+              <a className="action-link" href="#orientation">Входной тест</a>
+              <Suspense fallback={<p>Загрузка карты…</p>}>
+                <SkillTree p={p} start={start} />
+              </Suspense>
+            </>
           ) : page === "character" ? (
             <>
               <h1>Мой персонаж</h1>
@@ -474,6 +497,7 @@ export function App() {
                 Локальный профиль · {p.name || "Рекрут"}
               </p>
               <button onClick={() => edit()}>Изменить позывной</button>
+              <p><a className="action-link" href="#orientation">Входной тест</a></p>
               <section className="progress-reset">
                 <h2>Учебный прогресс</h2>
                 <p>Начните обучение заново с тем же позывным и библиотекой уроков.</p>
@@ -498,7 +522,7 @@ export function App() {
               <a href="#academy">Перейти в Академию →</a>
             </section>
           ) : (
-            <Dashboard p={p} edit={() => edit()} start={start} />
+            <Dashboard p={p} edit={() => edit()} start={start} skipOrientation={leaveOrientation} />
           )}
         </main>
         <dialog ref={dialog}>
