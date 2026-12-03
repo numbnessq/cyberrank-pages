@@ -48,7 +48,7 @@ test("500 первых вариантов диагностики в трёх н�
 
 test("После показа ключа исчерпанный экзамен нельзя повторить", async ({ page }) => {
   const lesson = lessons.find(({ id }) => id === "scope")!;
-  const [first, second] = examPool(lesson);
+  const pool = examPool(lesson);
   const start = Date.now();
   await page.clock.setFixedTime(start);
   await page.addInitScript(() => {
@@ -58,11 +58,23 @@ test("После показа ключа исчерпанный экзамен �
   await page.goto("/#scope");
   await page.getByRole("button", { name: "Перейти к практике" }).click();
   await page.getByRole("button", { name: lesson.answers[lesson.correct], exact: true }).click();
-  await expect(page.getByRole("heading", { name: first.prompt })).toBeVisible();
-  await page.getByRole("button", { name: first.options.find(({ id }) => id !== first.correct)!.text, exact: true }).click();
-  await expect(page.locator(".study-feedback")).toHaveCount(0);
-  await page.getByRole("button", { name: second.options.find(({ id }) => id === second.correct)!.text, exact: true }).click();
   const result = page.getByRole("heading", { name: "Попытка не зачтена" });
+  const seen = new Set<string>();
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt) await page.getByRole("button", { name: "Начать новую попытку" }).click();
+    for (let round = 1; round <= 2; round++) {
+      await expect(page.getByText(new RegExp(`Задание ${round} из 2`))).toBeVisible();
+      await expect(page.locator(".study-feedback")).toHaveCount(0);
+      const prompt = await page.locator(".lesson-reader h2").textContent();
+      const question = pool.find(({ prompt: value }) => value === prompt)!;
+      expect(seen.has(question.id)).toBe(false);
+      seen.add(question.id);
+      const wrong = question.options.find(({ id }) => id !== question.correct)!;
+      await page.getByRole("button", { name: wrong.text, exact: true }).click();
+    }
+    await expect(result).toBeVisible();
+    await expect(page.locator(".study-feedback")).toHaveCount(2);
+  }
   await expect(result).toBeVisible();
   await expect(page.locator(".study-feedback")).toHaveCount(2);
   await expect(page.getByRole("status")).toContainText("Банк вопросов исчерпан");
@@ -70,6 +82,43 @@ test("После показа ключа исчерпанный экзамен �
   await page.reload();
   await expect(result).toBeVisible();
   await expect(page.getByRole("button", { name: "Начать новую попытку" })).toHaveCount(0);
+});
+
+test("Первый вариант экзамена проверен на всех 80 темах", async ({ page }, info) => {
+  test.setTimeout(240000);
+  await page.addInitScript((completed) => {
+    let rng = 16843009;
+    Math.random = () => {
+      rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
+      return rng / 4294967296;
+    };
+    localStorage.setItem("cyberrank.profile.v1", JSON.stringify({
+      version: 1, name: "Перебор", completed, placement: completed,
+    }));
+  }, lessons.map(({ id }) => id));
+  const passes: string[] = [];
+  for (const lesson of lessons) {
+    await page.goto("/#" + lesson.id);
+    await page.getByRole("button", { name: "Перейти к практике" }).click();
+    await page.getByRole("button", { name: lesson.answers[lesson.correct], exact: true }).click();
+    for (let round = 1; round <= 2; round++) {
+      await expect(page.getByText(new RegExp(`Задание ${round} из 2`))).toBeVisible();
+      const options = page.locator(".lesson-reader .options button");
+      if (await options.count()) await options.first().click();
+      else {
+        await page.locator(".lesson-reader input[name=answer]").fill("NOANSWER");
+        await page.getByRole("button", { name: "Сохранить ответ" }).click();
+      }
+    }
+    const pass = page.getByText("Экзамен завершён", { exact: true });
+    const fail = page.getByRole("heading", { name: "Попытка не зачтена" });
+    await expect(pass.or(fail)).toBeVisible();
+    if (await pass.isVisible()) passes.push(lesson.id);
+  }
+  const summary = `${passes.length}/${lessons.length}: ${passes.join(", ")}`;
+  await info.attach("Экзамены первым вариантом", { body: summary, contentType: "text/plain" });
+  console.log(summary);
+  expect(passes.length).toBeLessThanOrEqual(lessons.length * 0.1);
 });
 
 test("Повторение предлагает сначала сформулировать ответ", async ({ page }) => {

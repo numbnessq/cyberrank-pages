@@ -591,6 +591,19 @@ test("Резервная копия хранит диагностику, а ус
   assert.equal(submitPlacement(passed, lessons, "placement-1", 1, null, 1000), passed);
 });
 
+test("У каждой встроенной темы два банка по шесть различных вопросов", async () => {
+  const { placementBank } = await import("../src/placementSession.ts");
+  const { examPool } = await import("../src/examAttempt.ts");
+  const normalize = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const shortages = [];
+  for (const lesson of lessons) {
+    const diagnostic = new Set(placementBank(lesson).map(({ prompt }) => normalize(prompt)));
+    const exam = new Set(examPool(lesson).map(({ prompt }) => normalize(prompt)));
+    if (diagnostic.size < 6 || exam.size < 6) shortages.push(lesson.id + ": " + diagnostic.size + "/" + exam.size);
+  }
+  assert.deepEqual(shortages, []);
+});
+
 test("В новой диагностике по каждой встроенной теме нужны три независимых ответа", async () => {
   const { startPlacement, placementCursor, placementBank } = await import("../src/placementSession.ts");
   const { examPool } = await import("../src/examAttempt.ts");

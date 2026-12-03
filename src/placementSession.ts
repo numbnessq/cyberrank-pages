@@ -1,6 +1,8 @@
 import { appendAttempt } from "./activity.ts";
 import { diagnosticAdditions } from "./assessmentAdditions.ts";
 import { diagnosticScenarios } from "./diagnosticScenarios.ts";
+import { scenarioBanks } from "./scenarioBanks.ts";
+import { scenarioProbes } from "./scenarioAssessment.ts";
 import { markPlacement, lessonProbes, questionsFor } from "./assessmentModel.ts";
 import type { Lesson } from "./course.ts";
 import { makeQuestion, optionId } from "./examAttempt.ts";
@@ -67,11 +69,14 @@ const questionKey = (prompt: string) => optionId(prompt.toLowerCase().replace(/[
 export function placementBank(lesson: Lesson) {
   const scenario = diagnosticScenarios[lesson.id];
   const addons = [...(diagnosticAdditions[lesson.id] ?? []), ...(scenario ? [scenario] : [])];
+  const supplemental = scenarioBanks[lesson.id]?.[0];
   const questions = [...placementQuestions(lesson, false), ...placementQuestions(lesson, true),
     ...addons.map((item, index) => {
       const { prompt, choices, key, why } = routeProbe(item, index);
       return makeQuestion(lesson.id + ":placement:new:" + index, prompt, choices, key, why);
-    })];
+    }),
+    ...(supplemental ? scenarioProbes(supplemental).map(({ prompt, choices, key, why }, index) =>
+      makeQuestion(lesson.id + ":placement:scenario:" + index, prompt, choices, key, why)) : [])];
   return [...new Map(questions.map((question) => [questionKey(question.prompt), question])).values()];
 }
 

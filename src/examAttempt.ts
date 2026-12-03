@@ -1,5 +1,7 @@
 import type { Lesson } from "./course.ts";
 import { examAdditions } from "./assessmentAdditions.ts";
+import { scenarioBanks } from "./scenarioBanks.ts";
+import { scenarioProbes } from "./scenarioAssessment.ts";
 import { legacyQuizOptions } from "./legacyQuizOptions.ts";
 import { questionBank, routeProbe } from "./routeQuestions.ts";
 import { practicalExamData } from "./practicalExamData.ts";
@@ -67,6 +69,12 @@ export function examPool(lesson: Lesson, attempt?: ExamAttempt, revealed: readon
   for (const [index, item] of (examAdditions[lesson.id] ?? []).entries()) {
     const probe = routeProbe(item, index);
     variants.push(makeQuestion(lesson.id + ":exam:extra:" + (index + 1), probe.prompt, probe.choices, probe.key, probe.why));
+  }
+  const supplemental = scenarioBanks[lesson.id]?.[1];
+  if (supplemental) {
+    for (const [index, { prompt, choices, key, why }] of scenarioProbes(supplemental).entries()) {
+      variants.push(makeQuestion(lesson.id + ":exam:scenario:" + index, prompt, choices, key, why));
+    }
   }
   if (extra && attempt?.version === 2 && attempt.rounds.some(({ question }) => question === practice.id)) {
     const savedPractice = legacy?.answers

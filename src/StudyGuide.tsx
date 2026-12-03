@@ -32,7 +32,7 @@ export function StudyGuide({ lesson }: { lesson: Lesson }) {
           {diagram.map((part, index) => {
             const [label, detail] = part.split("|");
             return (
-              <li key={label}>
+              <li key={index + ":" + label}>
                 <span className="study-marker" aria-hidden="true">{index + 1}</span>
                 <strong>{label}</strong>
                 <span className="study-detail">{detail}</span>
