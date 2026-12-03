@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { lessons } from "./course";
-import { cards, type Review } from "./review";
+import { cards, reviewBlockedByExam, type Review } from "./review";
 import type { Profile } from "./model";
 export function Challenges({
   p,
@@ -13,6 +13,7 @@ export function Challenges({
 }) {
   const [now, setNow] = useState(Date.now),
     [message, setMessage] = useState("");
+  const [predictions, setPredictions] = useState<Record<string, number>>({});
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 15000);
     return () => clearInterval(t);
@@ -57,7 +58,16 @@ export function Challenges({
             ) : (
               <>
                 <p>{q[0]}</p>
-                <div className="options">
+                {reviewBlockedByExam(p, l.id, q[4]) ? (
+                  <p>Сначала завершите начатую попытку экзамена.</p>
+                ) : predictions[l.id] !== r.attempts ? (
+                  <>
+                    <p className="study-context">Сформулируйте ответ своими словами, затем сверьте его с вариантами.</p>
+                    <button onClick={() => setPredictions((previous) => ({ ...previous, [l.id]: r.attempts }))}>
+                      Показать варианты после прогноза
+                    </button>
+                  </>
+                ) : <div className="options">
                   {q[1].map((s, i) => (
                     <button
                       key={s}
@@ -73,7 +83,7 @@ export function Challenges({
                       {s}
                     </button>
                   ))}
-                </div>
+                </div>}
               </>
             )}
           </section>

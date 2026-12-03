@@ -1,9 +1,9 @@
 import type { Profile } from "./model.ts";
 import { lessons } from "./course.ts";
-import { routeProbe, routeQuestions } from "./routeQuestions.ts";
-export type Review = { due: number; attempts: number; streak: number };
+import { questionBank, routeProbe, routeQuestions } from "./routeQuestions.ts";
+export type Review = { due: number; attempts: number; streak: number; revealed?: string[] };
 const day = 86400000;
-type Item = [string, string[], number, string];
+type Item = [string, string[], number, string, examQuestionId?: string];
 const authoredCards: Record<string, Item[]> = {
   cidr: [
     [
@@ -239,18 +239,28 @@ const authoredCards: Record<string, Item[]> = {
 export const cards: Record<string, Item[]> = Object.fromEntries(lessons.map((lesson) => {
   const curated = authoredCards[lesson.id];
   if (curated) return [lesson.id, curated];
-  const extended = routeQuestions[lesson.id]?.exam;
-  if (extended) {
-    return [lesson.id, extended.map((entry, index): Item => {
-      const { prompt, choices, key, why } = routeProbe(entry, index);
-      return [prompt, choices, key, why];
-    })];
-  }
-  return [lesson.id, [
-    [lesson.exercise, lesson.answers, lesson.correct, lesson.feedback],
-    [lesson.exam, lesson.choices, lesson.key, lesson.intro],
-  ]];
+  return [lesson.id, (questionBank[lesson.id]?.exam ?? []).map((entry, index): Item => {
+    const { prompt, choices, key, why } = routeProbe(entry, index);
+    return [prompt, choices, key, why, lesson.id + ":exam:" + (index + 2)];
+  })];
 }));
+
+export function revealedReviewExams(id: string, review?: Review) {
+  if (!review) return [];
+  if (review.revealed) return review.revealed;
+  if (authoredCards[id]) return [];
+  const legacy = routeQuestions[id]?.exam;
+  return legacy
+    ? legacy.slice(0, review.attempts).map((_, index) => id + ":exam:" + (index + 2))
+    : review.attempts >= 2 ? [id + ":exam:1"] : [];
+}
+
+export function reviewBlockedByExam(p: Profile, id: string, examQuestionId?: string) {
+  const exam = p.exams?.[id];
+  return !!examQuestionId && exam?.version === 2 &&
+    exam.rounds.some(({ answer }) => answer === null) &&
+    exam.rounds.some(({ question }) => question === examQuestionId);
+}
 
 export function schedule(p: Profile, now: number): Profile {
   const missing = p.completed.filter((id) => cards[id] && !p.reviews?.[id]);
@@ -283,7 +293,11 @@ export function answerReview(
     r.attempts !== expected
   )
     return p;
-  const ok = items[r.attempts % items.length][2] === answer;
+  const current = items[r.attempts % items.length];
+  if (!current || !Number.isInteger(answer) || answer < 0 || answer >= current[1].length ||
+      reviewBlockedByExam(p, id, current[4])) return p;
+  const ok = current[2] === answer;
+  const revealed = [...new Set([...revealedReviewExams(id, r), ...(current[4] ? [current[4]] : [])])];
   return {
     ...p,
     reviews: {
@@ -292,6 +306,7 @@ export function answerReview(
         attempts: r.attempts + 1,
         streak: ok ? r.streak + 1 : 0,
         due: now + (ok ? 7 : 1) * day,
+        ...(revealed.length ? { revealed } : {}),
       },
     },
   };
@@ -313,6 +328,9 @@ export function validReviews(
       r.attempts >= 0 &&
       Number.isInteger(r.streak) &&
       r.streak >= 0 &&
-      r.streak <= Math.min(2, r.attempts),
+      r.streak <= Math.min(2, r.attempts) &&
+      (r.revealed === undefined || (Array.isArray(r.revealed) &&
+        r.revealed.length <= 3 && new Set(r.revealed).size === r.revealed.length &&
+        r.revealed.every((question: unknown) => [1, 2, 3].some((index) => question === id + ":exam:" + index)))),
   );
 }

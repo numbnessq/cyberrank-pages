@@ -106,6 +106,11 @@ export function creditPlacement(
     !questions.every((q, i) => q.key === answers[i])
   )
     return p;
+  return markPlacement(p, id);
+}
+
+export function markPlacement(p: Profile, id: string): Profile {
+  if (!p.name || p.completed.includes(id)) return p;
   return {
     ...p,
     completed: [...p.completed, id],

@@ -8,9 +8,10 @@ import { linuxLabs } from "./linuxLab.ts";
 import { inputLabs } from "./inputLabs.ts";
 import { reviewLabs } from "./reviewLabs.ts";
 import { lessons } from "./course.ts";
-import { validExamAttempt, type ExamAttempt } from "./examAttempt.ts";
-import { validPlacement, type PlacementSession } from "./placementSession.ts";
+import { examPool, examResult, validExamAttempt, type ExamAttempt } from "./examAttempt.ts";
+import { validPlacement, validPlacementAttempts, type PlacementAttempts, type PlacementSession } from "./placementSession.ts";
 import { validCtf, type CtfRuns } from "./ctf.ts";
+import { validEngagement, type Engagement } from "./engagement.ts";
 export type Profile = {
   version: 1;
   name: string;
@@ -18,11 +19,14 @@ export type Profile = {
   specialization?: string;
   placement?: string[];
   placementSession?: PlacementSession;
+  placementAttempts?: PlacementAttempts;
+  examConfirmed?: string[];
   labBadges?: string[];
   reviews?: Record<string, Review>;
   activity?: Attempt[];
   exams?: Record<string, ExamAttempt>;
   ctf?: CtfRuns;
+  engagement?: Engagement;
 };
 export const fresh = (): Profile => ({ version: 1, name: "", completed: [] });
 export const available = (requires: string | undefined, p: Profile) =>
@@ -116,10 +120,37 @@ export function decode(raw: string, catalog = lessons): Profile {
       throw Error("Некорректная попытка диагностики.");
     checked.placementSession = p.placementSession;
   }
+  if (p.placementAttempts !== undefined) {
+    if (!checked.name || !validPlacementAttempts(p.placementAttempts, catalog))
+      throw Error("Некорректная история диагностики.");
+    checked.placementAttempts = p.placementAttempts;
+  }
+  if (p.examConfirmed !== undefined) {
+    if (!Array.isArray(p.examConfirmed) || new Set(p.examConfirmed).size !== p.examConfirmed.length ||
+      p.examConfirmed.some((id: unknown) => typeof id !== "string" || !checked.placement?.includes(id)))
+      throw Error("Некорректные подтверждения экзаменом.");
+    checked.examConfirmed = p.examConfirmed;
+  }
+  for (const id of checked.placement ?? []) {
+    if (checked.examConfirmed?.includes(id)) continue;
+    const attempt = checked.exams?.[id];
+    const lesson = catalog.find((item) => item.id === id);
+    if (attempt && lesson && examResult(attempt, examPool(lesson, attempt))?.errors === 0)
+      checked = confirmExam(checked, id);
+  }
   if (p.ctf !== undefined) {
     if (!checked.name || !validCtf(p.ctf)) throw Error("Некорректные данные CTF.");
     checked.ctf = p.ctf;
   }
+  if (p.engagement !== undefined) {
+    if (!checked.name || !validEngagement(p.engagement)) throw Error("Некорректный прогресс мини-заданий.");
+    checked.engagement = p.engagement;
+  }
   return checked;
+}
+
+export function confirmExam(p: Profile, id: string): Profile {
+  if (!p.placement?.includes(id) || p.examConfirmed?.includes(id)) return p;
+  return { ...p, examConfirmed: [...(p.examConfirmed ?? []), id] };
 }
 export { ratings } from "./scoring.ts";

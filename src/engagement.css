@@ -1,0 +1,62 @@
+.first-mission {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  padding: clamp(1.05rem, 3vw, 2rem);
+  margin-bottom: 1.5rem;
+  border: 1px solid #6e503e;
+  border-inline-start: .25rem solid #efb071;
+  border-radius: .55rem;
+  background: #251f1b;
+}
+
+.first-mission h2 { margin: 0 0 .45rem; }
+.first-mission p { margin: 0; color: #dec8b6; }
+.first-mission .first-mission-button, .mission-answer button { min-height: 48px; }
+.first-mission .first-mission-button {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  padding: .6rem .9rem;
+  border-radius: .25rem;
+}
+.entry-mission { margin-inline: auto; }
+.entry-mission h1 { margin-top: 1rem; }
+.mission-log {
+  padding: .9rem;
+  border: 1px solid #665244;
+  border-radius: .4rem;
+  background: #181715;
+  color: #f0d4b8;
+  font: .9rem/1.75 ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.mission-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .8rem;
+}
+.mission-answer label { display: grid; flex: 1 1 12rem; gap: .35rem; }
+.mission-answer input { width: 100%; min-height: 48px; }
+.mission-success { border-inline-start: .2rem solid #85c9a0; padding-inline-start: 1rem; animation: mission-reveal 260ms ease-out; }
+.mission-success svg { color: #85c9a0; }
+.entry-mission :focus-visible, .first-mission :focus-visible { outline: 2px solid #ffd1a4; outline-offset: 4px; }
+@keyframes mission-reveal { from { opacity: .4; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .mission-success { animation: none; } }
+
+.archive-policy { display: grid; gap: .35rem; padding: .8rem; margin-block: 1rem; border: 1px solid #6e503e; }
+.archive-policy label { display: flex; align-items: center; gap: .75rem; min-height: 44px; cursor: pointer; }
+.archive-policy input { inline-size: 1.15rem; block-size: 1.15rem; flex: none; accent-color: #efb071; }
+.archive-policy label b { display: block; color: #f0d4b8; }
+.archive-actions { display: flex; flex-wrap: wrap; gap: .75rem; }
+.archive-actions button { min-height: 44px; }
+.archive-log { display: grid; gap: .5rem; padding-inline-start: 1.1rem; }
+.daily-meta, .training-shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem 1.15rem; }
+.daily-meta { padding-block: .6rem; color: #dec8b6; }
+.daily-meta span, .training-shortcuts a { display: inline-flex; align-items: center; gap: .35rem; }
+.training-shortcuts a { min-height: 44px; }

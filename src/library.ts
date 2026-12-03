@@ -117,8 +117,14 @@ export function removeModule(lib: Library, id: string): Library {
   if (lib.profile.placementSession?.topics.some((topic) => topic.id === id))
     throw Error("Модуль используется в диагностике. Сбросьте попытку в разделе «Экзамены» перед удалением.");
   const modules = lib.modules.filter((l) => l.id !== id);
-  if (!lib.profile.exams?.[id]) return { ...lib, modules };
-  const exams = { ...lib.profile.exams };
-  delete exams[id];
-  return { ...lib, modules, profile: { ...lib.profile, exams } };
+  const profile = { ...lib.profile };
+  if (profile.exams?.[id]) {
+    profile.exams = { ...profile.exams };
+    delete profile.exams[id];
+  }
+  if (profile.placementAttempts?.[id]) {
+    profile.placementAttempts = { ...profile.placementAttempts };
+    delete profile.placementAttempts[id];
+  }
+  return { ...lib, modules, profile };
 }

@@ -179,7 +179,7 @@ for (const [width, height] of [
   test("Экран " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await page.goto("/");
-    await expect(page.getByAltText("Бронзовая маска лиса")).toBeVisible();
+    await expect(page.getByAltText("Белая маска кицунэ")).toBeVisible();
     await page.screenshot({
       path: info.outputPath("dashboard.png"),
       fullPage: true,
@@ -204,8 +204,15 @@ for (const [width, height] of [
     ).toBeLessThanOrEqual(width);
   });
 
-test("Предпросмотр рамок и экспорт заработанной карты", async ({ page }) => {
+test("Предпросмотр рамок и экспорт заработанной карты", async ({ page }, info) => {
   await page.goto("/#character");
+  const mask = page.getByRole("img", { name: "Белая маска кицунэ" });
+  await expect(mask).toBeVisible();
+  await expect(mask).toHaveJSProperty("naturalWidth", 1120);
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
+    await page.getByRole("article", { name: "Коллекционная карточка" }).screenshot({ path: info.outputPath(`kitsune-card-${width}.png`) });
+  }
   await page.getByLabel("Предпросмотр рамки").selectOption("Diamond");
   await expect(
     page.getByRole("button", { name: "Экспорт PNG" }),

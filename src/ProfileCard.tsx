@@ -5,7 +5,7 @@ import { ratings, type Profile } from "./model";
 import { tracks } from "./course";
 import { directions } from "./directions";
 import { frames, frameFor } from "./collection";
-import { scoringWeights } from "./scoring";
+import { knowledgeCredit, scoringWeights } from "./scoring";
 import { useCatalog } from "./Catalog";
 import { examPool, examResult, examRounds } from "./examAttempt";
 
@@ -26,6 +26,7 @@ function EvidenceSummary({ p }: { p: Profile }) {
     <dl>
       <div><dt>Зачёты по двум заданиям</dt><dd>{exams.length}</dd></div>
       <div><dt>В том числе с ручным вводом</dt><dd>{exams.filter((rounds) => rounds.some(({ question }) => question.input)).length}</dd></div>
+      <div><dt>Темы, подтверждённые диагностикой</dt><dd>{catalog.filter(({ id }) => knowledgeCredit(p, id) === 0.5).length}</dd></div>
       <div><dt>Зачтённые практикумы в браузере</dt><dd>{p.labBadges?.length ?? 0}</dd></div>
       <div><dt>Принятые флаги CTF</dt><dd>{distinct((task) => task.solvedAt !== undefined)}</dd></div>
       <div><dt>Задачи CTF с сохранённым разбором</dt><dd>{distinct((task) => !!task.writeup && Object.values(task.writeup).some((text) => text.trim()))}</dd></div>
@@ -71,7 +72,7 @@ export function ProfileCard({
         aria-label="Коллекционная карточка"
       >
         <div className="plate">
-          <img src="./fox.jpg" alt="Бронзовая маска лиса" />
+          <img src="./kitsune-mask.jpg" alt="Белая маска кицунэ" />
           <div className="overall">
             <small>OVR</small>
             <strong>{r.ovr}</strong>
@@ -123,7 +124,7 @@ export function ProfileCard({
               {(Object.keys(scoreLabels) as (keyof typeof scoreLabels)[]).map((component) => (
                 <div key={component}>
                   <dt>{scoreLabels[component]} · вес {scoringWeights[component]}%</dt>
-                  <dd>{r.metrics[component].done} из {r.metrics[component].total}</dd>
+                  <dd>{r.metrics[component].done.toLocaleString("ru-RU")} из {r.metrics[component].total}</dd>
                 </div>
               ))}
             </dl>

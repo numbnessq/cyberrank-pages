@@ -14,7 +14,7 @@ import { linuxLabs } from "./linuxLab";
 import { Specializations } from "./Specializations";
 import { qualified, specialties } from "./specialties";
 import { Challenges } from "./Challenges";
-import { schedule, answerReview } from "./review";
+import { schedule, answerReview, revealedReviewExams } from "./review";
 import { LabHub, localPracticeId } from "./LabHub";
 import { achievements } from "./achievements";
 import {
@@ -27,13 +27,17 @@ import {
   type FormEvent,
 } from "react";
 import { lessons as core, type Lesson } from "./course";
-import { available, complete, fresh, type Profile } from "./model";
+import { available, complete, confirmExam, fresh, type Profile } from "./model";
 import { SideNav, pages } from "./SideNav";
 const SkillTree = lazy(() =>
   import("./SkillTree").then((m) => ({ default: m.SkillTree })),
 );
 import { ProfileCard } from "./ProfileCard";
 import { Dashboard, Records } from "./Dashboard";
+import { FirstWin } from "./FirstWin";
+import { PolicyStudio } from "./PolicyStudio";
+import { DailyChallenge } from "./DailyChallenge";
+import { clearDailyGuest, mergeDailyGuest, readDailyGuest } from "./dailyModel";
 import { Result, type Outcome } from "./Result";
 import "./rpg.css";
 import { Placement } from "./Placement";
@@ -72,6 +76,7 @@ export function App() {
   const [resetNotice, setResetNotice] = useState("");
   const progressResetId = library?.progressResetId;
   const placementAfterEnrol = useRef<string[]>([]);
+  const firstWinAfterEnrol = useRef(false);
   useEffect(() => {
     const change = () => {
       setPage(location.hash.slice(1) || "home");
@@ -152,8 +157,9 @@ export function App() {
       setResetBusy(false);
     }
   }
-  function edit(id = "", placementIds: string[] = []) {
+  function edit(id = "", placementIds: string[] = [], firstWin = false) {
     placementAfterEnrol.current = placementIds;
+    firstWinAfterEnrol.current = firstWin;
     setPending(id);
     setDraft(p.name);
     dialog.current?.showModal();
@@ -164,12 +170,16 @@ export function App() {
   }
   async function profile(e: FormEvent) {
     e.preventDefault();
-    if (
-      draft.trim() &&
-      (await save((latest, catalog) => startPlacement(
-        { ...latest, name: draft.trim() }, catalog, placementAfterEnrol.current, crypto.randomUUID(),
-      )))
-    ) {
+    if (!draft.trim()) return;
+    const guest = readDailyGuest();
+    const saved = await save((latest, catalog) => {
+      const merged = mergeDailyGuest(latest.engagement, guest);
+      const engagement = firstWinAfterEnrol.current ? { ...merged, firstWin: true as const } : merged;
+      return startPlacement({ ...latest, name: draft.trim(), ...(engagement ? { engagement } : {}) },
+        catalog, placementAfterEnrol.current, crypto.randomUUID());
+    });
+    if (saved) {
+      if (guest.daily?.length) clearDailyGuest();
       dialog.current?.close();
       if (pending) location.hash = pending;
     }
@@ -231,6 +241,21 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
+          ) : page === "daily" ? (
+            <DailyChallenge named={!!p.name} progress={p.engagement} save={async (action) => {
+              await save((latest) => latest.name ? { ...latest, engagement: action(latest.engagement) } : latest);
+            }} />
+          ) : page === "policy-studio" ? (
+            <PolicyStudio saved={!!p.engagement?.policyLab} record={async () => {
+              await save((latest) => latest.name
+                ? { ...latest, engagement: { ...latest.engagement, policyLab: true } } : latest);
+            }} />
+          ) : page === "first-win" ? (
+            <FirstWin saved={!!p.engagement?.firstWin} save={async () => {
+              if (!p.name) edit("first-win", [], true);
+              else await save((latest) => latest.name
+                ? { ...latest, engagement: { ...latest.engagement, firstWin: true } } : latest);
+            }} />
           ) : page === "exams" || page === "route-exams" ? (
             <Placement
               p={p}
@@ -293,12 +318,14 @@ export function App() {
                   key={selected.id}
                   lesson={selected}
                   attempt={p.exams?.[selected.id]}
+                  revealed={revealedReviewExams(selected.id, p.reviews?.[selected.id])}
                   begin={async () => {
                     await save((latest, catalog) => {
                       const lesson = catalog.find((item) => item.id === selected.id);
-                      if (!lesson || !latest.name || !available(lesson.requires, latest)) return latest;
+                      if (!lesson || !latest.name || (!latest.completed.includes(lesson.id) && !available(lesson.requires, latest))) return latest;
                       const previous = latest.exams?.[lesson.id];
-                      const next = startExam(previous, examPool(lesson, previous), Date.now(), crypto.randomUUID());
+                      const revealed = revealedReviewExams(lesson.id, latest.reviews?.[lesson.id]);
+                      const next = startExam(previous, examPool(lesson, previous, revealed), Date.now(), crypto.randomUUID());
                       return next && next !== previous
                         ? { ...latest, exams: { ...latest.exams, [lesson.id]: next } }
                         : latest;
@@ -310,7 +337,7 @@ export function App() {
                     const after = await save((latest, catalog) => {
                       before = latest;
                       const lesson = catalog.find((item) => item.id === selected.id);
-                      if (!lesson || !latest.name || !available(lesson.requires, latest)) return latest;
+                      if (!lesson || !latest.name || (!latest.completed.includes(lesson.id) && !available(lesson.requires, latest))) return latest;
                       const now = Date.now();
                       const previous = latest.exams?.[lesson.id];
                       const pool = examPool(lesson, previous);
@@ -320,7 +347,7 @@ export function App() {
                       const outcome = examResult(next, pool);
                       if (!outcome) return updated;
                       passed = outcome.errors === 0;
-                      const profile = passed ? schedule(complete(updated, lesson.id, catalog), now) : updated;
+                      const profile = passed ? schedule(confirmExam(complete(updated, lesson.id, catalog), lesson.id), now) : updated;
                       return appendAttempt(profile, "lesson", lesson.title, passed, errors.length + outcome.errors, now);
                     });
                     if (after && passed) {

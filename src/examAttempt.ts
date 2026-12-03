@@ -1,4 +1,6 @@
 import type { Lesson } from "./course.ts";
+import { examAdditions } from "./assessmentAdditions.ts";
+import { legacyQuizOptions } from "./legacyQuizOptions.ts";
 import { questionBank, routeProbe } from "./routeQuestions.ts";
 import { practicalExamData } from "./practicalExamData.ts";
 
@@ -47,7 +49,7 @@ export function makeQuestion(
   };
 }
 
-export function examPool(lesson: Lesson, attempt?: ExamAttempt): ExamQuestion[] {
+export function examPool(lesson: Lesson, attempt?: ExamAttempt, revealed: readonly string[] = []): ExamQuestion[] {
   const primary = makeQuestion(
     lesson.id + ":exam:1",
     lesson.exam,
@@ -57,12 +59,23 @@ export function examPool(lesson: Lesson, attempt?: ExamAttempt): ExamQuestion[] 
   );
   const extra = questionBank[lesson.id]?.exam;
   const practice = makeQuestion(lesson.id + ":practice", lesson.exercise, lesson.answers, lesson.correct, lesson.feedback);
+  const legacy = legacyQuizOptions[lesson.id];
   const variants = extra?.map((item, index) => {
     const probe = routeProbe(item, index);
     return makeQuestion(lesson.id + ":exam:" + (index + 2), probe.prompt, probe.choices, probe.key, probe.why);
   }) ?? [practice];
+  for (const [index, item] of (examAdditions[lesson.id] ?? []).entries()) {
+    const probe = routeProbe(item, index);
+    variants.push(makeQuestion(lesson.id + ":exam:extra:" + (index + 1), probe.prompt, probe.choices, probe.key, probe.why));
+  }
   if (extra && attempt?.version === 2 && attempt.rounds.some(({ question }) => question === practice.id)) {
-    variants.push({ ...practice, historical: true });
+    const savedPractice = legacy?.answers
+      ? makeQuestion(practice.id, lesson.exercise, legacy.answers, lesson.correct, lesson.feedback) : practice;
+    variants.push({ ...savedPractice, historical: true });
+  }
+  if (legacy?.choices && attempt?.version === 2 && attempt.rounds.some(({ question }) => question === primary.id)) {
+    const previous = makeQuestion(primary.id, lesson.exam, legacy.choices, lesson.key, lesson.intro);
+    variants.push({ ...previous, historical: true });
   }
   const examples = lesson.id === "dns" ? [
     ["NXDOMAIN", "FLAGS: 0x8183\nQUESTION: archive.training.test. IN A\nANSWER COUNT: 0\nAUTHORITY: training.test. SOA …", "Младшая тетрада 3 даёт NXDOMAIN: запрошенное имя не существует."],
@@ -84,12 +97,13 @@ export function examPool(lesson: Lesson, attempt?: ExamAttempt): ExamQuestion[] 
   const label = example?.label ?? (lesson.id === "dns" ? "Код ответа DNS" : lesson.id === "cidr" ? "Адрес сети с префиксом" : "Идентификатор запроса");
   const format = example?.format ?? (lesson.id === "dns" ? "Введите название латиницей."
     : lesson.id === "cidr" ? "Формат ответа — адрес/префикс." : "Введите только идентификатор.");
-  return [primary, ...variants, ...(example?.cases ?? examples).map(([expected, evidence, explanation], index) => ({
+  const pool = [primary, ...variants, ...(example?.cases ?? examples).map(([expected, evidence, explanation], index) => ({
     id: lesson.id + ":input:" + (index + 1),
     prompt,
     options: [], correct: optionId(expected), explanation,
     input: { label, format, evidence, expected, caseSensitive: lesson.id === "linux" },
   }))];
+  return pool.map((question) => revealed.includes(question.id) ? { ...question, historical: true } : question);
 }
 
 export function validExamAttempt(value: unknown): value is ExamAttempt {
@@ -146,6 +160,20 @@ function shuffle<T>(values: T[], random: () => number) {
   return result;
 }
 
+function unusedExamQuestions(previous: ExamAttempt | undefined, pool: ExamQuestion[]) {
+  const eligible = pool.filter((question) => !question.historical);
+  const unused = eligible.filter((question) => !previous?.used.includes(question.id));
+  const choices = unused.filter((question) => !question.input);
+  const input = unused.filter((question) => question.input);
+  return eligible.some((question) => question.input)
+    ? { choices, input, ready: choices.length > 0 && input.length > 0 }
+    : { choices, input, ready: choices.length >= 2 };
+}
+
+export function examBankExhausted(previous: ExamAttempt | undefined, pool: ExamQuestion[]) {
+  return !unusedExamQuestions(previous, pool).ready;
+}
+
 export function startExam(
   previous: ExamAttempt | undefined,
   pool: ExamQuestion[],
@@ -160,14 +188,12 @@ export function startExam(
       (!result || result.errors === 0 || previous.retryAt > now)) {
     return previous;
   }
-  const nextCycle = previous?.version !== 2 || (result && previous.retryAt > 0);
-  const eligible = pool.filter((question) => !question.historical);
-  const used = nextCycle ? [] : previous.used.filter((id) => eligible.some((question) => question.id === id));
-  const rank = (items: ExamQuestion[]) => shuffle(items, random).sort((a, b) => Number(used.includes(a.id)) - Number(used.includes(b.id)));
-  const input = eligible.filter((question) => question.input);
+  const { choices, input, ready } = unusedExamQuestions(previous, pool);
+  if (!ready) return previous?.version === 2 ? previous : undefined;
+  const used = previous?.used ?? [];
   const selected = input.length
-    ? [rank(eligible.filter((question) => !question.input))[0], rank(input)[0]]
-    : rank(eligible).slice(0, 2);
+    ? [shuffle(choices, random)[0], shuffle(input, random)[0]]
+    : shuffle(choices, random).slice(0, 2);
   return {
     version: 2, id,
     rounds: selected.map((question) => ({ question: question.id, signature: signature(question),

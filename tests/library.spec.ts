@@ -66,6 +66,10 @@ test("Миграция, диагностика одной темы и пропу
   await page
     .getByRole("button", { name: "Журналы прокси и вышестоящего сервера" })
     .click();
+  const { placementBank } = await import("../src/placementSession");
+  const { lessons } = await import("../src/course");
+  const third = placementBank(lessons.find(({ id }) => id === "http")!)[2];
+  await page.getByRole("button", { name: third.options.find(({ id }) => id === third.correct)!.text, exact: true }).click();
   await expect(
     page.getByRole("heading", { name: "Результат диагностики" }),
   ).toBeVisible();
@@ -188,13 +192,15 @@ test("Первый запуск диагностики и отрицательн
   await page
     .getByRole("button", { name: "HTTP-ответ с ожидаемым содержимым" })
     .click();
+  await page.getByRole("button", { name: "Пока не знаю" }).click();
   await expect(page.getByText("Рекомендуем пройти урок")).toBeVisible();
+  await expect(page.locator(".review-round p")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText("Рекомендуем пройти урок")).toBeVisible();
   await page.getByRole("button", { name: "Новая диагностика" }).click();
   await expect(
     page.getByRole("button", { name: "Проверить только: Как работает DNS" }),
-  ).toBeVisible();
+  ).toBeDisabled();
 });
 test("Свидетельства SOC, достижение, база знаний и испытание", async ({
   page,
@@ -294,18 +300,18 @@ test("Полный входной тест засчитывает все тем�
   page,
 }) => {
   const { lessons } = await import("../src/course");
-  const { questionsFor } = await import("../src/assessmentModel");
+  const { placementBank } = await import("../src/placementSession");
   await page.goto("/#exams");
   await page.getByRole("button", { name: "Начать диагностику" }).click();
   await page.getByLabel("Позывной").fill("Феникс");
   await page.getByRole("button", { name: "Сохранить" }).click();
   for (const l of lessons) {
-    for (const q of questionsFor(l)) {
+    for (const q of placementBank(l).slice(0, 3)) {
       await expect(
         page.getByRole("heading", { name: q.prompt, exact: true }),
       ).toBeVisible();
       await page
-        .getByRole("button", { name: q.choices[q.key], exact: true })
+        .getByRole("button", { name: q.options.find(({ id }) => id === q.correct)!.text, exact: true })
         .click();
     }
   }
@@ -501,32 +507,43 @@ for (const [width, height] of [
     ).toHaveAttribute("href", "https://attack.mitre.org/tactics/TA0112/");
   });
 test("Входная диагностика сохраняет начатый вопрос и не принимает ответ из устаревшей вкладки", async ({ page, context }) => {
+  const start = Date.now();
+  await page.clock.setFixedTime(start);
   await page.addInitScript(() => localStorage.setItem(
     "cyberrank.profile.v1",
     JSON.stringify({ version: 1, name: "Атлас", completed: [] }),
   ));
   await page.goto("/#exams");
   await page.getByRole("button", { name: /Проверить только: Как работает DNS/ }).click();
-  await expect(page.getByText(/Вопрос 1 из 2/)).toBeVisible();
+  await expect(page.getByText(/Вопрос 1 из 3/)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/Вопрос 1 из 2/)).toBeVisible();
+  await expect(page.getByText(/Вопрос 1 из 3/)).toBeVisible();
   const second = await context.newPage();
+  await second.clock.setFixedTime(start);
   await second.addInitScript(() => window.addEventListener("storage", (e) => e.stopImmediatePropagation()));
   await second.goto("/#exams");
-  await expect(second.getByText(/Вопрос 1 из 2/)).toBeVisible();
+  await expect(second.getByText(/Вопрос 1 из 3/)).toBeVisible();
   await page.getByRole("button", { name: "Пока не знаю" }).click();
-  await expect(page.getByText(/Вопрос 2 из 2/)).toBeVisible();
+  await expect(page.getByText(/Вопрос 2 из 3/)).toBeVisible();
   await second.getByRole("button", { name: "Пока не знаю" }).click();
-  await expect(second.getByText(/Вопрос 2 из 2/)).toBeVisible();
-  await expect(page.getByText(/Вопрос 2 из 2/)).toBeVisible();
+  await expect(second.getByText(/Вопрос 2 из 3/)).toBeVisible();
+  await expect(page.getByText(/Вопрос 2 из 3/)).toBeVisible();
   await page.reload();
-  await expect(page.getByText(/Вопрос 2 из 2/)).toBeVisible();
+  await expect(page.getByText(/Вопрос 2 из 3/)).toBeVisible();
+  await page.getByRole("button", { name: "Пока не знаю" }).click();
+  await expect(page.getByText(/Вопрос 3 из 3/)).toBeVisible();
   await page.getByRole("button", { name: "Пока не знаю" }).click();
   await expect(page.getByRole("heading", { name: "Результат диагностики" })).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Результат диагностики" })).toBeVisible();
   await page.getByRole("button", { name: "Новая диагностика" }).click();
   await expect(page.getByRole("heading", { name: "Что вы уже знаете?" })).toBeVisible();
+  const dns = page.getByRole("button", { name: "Проверить только: Как работает DNS" });
+  await expect(dns).toBeDisabled();
+  await second.reload();
+  await expect(second.getByRole("button", { name: "Проверить только: Как работает DNS" })).toBeDisabled();
+  await page.clock.setFixedTime(start + 600000);
+  await expect(dns).toBeEnabled();
   await page.goto("/#route-exams");
   await expect(page.getByRole("button", { name: /Проверить только:/ })).toHaveCount(17);
   await page.getByRole("button", { name: "Начать диагностику" }).click();

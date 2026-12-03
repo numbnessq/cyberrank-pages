@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { StudyGuide } from "./StudyGuide";
-import { examPool, examRounds, examResult, type ExamAttempt } from "./examAttempt";
+import { examBankExhausted, examPool, examRounds, examResult, type ExamAttempt } from "./examAttempt";
 import { tracks, type Lesson } from "./course";
 
-export function LessonView({ lesson, attempt, begin, finish }: {
+export function LessonView({ lesson, attempt, revealed, begin, finish }: {
   lesson: Lesson;
   attempt?: ExamAttempt;
+  revealed: readonly string[];
   begin: () => Promise<void>;
   finish: (attemptId: string, questionId: string, answer: string, errors: string[]) => Promise<void>;
 }) {
@@ -16,12 +17,13 @@ export function LessonView({ lesson, attempt, begin, finish }: {
   const [mistakes, setMistakes] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now);
   const heading = useRef<HTMLHeadingElement>(null);
-  const pool = examPool(lesson, attempt);
+  const pool = examPool(lesson, attempt, revealed);
   const rounds = showStudy ? [] : examRounds(attempt, pool);
   const exam = rounds.length === 2;
   const index = rounds.findIndex(({ round }) => round.answer === null);
   const pending = rounds[index];
   const result = examResult(attempt, pool);
+  const exhausted = examBankExhausted(attempt, pool);
   const step = exam ? 2 : Number(practice);
   const seconds = Math.max(0, Math.ceil(((attempt?.retryAt ?? 0) - now) / 1000));
 
@@ -120,14 +122,16 @@ export function LessonView({ lesson, attempt, begin, finish }: {
               <strong>{round.answer === question.correct ? "Верно" : "Ошибка"} · {question.prompt}</strong>
               {question.input?.expected ?? question.options.find((item) => item.id === question.correct)?.text}. {question.explanation}
             </p>)}
-            {result?.errors !== 0 && (
+            {result?.errors !== 0 && (exhausted ? (
+              <p role="status">Банк вопросов исчерпан. Новая попытка откроется после добавления заданий.</p>
+            ) : (
               <>
                 {seconds > 0 && <p>Пауза до новой попытки: {seconds} с.</p>}
                 <button className="primary" disabled={busy || seconds > 0} onClick={() => void beginAttempt()}>
                   Начать новую попытку
                 </button>
               </>
-            )}
+            ))}
             <button onClick={() => {
               setShowStudy(true);
               setPractice(false);
@@ -140,9 +144,10 @@ export function LessonView({ lesson, attempt, begin, finish }: {
           <p className="study-context">{lesson.example}</p>
           <div className="options">
             {lesson.answers.map((option, index) => (
-              <button disabled={busy} key={option} onClick={() => practiceAnswer(index)}>{option}</button>
+              <button disabled={busy || (exhausted && !result)} key={option} onClick={() => practiceAnswer(index)}>{option}</button>
             ))}
           </div>
+          {exhausted && !result && <p role="status">Банк вопросов исчерпан. Новая попытка откроется после добавления заданий.</p>}
           <p role="status" className={error ? "study-feedback study-error" : undefined}>{error}</p>
           <details className="study-recap">
             <summary>Открыть объяснение и схему</summary>

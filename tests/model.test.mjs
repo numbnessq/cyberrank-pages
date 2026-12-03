@@ -312,7 +312,7 @@ test("Карьерные уроки покрывают направления и
     const answers = questionsFor(lesson).map((question) => question.key);
     const credited = creditPlacement(recruit, lesson.id, answers);
     assert.equal(ratings(credited).xp, 50);
-    assert.equal(ratings(credited).ovr, 1);
+    assert.equal(ratings(credited).metrics.knowledge.done, 0.5);
     assert.deepEqual(decode(JSON.stringify(credited)), credited);
   }
 });
@@ -473,13 +473,21 @@ test("Экзамен хранит выбор по ID, исчерпывает н�
   assert.equal(examResult(exhausted, pool).errors, 1);
   assert.equal(exhausted.retryAt, 23 + EXAM_RETRY_MS);
   assert.equal(startExam(exhausted, pool, 24, "too-soon"), exhausted);
-  assert.notEqual(startExam(exhausted, pool, exhausted.retryAt, "retry"), exhausted);
+  assert.equal(startExam(exhausted, pool, exhausted.retryAt, "retry"), exhausted);
   const profile = { ...recruit, exams: { dns: exhausted } };
   assert.deepEqual(decode(JSON.stringify(profile)).exams, profile.exams);
   const old = { version: 1, id: "old", question: first.id, used: [first.id], order: first.options.map((item) => item.id), answer: first.correct, retryAt: 0 };
   const legacy = { ...recruit, completed: ["dns"], exams: { dns: old } };
   assert.deepEqual(decode(JSON.stringify(legacy)).completed, ["dns"]);
-  assert.equal(startExam(decode(JSON.stringify(legacy)).exams.dns, pool, 24, "upgrade").version, 2);
+  const third = makeQuestion("dns:exam:test-3", "Третья проверка", ["Да", "Нет"], 0, "Контроль.");
+  assert.equal(startExam(decode(JSON.stringify(legacy)).exams.dns, pool, 24, "upgrade"), undefined);
+  assert.equal(startExam(decode(JSON.stringify(legacy)).exams.dns, [...pool, third], 24, "upgrade").version, 2);
+  const fourth = makeQuestion("dns:exam:test-4", "Четвёртая проверка", ["Да", "Нет"], 0, "Контроль.");
+  assert.deepEqual(
+    startExam(exhausted, [...pool, third, fourth], exhausted.retryAt, "new-content", () => 0.999)
+      .rounds.map((round) => round.question),
+    [third.id, fourth.id],
+  );
   assert.equal(decode(JSON.stringify(recruit)).exams, undefined);
   assert.ok(lessons.every((lesson) => new Set(examPool(lesson).map((question) => question.prompt)).size >= 2));
   const dnsPool = examPool(lesson);
@@ -573,11 +581,117 @@ test("Резервная копия хранит диагностику, а ус
   assert.equal(submitPlacement(mid, lessons, "placement-2", 1, null, 1000), mid);
   const second = placementCursor(mid.placementSession, lessons);
   assert.equal(submitPlacement(mid, lessons, "placement-1", 1, "wrong-id", 1000), mid);
-  const passed = submitPlacement(mid, lessons, "placement-1", 1, second.question.correct, 1000);
+  const secondSaved = submitPlacement(mid, lessons, "placement-1", 1, second.question.correct, 1000);
+  const third = placementCursor(secondSaved.placementSession, lessons);
+  assert.deepEqual(secondSaved.completed, []);
+  const passed = submitPlacement(secondSaved, lessons, "placement-1", 2, third.question.correct, 1000);
   assert.deepEqual(passed.completed, ["dns"]);
   assert.equal(passed.activity.length, 1);
   assert.equal(placementCursor(passed.placementSession, lessons).topic.id, "tcp");
   assert.equal(submitPlacement(passed, lessons, "placement-1", 1, null, 1000), passed);
+});
+
+test("В новой диагностике по каждой встроенной теме нужны три независимых ответа", async () => {
+  const { startPlacement, placementCursor, placementBank } = await import("../src/placementSession.ts");
+  const { examPool } = await import("../src/examAttempt.ts");
+  const normalize = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  for (const lesson of lessons) {
+    const started = startPlacement(recruit, lessons, [lesson.id], "current", 1000);
+    const cursor = placementCursor(started.placementSession, lessons);
+    assert.equal(cursor.status, "question");
+    assert.equal(new Set(cursor.questions.map(({ prompt }) => prompt)).size, 3, lesson.id);
+    const other = new Set([lesson.exercise, lesson.exam, ...examPool(lesson).map(({ prompt }) => prompt),
+      ...cards[lesson.id].map(([prompt]) => prompt)].map(normalize));
+    const bank = placementBank(lesson);
+    assert.ok(bank.every(({ prompt }) => !other.has(normalize(prompt))), lesson.id);
+    assert.ok(bank.every(({ options }) => new Set(options.map(({ id }) => id)).size === options.length), lesson.id);
+  }
+});
+
+test("Неудачная диагностика переживает копирование профиля, а повтор получает другие вопросы", async () => {
+  const { startPlacement, submitPlacement, placementCursor } = await import("../src/placementSession.ts");
+  const start = startPlacement(recruit, lessons, ["dns"], "first", 1000);
+  const first = placementCursor(start.placementSession, lessons);
+  const partial = submitPlacement(start, lessons, "first", 0, null, 1000);
+  const second = submitPlacement(partial, lessons, "first", 1, null, 2000);
+  const failed = submitPlacement(second, lessons, "first", 2, null, 2000);
+  const { placementSession: removed, ...profile } = failed;
+  assert.equal(removed.id, "first");
+  const copied = decode(JSON.stringify(profile));
+  assert.equal(startPlacement(copied, lessons, ["dns"], "too-soon", 601999), copied);
+  const next = startPlacement(copied, lessons, ["dns"], "next", 602000);
+  assert.ok(next.placementSession);
+  const replacement = placementCursor(next.placementSession, lessons);
+  assert.ok(replacement.questions.every((item) => first.questions.every((old) => old.prompt !== item.prompt)));
+});
+
+test("Длина и слова-подсказки не выдают ключ вариантов урока", async () => {
+  const { examPool } = await import("../src/examAttempt.ts");
+  const words = /(?:^|[^\p{L}])(только|без|все|сразу|точно|немедленно)(?=$|[^\p{L}])/iu;
+  const lessonQuestions = lessons.flatMap((l) => [[l.answers, l.correct], [l.choices, l.key]]);
+  const examQuestions = lessons.flatMap((l) => examPool(l).filter((q) => q.options.length)
+    .map((q) => [q.options.map(({ text }) => text), q.options.findIndex(({ id }) => id === q.correct)]));
+  const rows = [...lessonQuestions, ...examQuestions];
+  const longest = rows.filter(([options, key]) => options.every((option, i) => i === key || option.length < options[key].length));
+  assert.ok(longest.length / rows.length <= 0.4);
+  const correct = lessonQuestions.map(([options, key]) => options[key]);
+  const wrong = lessonQuestions.flatMap(([options, key]) => options.filter((_, i) => i !== key));
+  assert.ok(Math.abs(correct.filter((option) => words.test(option)).length / correct.length -
+    wrong.filter((option) => words.test(option)).length / wrong.length) <= 0.05);
+});
+
+test("Повторение во всех темах использует вопросы, отличные от вопросов урока", () => {
+  for (const lesson of lessons) {
+    assert.ok(cards[lesson.id].length >= 2, lesson.id);
+    for (const [prompt] of cards[lesson.id]) {
+      assert.notEqual(prompt, lesson.exercise, lesson.id);
+      assert.notEqual(prompt, lesson.exam, lesson.id);
+    }
+  }
+});
+
+test("Вопрос, разобранный в повторении, не возвращается в новый экзамен", async () => {
+  const { examPool, startExam } = await import("../src/examAttempt.ts");
+  const { revealedReviewExams } = await import("../src/review.ts");
+  const lesson = lessons.find(({ id }) => id === "net-zones");
+  const p = { ...recruit, completed: [lesson.id], placement: [lesson.id],
+    reviews: { [lesson.id]: { due: 0, attempts: 0, streak: 0 } } };
+  const card = cards[lesson.id][0];
+  const firstExam = startExam(undefined, examPool(lesson), 10, "open", () => 0.999);
+  const open = { ...p, exams: { [lesson.id]: firstExam } };
+  assert.equal(answerReview(open, lesson.id, card[2], 10, 0), open);
+  const reviewed = decode(JSON.stringify(answerReview(p, lesson.id, card[2], 10, 0)));
+  const exposed = revealedReviewExams(lesson.id, reviewed.reviews[lesson.id]);
+  const exam = startExam(undefined, examPool(lesson, undefined, exposed), 10, "later", () => 0.999);
+  assert.deepEqual(exposed, [card[4]]);
+  assert.ok(exam.rounds.every(({ question }) => !exposed.includes(question)));
+});
+
+test("Диагностический зачёт даёт половину веса до экзамена или связанного практикума", async () => {
+  const { confirmExam } = await import("../src/model.ts");
+  const placed = decode(JSON.stringify({ ...recruit, completed: ["tcp"], placement: ["tcp"] }));
+  assert.equal(ratings(placed).metrics.knowledge.done, 0.5);
+  assert.equal(ratings({ ...placed, labBadges: ["network-observation"] }).metrics.knowledge.done, 1);
+  const upgraded = confirmExam(placed, "tcp");
+  assert.equal(ratings(decode(JSON.stringify(upgraded))).metrics.knowledge.done, 1);
+  assert.deepEqual(upgraded.placement, ["tcp"]);
+});
+
+test("Ежедневный вызов выбирается по дате, сохраняет заработанные дни и использует одну заморозку", async () => {
+  const { dailyProgress, freezeDaily, finishDaily, mergeDailyGuest, missionTitle, puzzleForDay } = await import("../src/dailyModel.ts");
+  const { firstPuzzle, puzzleSolved } = await import("../src/engagement.ts");
+  assert.equal(puzzleSolved(firstPuzzle, " flag{bronze} "), true);
+  assert.equal(puzzleSolved(firstPuzzle, "403"), false);
+  assert.notEqual(puzzleForDay("2026-12-04"), puzzleForDay("2026-12-05"));
+  const started = finishDaily(undefined, "2026-12-04");
+  assert.deepEqual(finishDaily(started, "2026-12-04"), started);
+  const frozen = freezeDaily(started, "2026-12-06");
+  assert.equal(frozen.frozenDay, "2026-12-05");
+  const joined = mergeDailyGuest({ firstWin: true }, finishDaily(frozen, "2026-12-06"));
+  assert.deepEqual(dailyProgress(joined, "2026-12-06"), { done: true, streak: 2, canFreeze: false });
+  assert.equal(missionTitle(joined), "Наблюдатель");
+  assert.equal(freezeDaily(joined, "2026-12-08"), joined);
+  assert.deepEqual(decode(JSON.stringify({ ...recruit, engagement: joined })).engagement, joined);
 });
 
 test("Личный CTF: 18 уникальных задач, ограничение повторов, истечение, пауза и блокировка после разбора", async () => {

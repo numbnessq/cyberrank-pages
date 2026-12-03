@@ -10,6 +10,7 @@ import { baseLessons as core, tracks, upcoming, type Lesson } from "./course";
 import { directions, colors } from "./directions";
 import { ratings, available, type Profile } from "./model";
 import { ProfileCard } from "./ProfileCard";
+import { FirstWinBanner } from "./FirstWin";
 export function RadarChart({ p }: { p: Profile }) {
   const r = ratings(p),
     pt = (i: number, s: number) => [
@@ -61,7 +62,7 @@ export function Records({ p }: { p: Profile }) {
   const history = recent.length
     ? recent
         .filter((a, i) => i === 0 || a.ovr !== recent[i - 1].ovr || a.ratingVersion !== recent[i - 1].ratingVersion)
-        .map((a) => ({ title: a.subject, ovr: a.ovr, historical: a.ratingVersion === undefined }))
+        .map((a) => ({ title: a.subject, ovr: a.ovr, historical: a.ratingVersion !== 3 }))
     : p.completed.map((id, i) => ({
         title: lessons.find((l) => l.id === id)?.title,
         ovr: ratings({
@@ -144,7 +145,13 @@ export function Dashboard({
     next = recommended[0];
   return (
     <>
+      {!p.engagement?.firstWin && <FirstWinBanner />}
       <h1>Центр подготовки</h1>
+      <nav className="training-shortcuts" aria-label="Быстрые задания">
+        <a className="action-link" href="#daily">Ежедневный вызов</a>
+        <a className="action-link" href="#policy-studio">Пульт доступа к архиву</a>
+        <a className="action-link" href="#tree">Карта навыков</a>
+      </nav>
       <div className="command-grid">
         <ProfileCard p={p} edit={edit} />
         <div className="mission-stack">

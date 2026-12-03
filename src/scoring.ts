@@ -42,12 +42,19 @@ function mastered(p: Profile, id: string) {
   return p.completed.includes(id) && (p.reviews?.[id]?.streak ?? 0) >= 2;
 }
 
+export function knowledgeCredit(p: Profile, id: string) {
+  if (!p.completed.includes(id)) return 0;
+  const lab = practiceFor[id];
+  if (p.placement?.includes(id) && !p.examConfirmed?.includes(id) && !(lab && p.labBadges?.includes(lab))) return 0.5;
+  return 1;
+}
+
 export function evidence(p: Profile, id: string) {
   const confirmed = p.completed.includes(id);
   const lab = practiceFor[id];
   const practice = lab && p.labBadges?.includes(lab) ? 99 : 0;
   const retention = confirmed ? Math.min(2, p.reviews?.[id]?.streak ?? 0) * 49.5 : 0;
-  const knowledge = confirmed ? 99 : 0;
+  const knowledge = knowledgeCredit(p, id) * 99;
   const weight = lab ? 100 : 70;
   const mastery = confirmed
     ? Math.round((knowledge * scoringWeights.knowledge + practice * scoringWeights.practice + retention * scoringWeights.retention) / weight)
@@ -62,7 +69,7 @@ function coverage(p: Profile, track?: Track) {
   const topics = track ? lessons.filter((lesson) => lesson.track === track) : lessons;
   const labs = track ? scoringLabs.filter((lab) => lab.track === track) : scoringLabs;
   return {
-    knowledge: { done: topics.filter((lesson) => p.completed.includes(lesson.id)).length, total: topics.length },
+    knowledge: { done: topics.reduce((sum, lesson) => sum + knowledgeCredit(p, lesson.id), 0), total: topics.length },
     practice: { done: labs.filter((lab) => p.labBadges?.includes(lab.id)).length, total: labs.length },
     retention: { done: topics.filter((lesson) => mastered(p, lesson.id)).length, total: topics.length },
   };
