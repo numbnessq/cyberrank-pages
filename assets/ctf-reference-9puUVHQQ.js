@@ -1,4 +1,4 @@
-"""CyberRank. Эталонные реализации для самопроверки после решения."""
+var e=`"""CyberRank. Эталонные реализации для самопроверки после решения."""
 import argparse
 import base64
 import binascii
@@ -17,7 +17,7 @@ from pathlib import Path
 def auth_ids(data):
     found = {}
     for line in data.splitlines():
-        fields = dict(re.findall(r"(?<!\S)([a-z]+)=([^\s]+)", line))
+        fields = dict(re.findall(r"(?<!\\S)([a-z]+)=([^\\s]+)", line))
         if fields.get("action") == "login" and fields.get("result") == "denied":
             if fields.get("request"):
                 found[fields["request"]] = None
@@ -35,8 +35,8 @@ def timeline(data):
 
 
 def http_outcome(data):
-    head, body = data.split("\r\n\r\n", 1)
-    status, *lines = head.split("\r\n")
+    head, body = data.split("\\r\\n\\r\\n", 1)
+    status, *lines = head.split("\\r\\n")
     headers = {}
     for line in lines:
         name, value = line.split(":", 1)
@@ -85,7 +85,7 @@ def bundle_mac(data):
 def file_types(data):
     headers = [
         (bytes.fromhex("89504e470d0a1a0a"), "PNG"),
-        (b"PK\x03\x04", "ZIP"),
+        (b"PK\\x03\\x04", "ZIP"),
         (b"%PDF-", "PDF"),
         (b"GIF87a", "GIF"),
         (b"GIF89a", "GIF"),
@@ -138,8 +138,8 @@ def process_chain(data):
 
 
 def body_length(data):
-    head, body = bytes.fromhex(data).split(b"\r\n\r\n", 1)
-    lines = head.split(b"\r\n")[1:]
+    head, body = bytes.fromhex(data).split(b"\\r\\n\\r\\n", 1)
+    lines = head.split(b"\\r\\n")[1:]
     headers = dict((name.lower(), value.strip()) for name, value in (line.split(b":", 1) for line in lines))
     declared = int(headers[b"content-length"])
     actual = len(body)
@@ -193,7 +193,7 @@ def decode_token(data):
 def strings_offsets(data):
     return [
         {"offset": match.start(), "text": match.group().decode("ascii")}
-        for match in re.finditer(rb"[\x20-\x7e]+", bytes.fromhex(data["blob"]))
+        for match in re.finditer(rb"[\\x20-\\x7e]+", bytes.fromhex(data["blob"]))
         if len(match.group()) >= data["min"]
     ]
 
@@ -302,3 +302,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     fixtures = json.loads(args.fixtures.read_text(encoding="utf-8"))
     print(json.dumps(TASKS[args.task](fixtures[args.task]), ensure_ascii=False))
+`;export{e as default};
