@@ -93,8 +93,8 @@ export function CtfTraining({ runs, named, enrol, act, initialTask }: {
   const command = "py check.py " + exercise.id + (run?.challenge ? " --challenge " + run.challenge : "");
 
   return <section className="ctf-page">
-    <h1>Личный CTF</h1>
-    <p>Решайте задачи в Python и переносите отчёты локальной проверки. В режиме на время есть 45 минут на набор. Тренировку можно поставить на паузу.</p>
+    <h1>Личный CTF · тренировка</h1>
+    <p>Выполняйте задачи в Python и запускайте проверку на своём устройстве. Сайт проверяет формат и код попытки в отчёте. Баллы записываются в личный профиль для самопроверки. На набор с таймером отводится 45 минут.</p>
     <div className="ctf-selectors">
       <label className="case-field">Набор
         <select value={set} disabled={busy} onChange={(event) => {

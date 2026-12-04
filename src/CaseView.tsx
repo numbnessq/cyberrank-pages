@@ -22,7 +22,7 @@ export function CaseView({
       {c.guide && <details>
         <summary>Теория и локальное задание</summary>
         <ol>{c.guide.steps.map((step) => <li key={step}>{step}</li>)}</ol>
-        <p>Сохраните три файла в одной папке. Допишите шаблон и выполните команды в Bash.</p>
+        <p>Скачайте файлы в одну папку. Решите сводку отказов, затем попробуйте задачи по grep/awk, правам и процессам. Проверка печатает разбор после попытки.</p>
         <ul>{c.guide.files.map(({ name, label }) => <li key={name}>
           <a href={import.meta.env.BASE_URL + "bash-practice/" + name} download>{label}</a>
         </li>)}</ul>

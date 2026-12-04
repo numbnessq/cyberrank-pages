@@ -54,6 +54,7 @@ export function AccessRoom({ entry, save }: { entry?: PracticeEntry; save: (valu
       <a href={import.meta.env.BASE_URL + "labs/access_pilot.py"} download>Скачать стенд для 127.0.0.1</a></p>
     <details><summary>Как запустить локальный стенд</summary>
       <p>Сохраните файл, откройте его папку и выполните <code>py access_pilot.py --port 0</code> (в Linux <code>python3 access_pilot.py --port 0</code>). Откройте показанный адрес. Там видны результаты трёх контрольных проверок и записи решения. Остановите сервер клавишами Ctrl+C и запустите снова для новых объектов.</p>
+      <p>Перед правкой запишите ожидаемый результат для владельца, коллеги и гостя. Путь <code>/regression</code> покажет шесть контрольных случаев с ожидаемыми и фактическими статусами. После изменения локальной политики повторите проверку командой <code>python3 access_pilot.py --regression</code>. Проверьте, что оба владельца сохранили доступ, а отказы возвращают одинаковый ответ.</p>
     </details>
     {(!entry || passed) && <section aria-labelledby="access-step">
       <h2 id="access-step">{round.title}</h2>

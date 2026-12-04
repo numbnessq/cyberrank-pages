@@ -47,6 +47,8 @@ test("Личный CTF сохраняет таймер и баллы, огран
     JSON.stringify({ version: 1, name: "Атлас", completed: [] })));
   await page.clock.install();
   await page.goto("/#ctf");
+  await expect(page.getByRole("heading", { name: "Личный CTF · тренировка" })).toBeVisible();
+  await expect(page.getByText(/Баллы записываются в личный профиль для самопроверки/)).toBeVisible();
   await page.getByRole("button", { name: "Начать набор" }).click();
   await expect(page.getByRole("navigation", { name: "Задачи набора" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "Пауза" })).toHaveCount(0);

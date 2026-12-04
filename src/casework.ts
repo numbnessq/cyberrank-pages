@@ -166,11 +166,13 @@ export const cases = [
         "Конвейер | передаёт стандартный вывод следующей команде. awk может выбрать строки по третьему полю и вывести второе поле. Используйте табуляцию как разделитель и сравнивайте значение целиком с denied.",
         "Команда sort собирает одинаковые имена рядом. uniq -c считает соседние повторы. Приведите результат к формату пользователь<TAB>число и проверьте, что при отсутствии отказов вывод пустой.",
       ],
-      command: "bash summarize.sh auth.tsv\nbash check.sh",
+      command: "bash check.sh summary\nbash check.sh grep\nbash check.sh permissions\nbash check.sh processes",
       files: [
         { name: "summarize.sh", label: "Шаблон Bash" },
         { name: "auth.tsv", label: "Учебный журнал" },
-        { name: "check.sh", label: "Проверка скрипта" },
+        { name: "check.sh", label: "Проверка заданий" },
+        { name: "tasks.sh", label: "Шаблон для grep/awk, прав и процессов" },
+        { name: "README.md", label: "Условия четырёх заданий" },
       ],
     },
     events: [

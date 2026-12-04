@@ -3,11 +3,12 @@ from copy import deepcopy
 import sys
 import threading
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from urllib.request import urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "public" / "labs"))
-from access_pilot import LocalAuditServer, audit, new_records, read_record
+from access_pilot import LocalAuditServer, audit, new_records, read_record, regression
 
 
 class ObjectAccessPilotTests(unittest.TestCase):
@@ -35,9 +36,25 @@ class ObjectAccessPilotTests(unittest.TestCase):
                 with urlopen(f"http://127.0.0.1:{server.server_port}/checks", timeout=3) as response:
                     rows = json.load(response)["checks"]
                 self.assert_access_report(rows)
+                with urlopen(f"http://127.0.0.1:{server.server_port}/regression", timeout=3) as response:
+                    report = json.load(response)
+                self.assertTrue(report["passed"])
+                self.assertEqual([row["status"] for row in report["checks"]], [200, 200, 404, 404, 404, 404])
             finally:
                 server.shutdown()
                 run.join()
+
+    def test_regression_detects_incorrect_denial_metadata(self):
+        def changed_policy(records, actor, key):
+            result = read_record(records, actor, key)
+            if actor == "guest":
+                return 404, {"status": "denied"}, "denied"
+            return result
+
+        with patch("access_pilot.read_record", side_effect=changed_policy):
+            report = regression(*new_records())
+        self.assertFalse(report["passed"])
+        self.assertEqual([check["case"] for check in report["checks"] if not check["passed"]], ["guest"])
 
     def test_changed_evidence_does_not_pass_regression(self):
         rows = audit(*new_records())["checks"]
