@@ -1,0 +1,4 @@
+import{O as e}from"./index-CfKnaK1d.js";var t={label:`NIST SP 800-115 · планирование и отчёт`,url:`https://csrc.nist.gov/pubs/sp/800/115/final`},n={label:`NIST SP 800-86 · форензика и анализ событий`,url:`https://csrc.nist.gov/pubs/sp/800/86/final`},r={label:`Linux · разрешение пути`,url:`https://man7.org/linux/man-pages/man7/path_resolution.7.html`},i={label:`RFC 8259 · JSON`,url:`https://www.rfc-editor.org/rfc/rfc8259.html`},a={linux:r,rights:r,scope:t,report:t,logs:n,events:n,json:i,schema:i,cidr:{label:`RFC 4632 · CIDR`,url:`https://www.rfc-editor.org/rfc/rfc4632.html`},cookies:{label:`RFC 6265 · cookie`,url:`https://www.rfc-editor.org/rfc/rfc6265.html`}};function o(t){let n=e(t.id),r=t.reading??a[t.id];return n.length?n:r?[r]:[]}function s(e){return`https://github.com/numbnessq/cyberrank-pages/issues/new?`+new URLSearchParams({title:`Ошибка в уроке «`+e.title+`»`,body:`Тема: `+e.id+`
+
+Описание ошибки:
+`})}export{o as n,s as t};
