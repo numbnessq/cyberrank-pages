@@ -14,6 +14,7 @@ const review = local("review-document-policy", "Ревью прав докуме
 const workflow = local("review-publication-failure", "Ревью отказа публикации");
 const traffic = local("network-observation", "Разобрать сбой по сетевому трафику");
 const gatewayTrace = local("web-gateway-trace", "Проследить запрос от DNS до HTTP 503");
+const bashSummary = local("bash-auth-summary", "Bash: собрать сводку отказов входа");
 const soc = local("soc-session", "Собрать свидетельства о событии сессии");
 const idor = link("room-object-access", "Чей это объект? · контроль доступа", "room-object-access");
 
@@ -21,13 +22,13 @@ export const courseRooms: CourseRoom[] = [
   { id: "networks", group: "Фундамент", title: "Сети и передача данных", goal: "Проследить путь запроса от DNS до маршрута и обосновать, где произошёл сбой.",
     topics: ["dns", "tcp", "cidr", "routes", "net-dns-logs"], labs: [traffic, gatewayTrace, local("network-subnet-plan", "Составить план подсети IPv4")] },
   { id: "linux", group: "Фундамент", title: "Linux и системный доступ", goal: "Работать с файлами, правами, группами и учётными записями служб.",
-    topics: ["linux", "rights", "groups", "services"], labs: [local("linux-file-preservation", "Сохранить копию журнала"), local("linux-file-permissions", "Настроить права на журнал")] },
+    topics: ["linux", "rights", "groups", "services"], labs: [local("linux-file-preservation", "Сохранить копию журнала"), local("linux-file-permissions", "Настроить права на журнал"), bashSummary] },
   { id: "http", group: "Фундамент", title: "HTTP и сессии", goal: "Связать запрос с ответом и проверить, где заканчивается действие сессии.",
     topics: ["http", "cookies", "headers", "auth", "off-http-evidence", "off-session"], labs: [gatewayTrace, local("web-trace-reading", "Трассировка HTTP"), ctf("http-outcome", "Проверить исход HTTP в Python")] },
   { id: "data", group: "Фундамент", title: "Форматы данных и автоматизация", goal: "Разобрать структурированные данные и проверить, что программа сохраняет нужный смысл.",
-    topics: ["json", "schema"], labs: [local("python-log-report", "Построить отчёт из журнала в Python"), ctf("auth-ids", "Выделить уникальные отказы в журнале")] },
+    topics: ["json", "schema"], labs: [local("python-log-report", "Построить отчёт из журнала в Python"), ctf("auth-ids", "Выделить уникальные отказы в журнале"), bashSummary] },
   { id: "access", group: "Веб и оценка защиты", title: "Контроль доступа", goal: "Проверить, к каким объектам имеют доступ владелец, коллега и гость.",
-    topics: ["off-access-matrix", "owasp-a01", "owasp-a07", "web-audit-tests", "cv-iam"], labs: [idor, review, local("access-regression-evidence", "Проверить права после исправления"), link("policy-studio", "Настроить правила доступа к архиву", "policy-studio")] },
+    topics: ["off-access-matrix", "owasp-a01", "owasp-a07", "web-audit-tests", "cv-iam"], labs: [idor, review, local("access-regression-evidence", "Проверить права после исправления"), local("asvs-report-authorization", "Проверить доступ к отчёту по ASVS 5.0"), link("policy-studio", "Настроить правила доступа к архиву", "policy-studio")] },
   { id: "appsec", group: "Веб и оценка защиты", title: "AppSec и OWASP Top 10", goal: "Превратить требования к веб-безопасности в проверяемые условия выпуска.",
     topics: ["web-requirements", "owasp-a02", "owasp-a04", "owasp-a05", "owasp-a06", "cv-appsec"], labs: [review, ctf("body-length", "Сверить длину тела HTTP-ответа")] },
   { id: "testing", group: "Веб и оценка защиты", title: "Планирование пентеста", goal: "Зафиксировать границы проверки, собрать наблюдения и оценить приоритет исправления.",
@@ -35,7 +36,7 @@ export const courseRooms: CourseRoom[] = [
   { id: "reporting", group: "Веб и оценка защиты", title: "Отчёт и повторная проверка", goal: "Собрать воспроизводимые свидетельства и убедиться, что исправление сохраняет рабочий сценарий.",
     topics: ["report", "off-workflow", "off-report-quality", "cv-audit"], labs: [workflow, link("local-practice/control-retest", "Проверка исправлений по журналам Python")] },
   { id: "soc", group: "Защита и эксплуатация", title: "SOC и расследование", goal: "Связать журналы, оценить качество сигнала и передать вывод следующей смене.",
-    topics: ["logs", "events", "incident", "def-detection", "owasp-a09", "cv-soc", "soc-handoff"], labs: [soc, local("soc-export-timeline", "Собрать хронологию экспорта для передачи смены"), local("python-log-report", "Сформировать отчёт из журнала"), ctf("log-rate", "Посчитать частоту отказов")] },
+    topics: ["logs", "events", "incident", "def-detection", "owasp-a09", "cv-soc", "soc-handoff"], labs: [soc, local("soc-export-timeline", "Собрать хронологию экспорта для передачи смены"), local("soc-detection-validation", "Оценить ложный сигнал и пропуск"), local("python-log-report", "Сформировать отчёт из журнала"), ctf("log-rate", "Посчитать частоту отказов")] },
   { id: "attack-basics", group: "Защита и эксплуатация", title: "MITRE ATT&CK · тактики", goal: "Читать матрицу и выбирать тактику по цели наблюдаемого действия.",
     topics: ["attack-basics", "attack-before", "attack-host", "attack-visibility", "attack-identity", "attack-data"], labs: [soc, ctf("process-chain", "Восстановить цепочку процессов")] },
   { id: "attack-analysis", group: "Защита и эксплуатация", title: "MITRE ATT&CK · анализ и детект", goal: "Привязать событие к технике, оценить покрытие и составить итоговый разбор.",

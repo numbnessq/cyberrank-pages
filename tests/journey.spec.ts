@@ -256,7 +256,7 @@ test("Разбор OVR на пяти ширинах и доступ с клав�
   await summary.focus();
   await summary.press("Enter");
   await expect(page.getByText("Знания · вес 55%")).toBeVisible();
-  await expect(page.getByText(/Порог 49 OVR/)).toContainText("практикумов — 4");
+  await expect(page.getByText(/Порог 49 OVR/)).toContainText("практикумов — 5");
   await expect(page.getByText(/Порог 49 OVR/)).toContainText("повторениями — 8");
   for (const [width, height] of [[360, 800], [390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
     await page.setViewportSize({ width, height });

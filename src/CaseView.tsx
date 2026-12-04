@@ -19,6 +19,15 @@ export function CaseView({
       <small>{c.track} · Анализ свидетельств</small>
       <h2>{c.title}</h2>
       <p>{c.intro}</p>
+      {c.guide && <details>
+        <summary>Теория и локальное задание</summary>
+        <ol>{c.guide.steps.map((step) => <li key={step}>{step}</li>)}</ol>
+        <p>Сохраните три файла в одной папке. Допишите шаблон и выполните команды в Bash.</p>
+        <ul>{c.guide.files.map(({ name, label }) => <li key={name}>
+          <a href={import.meta.env.BASE_URL + "bash-practice/" + name} download>{label}</a>
+        </li>)}</ul>
+        <pre><code>{c.guide.command}</code></pre>
+      </details>}
       <fieldset className="case-events">
         <legend>Журнал наблюдений</legend>
         {c.events.map((event, i) => (

@@ -6,6 +6,9 @@ for (const [roomId, caseId] of [
   ["http", "web-gateway-trace"],
   ["access", "access-regression-evidence"],
   ["soc", "soc-export-timeline"],
+  ["linux", "bash-auth-summary"],
+  ["access", "asvs-report-authorization"],
+  ["soc", "soc-detection-validation"],
 ] as const) {
   test("Практикум комнаты сохраняет зачёт · " + caseId, async ({ page }) => {
     const exercise = cases.find(({ id }) => id === caseId)!;
@@ -15,6 +18,16 @@ for (const [roomId, caseId] of [
     await page.goto("/" + roomHref(roomId, "labs"));
     await page.getByRole("link", { name: lab.title }).click();
     await expect(page.getByRole("heading", { name: exercise.title })).toBeVisible();
+
+    if (exercise.guide) {
+      await page.getByText("Теория и локальное задание").click();
+      for (const { name, label } of exercise.guide.files) {
+        const response = await page.request.get("/bash-practice/" + name);
+        expect(response.ok()).toBe(true);
+        expect(await response.text()).not.toContain("<html");
+        await expect(page.getByRole("link", { name: label })).toHaveAttribute("download", "");
+      }
+    }
 
     const events = page.getByRole("group", { name: "Журнал наблюдений" }).getByRole("checkbox");
     await events.nth(exercise.evidence[0]).check();
