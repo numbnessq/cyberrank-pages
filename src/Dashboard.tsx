@@ -153,6 +153,7 @@ export function Dashboard({
         <OrientationInvitation state={p.orientation} skip={skipOrientation} />}
       <h1>Центр подготовки</h1>
       <nav className="training-shortcuts" aria-label="Быстрые задания">
+        <a className="primary action-link" href="#academy/rooms">Открыть учебные комнаты</a>
         <a className="action-link" href="#daily">Ежедневный вызов</a>
         <a className="action-link" href="#policy-studio">Пульт доступа к архиву</a>
         <a className="action-link" href="#tree">Карта навыков</a>

@@ -9,6 +9,7 @@ export type Outcome = {
   after: Profile;
   lesson: Lesson;
   errors: string[];
+  returnHref?: string;
 };
 export function Result({ value: v }: { value: Outcome }) {
   const a = ratings(v.before),
@@ -70,8 +71,8 @@ export function Result({ value: v }: { value: Outcome }) {
       ) : (
         <p>Оба экзаменационных ответа верны.</p>
       )}
-      <a className="action-link" href="#home">
-        В центр подготовки →
+      <a className="action-link" href={v.returnHref ?? "#home"}>
+        {v.returnHref ? "К экзаменам комнаты →" : "В центр подготовки →"}
       </a>
     </article>
   );

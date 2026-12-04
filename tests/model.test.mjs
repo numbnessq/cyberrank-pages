@@ -891,3 +891,30 @@ test("OVR достигает 99, а пороги зависят от самос�
   const historical = { at: 1, kind: "lesson", subject: "DNS", passed: true, errors: 0, ovr: 8 };
   assert.deepEqual(decode(JSON.stringify({ ...recruit, activity: [historical] })).activity, [historical]);
 });
+test("Учебные комнаты охватывают все встроенные темы ровно один раз и дают четыре этапа", async () => {
+  const { courseRooms, resolveRoomPage, roomHref, roomLabSlug, roomStages } = await import("../src/courseRooms.ts");
+  const { appLessons } = await import("../src/course.ts");
+  const { cases } = await import("../src/casework.ts");
+  const { linuxLabs } = await import("../src/linuxLab.ts");
+  const { inputLabs } = await import("../src/inputLabs.ts");
+  const { reviewLabs } = await import("../src/reviewLabs.ts");
+  const { localPractice } = await import("../src/localPracticeData.ts");
+  const { electivePractice } = await import("../src/electivePractice.ts");
+  const { ctfSets } = await import("../src/ctf.ts");
+  assert.deepEqual(courseRooms.flatMap(({ topics }) => topics).sort(), appLessons.map(({ id }) => id).sort());
+  const allowedLabs = new Set([
+    ...[...cases, ...linuxLabs, ...inputLabs, ...reviewLabs].map(({ id }) => "labs/" + id),
+    ...localPractice.map(({ id }) => "local-practice/" + id),
+    ...Object.values(ctfSets).flatMap(({ tasks }) => tasks.map((id) => "ctf/" + id)),
+    ...electivePractice.map(({ id }) => id), "room-object-access", "policy-studio",
+  ]);
+  for (const room of courseRooms) {
+    assert.ok(room.labs.length > 0);
+    for (const [stage] of roomStages) assert.equal(resolveRoomPage(roomHref(room.id, stage).slice(1)).stage, stage);
+    for (const lab of room.labs) {
+      assert.ok(allowedLabs.has(lab.href), lab.href);
+      assert.equal(resolveRoomPage(roomHref(room.id, "labs", roomLabSlug(lab.href)).slice(1)).lab, lab);
+    }
+  }
+  assert.equal(resolveRoomPage("academy/networks/exam/elective-crypto-codec"), undefined);
+});

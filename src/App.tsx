@@ -56,9 +56,12 @@ import { Glossary } from "./Glossary";
 import { About, ReminderSettings, ShareAchievement } from "./ExperienceExtras";
 import { remindAboutDaily } from "./pwa";
 import { AccessRoom, accessRoomId } from "./AccessRoom";
+import { resolveRoomPage, roomHref } from "./courseRooms";
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
 const Reference = lazy(() => import("./Reference").then((m) => ({ default: m.Reference })));
 const CtfTraining = lazy(() => import("./CtfTraining").then((m) => ({ default: m.CtfTraining })));
+const RoomDirectory = lazy(() => import("./AcademyRooms").then((m) => ({ default: m.RoomDirectory })));
+const RoomView = lazy(() => import("./AcademyRooms").then((m) => ({ default: m.RoomView })));
 const pentestRoute = [
   "dns", "tcp", "cidr", "routes", "linux", "rights", "logs", "http", "cookies",
   "scope", "off-http-evidence", "off-session", "off-access-matrix", "off-workflow",
@@ -67,7 +70,7 @@ const pentestRoute = [
 
 export function App() {
   const [library, setLibrary] = useState<Library | null>(null);
-  const [focusedAcademy, setFocusedAcademy] = useState(false);
+  const [academySelection, setAcademyMode] = useState<"rooms" | "topics" | "pentest">("rooms");
   const lessons = useMemo(
     () => [...appLessons, ...(library?.modules || [])],
     [library?.modules],
@@ -84,7 +87,7 @@ export function App() {
   }, [library, progress]);
   const [error, setError] = useState(""),
     [result, setResult] = useState<(Outcome & { progressResetId?: string }) | null>(null),
-    [page, setPage] = useState(location.hash.slice(1) || "home"),
+    [route, setPage] = useState(location.hash.slice(1) || "home"),
     [draft, setDraft] = useState(""),
     [pending, setPending] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -97,6 +100,16 @@ export function App() {
   const progressResetId = library?.progressResetId;
   const placementAfterEnrol = useRef<string[]>([]);
   const firstWinAfterEnrol = useRef(false);
+  const roomPage = resolveRoomPage(route);
+  const academyMode = route === "academy/rooms" ? "rooms" : academySelection;
+  const focusedAcademy = academyMode === "pentest";
+  function showAcademyMode(mode: typeof academySelection) {
+    setAcademyMode(mode);
+    if (route === "academy/rooms" && mode !== "rooms") location.hash = "academy";
+  }
+  const page = roomPage?.lab?.href ?? route;
+  const roomLesson = roomPage?.detail && (roomPage.stage === "practice" || roomPage.stage === "exam") ? roomPage : undefined;
+  const roomBack = roomPage && roomHref(roomPage.room.id, roomPage.stage);
   useEffect(() => {
     const change = () => {
       setPage(location.hash.slice(1) || "home");
@@ -211,7 +224,7 @@ export function App() {
   }
   async function recordLab(id: string) {
     if (!p.name) {
-      edit(page);
+      edit(route);
       return false;
     }
     return !!(await save((latest) => {
@@ -240,7 +253,7 @@ export function App() {
       );
     }));
   }
-  const selected = lessons.find((l) => l.id === page);
+  const selected = lessons.find((l) => l.id === (roomLesson?.detail ?? page));
   const practice = electivePractice.find(({ id }) => id === page);
   const treeTarget = page.startsWith("tree/") ? lessons.find(({ id }) => id === page.slice(5)) : undefined;
   const labTitle = (id: string) => electivePractice.find((item) => item.id === id)?.title ??
@@ -258,8 +271,9 @@ export function App() {
   return (
     <Catalog.Provider value={lessons}>
       <div className="shell">
-        <SideNav page={page} />
+        <SideNav page={roomPage || page === "academy/rooms" ? "academy" : page} />
         <main className="workspace" key={page === "settings" ? "settings" : progressResetId ?? "workspace"}>
+          {library && roomPage?.lab && <p><a className="back" href={roomBack}>← К лабораториям комнаты</a></p>}
           {error && (
             <p role="alert" className="warning">
               {error}
@@ -336,7 +350,7 @@ export function App() {
             />
           ) : page === "ctf" || page.startsWith("ctf/") ? (
             <Suspense fallback={<p role="status">Загрузка CTF…</p>}>
-              <CtfTraining key={page} initialTask={page.slice(4)} runs={p.ctf ?? {}} named={!!p.name} enrol={() => edit(page)} act={async (set, mode, action) => {
+              <CtfTraining key={route} initialTask={page.slice(4)} runs={p.ctf ?? {}} named={!!p.name} enrol={() => edit(route)} act={async (set, mode, action) => {
                 const profile = await save((latest) => {
                   if (!latest.name) return latest;
                   const runs = latest.ctf ?? {};
@@ -351,8 +365,9 @@ export function App() {
           ) : practice ? (
             <ElectivePracticeView key={practice.id} item={practice} entry={p.practiceJournal?.entries[practice.id]}
               save={(note) => savePractice(practice.id, note)} />
-          ) : page === "labs" || page === localPracticeId ? (
-            <LabHub key={page} initialId={page === localPracticeId ? localPracticeId : undefined} badges={p.labBadges || []}
+          ) : page === "labs" || page.startsWith("labs/") || page === localPracticeId || page.startsWith(localPracticeId + "/") ? (
+            <LabHub key={route} initialId={page.startsWith(localPracticeId) ? localPracticeId : page.startsWith("labs/") ? page.slice(5) : undefined}
+              focused={!!roomPage?.lab} initialExercise={page.startsWith(localPracticeId + "/") ? page.slice(localPracticeId.length + 1) : undefined} badges={p.labBadges || []}
               record={recordLab} journal={p.practiceJournal} saveNote={(id, note) => savePractice(id, note)} />
           ) : page === "import" ? (
             <Materials library={library} update={update} />
@@ -376,18 +391,20 @@ export function App() {
           ) : page === "result" && result && result.progressResetId === progressResetId ? (
             <Result value={result} />
           ) : selected &&
-            p.name &&
-            (p.completed.includes(selected.id) ||
-              available(selected.requires, p)) ? (
+            (roomLesson?.stage === "practice" || (p.name &&
+            (p.completed.includes(selected.id) || available(selected.requires, p)))) ? (
             <>
-              <a className="back" href="#tree">
-                ← К дереву навыков
+              <a className="back" href={roomBack ?? "#tree"}>
+                {roomLesson ? "← В комнату · " + roomLesson.room.title : "← К дереву навыков"}
               </a>
               <Suspense fallback={<p role="status">Загрузка урока…</p>}>
                 <LessonView
-                  key={selected.id}
+                  key={route}
                   lesson={selected}
-                  attempt={p.exams?.[selected.id]}
+                  initialStage={roomLesson?.stage === "practice" ? "practice" : roomLesson ? "exam" : undefined}
+                  roomExamHref={roomLesson ? roomHref(roomLesson.room.id, "exam") : undefined}
+                  roomTheoryHref={roomLesson ? roomHref(roomLesson.room.id, "theory", selected.id) : undefined}
+                  attempt={roomLesson?.stage === "practice" ? undefined : p.exams?.[selected.id]}
                   revealed={revealedReviewExams(selected.id, p.reviews?.[selected.id])}
                   begin={async () => {
                     await save((latest, catalog) => {
@@ -422,20 +439,29 @@ export function App() {
                       return appendAttempt(profile, "lesson", lesson.title, passed, errors.length + outcome.errors, now);
                     });
                     if (after && passed) {
-                      setResult({ before, after, lesson: selected, errors, progressResetId });
+                      setResult({ before, after, lesson: selected, errors, progressResetId, returnHref: roomBack });
                       location.hash = "result";
                     }
                   }}
                 />
               </Suspense>
             </>
-          ) : page === "academy" ? (
+          ) : roomPage ? (
+            <Suspense fallback={<p role="status">Загрузка комнаты…</p>}>
+              <RoomView key={route} room={roomPage.room} stage={roomPage.stage} detail={roomPage.detail} profile={p} launch={(href) => {
+                if (!p.name && roomPage.stage === "exam") edit(href.slice(1));
+                else location.hash = href;
+              }} />
+            </Suspense>
+          ) : page === "academy" || page === "academy/rooms" ? (
             <>
               <h1>Академия</h1>
               <div className="lab-switch" role="group" aria-label="Маршрут обучения">
-                <button aria-pressed={!focusedAcademy} onClick={() => setFocusedAcademy(false)}>Все темы</button>
-                <button aria-pressed={focusedAcademy} onClick={() => setFocusedAcademy(true)}>Пентест и CTF</button>
+                <button aria-pressed={academyMode === "rooms"} onClick={() => showAcademyMode("rooms")}>Комнаты</button>
+                <button aria-pressed={academyMode === "topics"} onClick={() => showAcademyMode("topics")}>Все темы</button>
+                <button aria-pressed={focusedAcademy} onClick={() => showAcademyMode("pentest")}>Пентест и CTF</button>
               </div>
+              {academyMode === "rooms" && <Suspense fallback={<p role="status">Загрузка комнат…</p>}><RoomDirectory profile={p} /></Suspense>}
               {focusedAcademy && (
                 <>
                   <p className="subtitle">
@@ -454,7 +480,7 @@ export function App() {
                   ) : <p className="study-context">Все темы маршрута зачтены. Проверьте удержание в «Испытаниях».</p>}
                 </>
               )}
-              <div className="course-list">
+              {academyMode !== "rooms" && <div className="course-list">
                 {(focusedAcademy
                   ? routeLessons
                   : lessons).map((l) => (
@@ -477,7 +503,7 @@ export function App() {
                     </span>
                   </button>
                 ))}
-              </div>
+              </div>}
             </>
           ) : page === "specialties" ? (
             <Specializations

@@ -10,6 +10,7 @@ test("Сброс прогресса подтверждается, сохраня
   await expect(page.getByRole("status")).toContainText("добавлены");
   const second = await context.newPage();
   await second.goto("/#academy");
+  await second.getByRole("button", { name: "Все темы" }).click();
   const dns = second.getByRole("button", { name: /^NET Как работает DNS (Пройдено|Открыть)$/ });
   await expect(dns).toContainText("Пройдено");
   await page.goto("/#settings");
@@ -78,6 +79,7 @@ test("Миграция, диагностика одной темы и пропу
     page.getByRole("button", { name: "Проверить только: Чтение HTTP-ответа" }),
   ).toHaveCount(0);
   await page.goto("/#academy");
+  await page.getByRole("button", { name: "Все темы" }).click();
   await expect(
     page.getByRole("button", { name: /Чтение HTTP-ответа/ }),
   ).toBeEnabled();
@@ -133,6 +135,7 @@ test("Библиотека, граф, экзамен приватного уро
     await expect(tab.getByRole("status")).toContainText("восстановлена");
     await tab.reload();
     await tab.goto("/#academy");
+    await tab.getByRole("button", { name: "Все темы" }).click();
     await expect(
       tab.getByRole("button", { name: /Сопоставление временных меток/ }),
     ).toContainText("Пройдено");
@@ -266,6 +269,7 @@ test("Параллельный импорт одного пакета сохра
     )
     .toContain("ID занятия уже есть");
   await page.goto("/#academy");
+  await page.getByRole("button", { name: "Все темы" }).click();
   await expect(
     page.getByRole("button", { name: /Сопоставление временных меток/ }),
   ).toHaveCount(1);

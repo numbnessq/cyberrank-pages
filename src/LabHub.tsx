@@ -16,22 +16,27 @@ export function LabHub({
   badges,
   record,
   initialId = labId,
+  initialExercise,
+  focused = false,
   journal,
   saveNote,
 }: {
   badges: string[];
   record: (id: string) => Promise<boolean>;
   initialId?: string;
+  initialExercise?: string;
+  focused?: boolean;
   journal?: PracticeJournal;
   saveNote: (id: string, note: string) => Promise<boolean>;
 }) {
-  const [id, setId] = useState(initialId),
+  const knownIds = [localPracticeId, ...[linuxLabs, inputLabs, reviewLabs, cases].flatMap((items) => items.map(({ id }) => id))];
+  const [id, setId] = useState(knownIds.includes(initialId) ? initialId : labId),
     c = cases.find((c) => c.id === id);
   const inputLab = inputLabs.find((item) => item.id === id);
   const reviewLab = reviewLabs.find((item) => item.id === id);
   return (
     <>
-      <h1>Лаборатории</h1>
+      {!focused && <><h1>Лаборатории</h1>
       <p><a className="action-link" href={"#" + accessRoomId}>Комната 1. Чей это объект?</a></p>
       <div className="lab-switch" aria-label="Выбор практикума">
         {[
@@ -54,8 +59,9 @@ export function LabHub({
           </button>
         ))}
       </div>
+      </>}
       {id === localPracticeId ? (
-        <Suspense fallback={<p role="status">Загрузка заданий…</p>}><LocalPractice /></Suspense>
+        <Suspense fallback={<p role="status">Загрузка заданий…</p>}><LocalPractice initialExercise={initialExercise} /></Suspense>
       ) : c ? (
         <CaseView
           key={id}

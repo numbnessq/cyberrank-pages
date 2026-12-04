@@ -19,13 +19,14 @@ export function PracticeFiles() {
   </ul>;
 }
 
-export function LocalPractice() {
+export function LocalPractice({ initialExercise }: { initialExercise?: string }) {
   const [category, setCategory] = useState("");
   const [level, setLevel] = useState("");
   const [unlocked, setUnlocked] = useState<string[]>([]);
   const categories = [...new Set(localPractice.map((exercise) => exercise.category))];
   const levels = [...new Set(localPractice.map((exercise) => exercise.level))];
-  const visible = localPractice.filter((exercise) => (!category || exercise.category === category) && (!level || exercise.level === level));
+  const selected = localPractice.find(({ id }) => id === initialExercise);
+  const visible = selected ? [selected] : localPractice.filter((exercise) => (!category || exercise.category === category) && (!level || exercise.level === level));
   const folder = practiceFolder;
   return (
     <article className="assessment input-lab">
@@ -33,7 +34,7 @@ export function LocalPractice() {
       <p>Напишите функцию и запустите проверку на нескольких наборах данных. Сайт показывает условия и файлы, локальные результаты ведутся отдельно от OVR.</p>
       <a className="action-link" href="#ctf">Открыть личный CTF</a>
       <PracticeFiles />
-      <div className="practice-filters">
+      {!selected && <div className="practice-filters">
         <label className="case-field">Категория
           <select value={category} onChange={(event) => setCategory(event.target.value)}>
             <option value="">Все категории</option>
@@ -46,11 +47,11 @@ export function LocalPractice() {
             {levels.map((option) => <option key={option}>{option}</option>)}
           </select>
         </label>
-      </div>
-      <p role="status">Найдено заданий: {visible.length}</p>
+      </div>}
+      {!selected && <p role="status">Найдено заданий: {visible.length}</p>}
       <div className="reference-list">
         {visible.map((exercise) => (
-          <details key={exercise.id}>
+          <details key={exercise.id} open={initialExercise === exercise.id || undefined}>
             <summary><b>{exercise.title}</b> · {exercise.level}</summary>
             <p>{exercise.task}</p>
             <p><a className="action-link" href={"#" + exercise.lesson}>Открыть связанный урок</a></p>

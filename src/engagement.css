@@ -60,3 +60,4 @@
 .daily-meta { padding-block: .6rem; color: #dec8b6; }
 .daily-meta span, .training-shortcuts a { display: inline-flex; align-items: center; gap: .35rem; }
 .training-shortcuts a { min-height: 44px; }
+.training-shortcuts a.primary { padding: .5rem .85rem; border-radius: .3rem; }

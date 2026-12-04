@@ -1,0 +1,36 @@
+.room-directory, .course-room { --room-line: #484039; --room-surface: #211f1e; }
+.room-intro, .room-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 22%); align-items: end; gap: 1.5rem; border-block: 1px solid var(--room-line); padding: 1.4rem 0 1.5rem; }
+.room-header { height: auto; background: transparent; }
+.room-intro h2, .room-header h1 { margin: 0 0 .45rem; }
+.room-header h1:focus { outline: none; }
+.room-intro p, .room-header p { margin: .4rem 0 .85rem; max-width: 62ch; }
+.room-intro .primary, .room-next .primary { display: inline-flex; min-height: 44px; padding: .55rem .85rem; border-radius: .3rem; }
+.room-intro-progress, .room-header-count { display: grid; gap: .35rem; }
+.room-intro-progress progress { width: 100%; accent-color: #efb578; }
+.room-intro-progress strong, .room-header-count strong { font-size: 1.5rem; }
+.room-group { margin: 1.6rem 0 2rem; }
+.room-grid, .room-items { list-style: none; margin: 0; padding: 0; }
+.room-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .8rem; }
+.room-card { display: grid; grid-template-rows: auto 1fr auto; gap: .65rem; height: 100%; padding: 1rem; border: 1px solid var(--room-line); border-radius: .45rem; background: var(--room-surface); text-decoration: none; color: inherit; }
+.room-card:hover, .room-card:focus-visible { border-color: #efb578; color: inherit; }
+.room-card-top, .room-count { display: flex; justify-content: space-between; align-items: start; gap: .5rem; }
+.room-card-top strong { font-size: 1.05rem; }
+.room-card-top svg { flex: 0 0 auto; color: #efb578; }
+.room-count { border-top: 1px solid var(--room-line); padding-top: .55rem; font-size: .84rem; }
+.room-stages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin: 1rem 0 1.5rem; }
+.room-stages a { display: flex; align-items: center; gap: .5rem; min-height: 44px; padding: .5rem .65rem; border: 1px solid var(--room-line); border-radius: .3rem; text-decoration: none; color: inherit; }
+.room-stages a[aria-current] { border-color: #efb578; color: #ffd2a3; background: #35281e; }
+.room-stages svg, .room-items svg { flex: 0 0 auto; }
+.room-activity, .room-reading { max-width: 900px; }
+.room-items { display: grid; gap: .5rem; }
+.room-items li { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .25rem .55rem; border-bottom: 1px solid var(--room-line); }
+.room-items li > :is(a, button) { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; text-align: start; }
+.room-items li > span { flex: 0 1 36%; font-size: .83rem; }
+.room-next { margin-block: 1.4rem; }
+.room-sources { padding-inline-start: 1.4rem; }
+@media (max-width: 670px) {
+  .room-intro, .room-header { grid-template-columns: 1fr; gap: .6rem; }
+  .room-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .room-items li { align-items: flex-start; flex-direction: column; }
+  .room-items li > span { padding-inline-start: .25rem; }
+}

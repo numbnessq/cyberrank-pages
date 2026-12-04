@@ -134,3 +134,46 @@ test("Комната контроля доступа даёт обратную �
   await page.getByText("Последний сохранённый вывод").click();
   await expect(page.getByText(/Доказательство: Сравнил/)).toBeVisible();
 });
+
+test("На главной открывается каталог комнат, а зачёт темы возвращает в её комнату", async ({ page }, info) => {
+  await page.addInitScript(() => { Math.random = () => 0.999; });
+  await page.goto("/#home");
+  await page.getByRole("link", { name: "Открыть учебные комнаты" }).press("Enter");
+  await expect(page.getByRole("heading", { name: "Учебные комнаты" })).toBeVisible();
+  const foundation = page.getByRole("region", { name: "Фундамент" });
+  await foundation.getByRole("link", { name: /Сети и передача данных/ }).press("Enter");
+  const stages = page.getByRole("navigation", { name: "Этапы комнаты" });
+  await expect(stages.getByRole("link")).toHaveCount(4);
+  await expect(stages.getByRole("link", { name: "Теория" })).toHaveAttribute("aria-current", "page");
+  for (const [width, height] of [[390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({path: info.outputPath("course-room-" + width + ".png"), fullPage: true});
+  }
+  await page.getByRole("link", { name: "Как работает DNS" }).click();
+  await expect(page.getByRole("heading", { name: "Как работает DNS", exact: true })).toBeVisible();
+  await stages.getByRole("link", { name: "Практика" }).click();
+  await page.getByRole("button", { name: "Как работает DNS" }).click();
+  await page.getByRole("button", { name: "192.0.2.48", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("Верно.");
+  await page.getByRole("link", { name: "В комнату · Сети и передача данных" }).click();
+  await stages.getByRole("link", { name: "Лаборатории" }).click();
+  await page.getByRole("link", { name: "Составить план подсети IPv4" }).click();
+  await expect(page.getByRole("heading", { name: "Спланировать адреса для сегмента" })).toBeVisible();
+  await page.getByRole("link", { name: "К лабораториям комнаты" }).click();
+  await stages.getByRole("link", { name: "Экзамен" }).click();
+  await expect(page.getByRole("button", { name: "Установление TCP-соединения" })).toBeEnabled();
+  await page.getByRole("button", { name: "Как работает DNS" }).click();
+  await page.getByLabel("Позывной").fill("Атлас комнат");
+  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
+  await page.getByRole("button", { name: "Начать экзамен" }).click();
+  await page.getByRole("button", { name: "Для имени получен IPv4-адрес" }).click();
+  await page.getByRole("textbox", { name: "Код ответа DNS" }).fill("NXDOMAIN");
+  await page.getByRole("button", { name: "Сохранить ответ" }).click();
+  await page.getByRole("link", { name: "К экзаменам комнаты" }).click();
+  await expect(page.locator(".room-header-count")).toContainText("1/5");
+  await page.reload();
+  await expect(page.locator(".room-header-count")).toContainText("1/5");
+});
