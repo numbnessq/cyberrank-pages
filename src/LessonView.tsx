@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { StudyGuide } from "./StudyGuide";
+import { lessonIssueLink, lessonSources } from "./lessonSources";
 import { examBankExhausted, examPool, examRounds, examResult, type ExamAttempt } from "./examAttempt";
 import { tracks, type Lesson } from "./course";
 
@@ -157,13 +158,12 @@ export function LessonView({ lesson, attempt, revealed, begin, finish }: {
       ) : (
         <>
           <StudyGuide lesson={lesson} />
-          {lesson.reading && (
-            <p className="study-source">
-              <a className="action-link" href={lesson.reading.url} target="_blank" rel="noopener noreferrer">
-                {lesson.reading.label}
-              </a>
-            </p>
-          )}
+          <div className="study-source">
+            {lessonSources(lesson).map(({ label, url }) => <p key={url}>
+              <a className="action-link" href={url} target="_blank" rel="noopener noreferrer">{label}</a>
+            </p>)}
+            <p><a className="action-link" href={lessonIssueLink(lesson)} target="_blank" rel="noopener noreferrer">Сообщить об ошибке в уроке</a></p>
+          </div>
           <button className="primary" onClick={() => setPractice(true)}>Перейти к практике</button>
         </>
       )}

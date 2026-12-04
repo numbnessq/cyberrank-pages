@@ -11,6 +11,7 @@ import {
 } from "./careers";
 import { specialties, qualified } from "./specialties";
 import { CaseView } from "./CaseView";
+import { PracticeDebrief } from "./PracticeDebrief";
 import type { Profile } from "./model";
 
 function SkillChecklist({
@@ -39,11 +40,13 @@ export function Specializations({
   choose,
   record,
   start,
+  saveNote,
 }: {
   p: Profile;
   choose: (id: string) => void;
   start: (lesson: Lesson) => void;
   record: (id: string) => Promise<boolean>;
+  saveNote: (id: string, value: string) => Promise<boolean>;
 }) {
   const [mission, setMission] = useState("");
   const ready = careerReady(p);
@@ -84,6 +87,7 @@ export function Specializations({
           const canPractice =
             ready && route.skills.every((id) => p.completed.includes(id));
           const passed = p.labBadges?.includes(route.lab);
+          const caseFile = careerCases.find((c) => c.id === route.lab)!;
           return (
             <section className={"career-card " + route.id} key={route.id}>
               <Icon aria-hidden="true" size={27} />
@@ -125,17 +129,18 @@ export function Specializations({
                 </button>
               </div>
               {canPractice && mission === route.id && (
-                <CaseView
-                  c={careerCases.find((c) => c.id === route.lab)!}
-                  credited={!!passed}
-                  record={() => record(route.lab)}
-                />
+                <>
+                  <CaseView c={caseFile} credited={!!passed} record={() => record(route.lab)} />
+                  {passed && <PracticeDebrief entry={p.practiceJournal?.entries[route.lab]}
+                    save={(value) => saveNote(route.lab, value)} trail={caseFile.explain}
+                    event={caseFile.events.join("\n")} control={caseFile.check} />}
+                </>
               )}
             </section>
           );
         })}
       </div>
-      <WebPractice profile={p} record={record} start={start} />
+      <WebPractice profile={p} record={record} start={start} saveNote={saveNote} />
       <section className="career-foundation">
         <h2>Дополнительная практика</h2>
         <p>

@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "CyberRank",
+  "short_name": "CyberRank",
+  "description": "Практика по кибербезопасности на учебных данных",
+  "lang": "ru",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#191b1d",
+  "background_color": "#191b1d",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

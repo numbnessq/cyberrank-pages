@@ -5,15 +5,21 @@ import { evaluatePolicy, policyLabs, policyRound, type PolicyLab } from "./polic
 import { webLessons } from "./webAssessment";
 import type { Lesson } from "./course";
 import type { Profile } from "./model";
+import { PracticeDebrief } from "./PracticeDebrief";
+import type { PracticeEntry } from "./practiceJournal";
 
 function PolicyExercise({
   lab,
   credited,
   record,
+  entry,
+  saveNote,
 }: {
   lab: PolicyLab;
   credited: boolean;
   record: (id: string) => Promise<boolean>;
+  entry?: PracticeEntry;
+  saveNote: (value: string) => Promise<boolean>;
 }) {
   const [decisions, setDecisions] = useState<Record<string, string>>({});
   const [results, setResults] = useState<ReturnType<typeof evaluatePolicy>>();
@@ -91,6 +97,10 @@ function PolicyExercise({
           ))}
         </ul>
       )}
+      {(passed || (credited && !results)) && <PracticeDebrief entry={entry} save={saveNote}
+        trail={passed ? "Вы сопоставили сведения для каждого случая с правилом и получили ожидаемые решения." : "Ниже разобран стартовый набор этого практикума."}
+        event={exercise.cases.map(({ id, input, reason }) => `${id} · ${input}\n${reason}`).join("\n")}
+        control="Повторите проверку на другом наборе: проверьте штатный случай, отказ и отсутствие изменения данных при отказе." />}
     </div>
   );
 }
@@ -99,10 +109,12 @@ export function WebPractice({
   profile,
   record,
   start,
+  saveNote,
 }: {
   profile: Profile;
   start: (lesson: Lesson) => void;
   record: (id: string) => Promise<boolean>;
+  saveNote: (id: string, value: string) => Promise<boolean>;
 }) {
   const [selected, setSelected] = useState("");
   const done = policyLabs.filter((lab) =>
@@ -160,6 +172,8 @@ export function WebPractice({
                   lab={lab}
                   credited={!!profile.labBadges?.includes(lab.id)}
                   record={record}
+                  entry={profile.practiceJournal?.entries[lab.id]}
+                  saveNote={(value) => saveNote(lab.id, value)}
                 />
               )}
             </section>

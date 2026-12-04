@@ -22,7 +22,8 @@ export function Placement({
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const submitting = useRef(false);
-  const scope = routeIds ? lessons.filter((lesson) => routeIds.includes(lesson.id)) : lessons;
+  const scope = routeIds ? lessons.filter((lesson) => routeIds.includes(lesson.id))
+    : lessons.filter(({ id }) => !id.startsWith("elective-"));
   const pending = scope.filter((lesson) => !p.completed.includes(lesson.id) && placementAccess(p, lesson, now).status === "ready");
   const session = p.placementSession;
   const cursor = session && placementCursor(session, lessons);

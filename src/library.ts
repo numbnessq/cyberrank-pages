@@ -1,4 +1,4 @@
-import { lessons, tracks, type Lesson, type Track } from "./course.ts";
+import { appLessons, tracks, type Lesson, type Track } from "./course.ts";
 import { decode, fresh, type Profile } from "./model.ts";
 export type Library = { profile: Profile; modules: Lesson[]; progressResetId?: string };
 
@@ -61,7 +61,7 @@ export function parsePack(value: unknown, current: Lesson[] = []): Lesson[] {
   )
     throw Error("Ожидается пакет версии 1, максимум 100 локальных занятий.");
   const incoming = value.modules.map(lesson);
-  const all = [...lessons, ...current, ...incoming],
+  const all = [...appLessons, ...current, ...incoming],
     map = new Map(all.map((l) => [l.id, l]));
   if (map.size !== all.length) throw Error("Такой ID занятия уже есть.");
   for (const l of incoming) {
@@ -85,7 +85,7 @@ export function restore(value: unknown): Library {
     throw Error("Неизвестный формат резервной копии.");
   const modules = parsePack(value);
   const profile = decode(JSON.stringify(value.profile), [
-    ...lessons,
+    ...appLessons,
     ...modules,
   ]);
   return { profile, modules };

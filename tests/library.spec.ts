@@ -473,8 +473,13 @@ test("Веб-практика после ошибки даёт новый наб
   await expect(
     module.getByText("Практикум зачтён", { exact: true }),
   ).toBeVisible();
+  await module.getByRole("textbox", { name: "Личная заметка" }).fill("Проверил результат обработки по журналу.");
+  await module.getByRole("button", { name: "Сохранить заметку" }).click();
+  await expect(module.getByText("Заметка сохранена.")).toBeVisible();
   await page.reload();
   await expect(module.getByText("Зачтено", { exact: true })).toBeVisible();
+  await module.getByRole("button", { name: "Открыть лабораторию" }).click();
+  await expect(module.getByRole("textbox", { name: "Личная заметка" })).toHaveValue("Проверил результат обработки по журналу.");
 });
 
 for (const [width, height] of [

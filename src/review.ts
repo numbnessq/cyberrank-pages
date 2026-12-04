@@ -1,8 +1,11 @@
 import type { Profile } from "./model.ts";
-import { lessons } from "./course.ts";
+import { appLessons, lessons } from "./course.ts";
 import { questionBank, routeProbe, routeQuestions } from "./routeQuestions.ts";
-export type Review = { due: number; attempts: number; streak: number; revealed?: string[] };
+import { examRounds, examPool, makeQuestion, optionId, type ExamQuestion } from "./examAttempt.ts";
+export type Repair = { question: string; step: number; due: number; attempts: number };
+export type Review = { due: number; attempts: number; streak: number; revealed?: string[]; repair?: Repair[] };
 const day = 86400000;
+export const repairIntervals = [1, 3, 7, 21] as const;
 type Item = [string, string[], number, string, examQuestionId?: string];
 const authoredCards: Record<string, Item[]> = {
   cidr: [
@@ -298,11 +301,12 @@ export function answerReview(
       reviewBlockedByExam(p, id, current[4])) return p;
   const ok = current[2] === answer;
   const revealed = [...new Set([...revealedReviewExams(id, r), ...(current[4] ? [current[4]] : [])])];
-  return {
+  const updated = {
     ...p,
     reviews: {
       ...p.reviews,
       [id]: {
+        ...r,
         attempts: r.attempts + 1,
         streak: ok ? r.streak + 1 : 0,
         due: now + (ok ? 7 : 1) * day,
@@ -310,6 +314,55 @@ export function answerReview(
       },
     },
   };
+  return ok ? updated : addRepair(updated, id, ["review:" + (r.attempts % items.length)], now);
+}
+
+function addRepair(p: Profile, id: string, ids: string[], now: number): Profile {
+  if (!ids.length) return p;
+  const review = p.reviews?.[id] ?? { due: now + day, attempts: 0, streak: 0 };
+  const next = new Map((review.repair ?? []).map((item) => [item.question, item]));
+  for (const question of ids) {
+    next.set(question, { question, step: 0, due: now + day, attempts: (next.get(question)?.attempts ?? 0) + 1 });
+  }
+  return { ...p, reviews: { ...p.reviews, [id]: { ...review, repair: [...next.values()] } } };
+}
+
+export function scheduleExamMistakes(p: Profile, id: string, pool: ExamQuestion[], now: number) {
+  if (!appLessons.some((lesson) => lesson.id === id)) return p;
+  const ids = examRounds(p.exams?.[id], pool).filter(({ round, question }) => round.answer !== question.correct)
+    .map(({ question }) => question.id);
+  return addRepair(p, id, ids, now);
+}
+
+export function repairQuestion(p: Profile, id: string, key: string): ExamQuestion | undefined {
+  if (key.startsWith("review:")) {
+    const item = cards[id]?.[Number(key.slice(7))];
+    if (item) return makeQuestion(key, item[0], item[1], item[2], item[3]);
+  }
+  const lesson = appLessons.find((item) => item.id === id);
+  if (lesson) return examPool(lesson, p.exams?.[id]).find(({ id }) => id === key);
+}
+
+export function repairQueue(p: Profile, now: number) {
+  return appLessons.flatMap((lesson) => (p.reviews?.[lesson.id]?.repair ?? []).flatMap((card) => {
+    const question = card.due <= now && repairQuestion(p, lesson.id, card.question);
+    return question ? [{ lesson, card, question }] : [];
+  })).sort((a, b) => a.card.due - b.card.due);
+}
+
+export function answerRepair(p: Profile, id: string, expected: Repair, response: string, now: number): Profile {
+  const r = p.reviews?.[id];
+  const saved = r?.repair?.find((item) => item.question === expected.question);
+  if (!r || !saved || saved.due > now || saved.attempts !== expected.attempts || saved.due !== expected.due) return p;
+  const question = repairQuestion(p, id, saved.question);
+  if (!question || (!question.input && !question.options.some(({ id }) => id === response))) return p;
+  const normalized = question.input?.caseSensitive ? response.trim() : response.trim().toUpperCase();
+  if (question.input && (!normalized || normalized.length > 100)) return p;
+  const good = (question.input ? optionId(normalized) : response) === question.correct;
+  const step = good ? saved.step + 1 : 0;
+  const repair = r.repair!.flatMap((item) => item !== saved ? [item] : step >= repairIntervals.length ? [] :
+    [{ ...item, step, due: now + repairIntervals[step] * day, attempts: item.attempts + 1 }]);
+  return { ...p, reviews: { ...p.reviews, [id]: { ...r, repair } } };
 }
 export function validReviews(
   v: unknown,
@@ -318,8 +371,8 @@ export function validReviews(
   if (!v || typeof v !== "object" || Array.isArray(v)) return false;
   return Object.entries(v).every(
     ([id, r]) =>
-      p.completed.includes(id) &&
-      Object.hasOwn(cards, id) &&
+      (p.completed.includes(id) || r?.repair !== undefined) &&
+      (Object.hasOwn(cards, id) || (r?.repair !== undefined && appLessons.some((lesson) => lesson.id === id))) &&
       r &&
       Number.isSafeInteger(r.due) &&
       r.due >= 0 &&
@@ -331,6 +384,12 @@ export function validReviews(
       r.streak <= Math.min(2, r.attempts) &&
       (r.revealed === undefined || (Array.isArray(r.revealed) &&
         r.revealed.length <= 3 && new Set(r.revealed).size === r.revealed.length &&
-        r.revealed.every((question: unknown) => [1, 2, 3].some((index) => question === id + ":exam:" + index)))),
+        r.revealed.every((question: unknown) => [1, 2, 3].some((index) => question === id + ":exam:" + index)))) &&
+      (r.repair === undefined || (Array.isArray(r.repair) && r.repair.length <= 30 &&
+        new Set(r.repair.map((item: Repair) => item?.question)).size === r.repair.length &&
+        r.repair.every((item: Repair) => item && typeof item.question === "string" && item.question.length <= 100 &&
+          Number.isInteger(item.step) && item.step >= 0 && item.step < repairIntervals.length &&
+          Number.isSafeInteger(item.due) && item.due >= 0 && item.due <= 8.64e15 &&
+          Number.isSafeInteger(item.attempts) && item.attempts >= 1))),
   );
 }

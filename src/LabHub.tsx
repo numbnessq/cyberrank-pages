@@ -7,16 +7,22 @@ import { inputLabs } from "./inputLabs";
 import { InputLabView } from "./InputLabView";
 import { reviewLabs } from "./reviewLabs";
 import { ReviewLabView } from "./ReviewLabView";
+import { PracticeDebrief } from "./PracticeDebrief";
+import type { PracticeJournal } from "./practiceJournal";
 export const localPracticeId = "local-practice";
 const LocalPractice = lazy(() => import("./LocalPractice").then((module) => ({ default: module.LocalPractice })));
 export function LabHub({
   badges,
   record,
   initialId = labId,
+  journal,
+  saveNote,
 }: {
   badges: string[];
   record: (id: string) => Promise<boolean>;
   initialId?: string;
+  journal?: PracticeJournal;
+  saveNote: (id: string, note: string) => Promise<boolean>;
 }) {
   const [id, setId] = useState(initialId),
     c = cases.find((c) => c.id === id);
@@ -67,6 +73,15 @@ export function LabHub({
           record={() => record(id)}
         />
       )}
+      {id !== localPracticeId && badges.includes(id) && <PracticeDebrief key={"debrief-" + id}
+        entry={journal?.entries[id]} save={(note) => saveNote(id, note)}
+        trail={c?.explain ?? inputLab?.explanation ?? reviewLab?.explanation ??
+          "Сверили исходное состояние, выполнили учебную операцию и проверили состояние виртуальной файловой системы."}
+        event={c?.events.join("\n") ?? inputLab?.evidence ??
+          reviewLab?.checks.map(({ id, fixture, expected }) => id + " · " + fixture + " → " + expected).join("\n") ??
+          "Учебная проверка: ожидаемое состояние файловой системы подтверждено."}
+        control={c?.check ?? (reviewLab ? "Проверьте штатные и запрещённые действия и отсутствие нежелательного изменения."
+          : "Сверьте итоговый результат с требованием и повторите проверку на другом входном наборе.")} />}
     </>
   );
 }

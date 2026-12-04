@@ -1,18 +1,23 @@
 import { useEffect, useState } from "react";
 import { Clock3, Map, Snowflake } from "lucide-react";
-import { dailyProgress, freezeDaily, finishDaily, localDay, missionTitle, nextMidnight, puzzleForDay, readDailyGuest, writeDailyGuest } from "./dailyModel";
+import { dailyProgress, dailyPuzzle, freezeDaily, finishDaily, localDay, missionTitle, nextMidnight, readDailyGuest, writeDailyGuest } from "./dailyModel";
 import type { Engagement } from "./engagement";
 import { PuzzleForm } from "./FirstWin";
+import { PracticeDebrief } from "./PracticeDebrief";
+import type { PracticeJournal } from "./practiceJournal";
 
-export function DailyChallenge({ named, progress, save }: {
+export function DailyChallenge({ named, progress, save, journal, saveNote }: {
   named: boolean;
   progress?: Engagement;
   save: (action: (entry?: Engagement) => Engagement) => Promise<void>;
+  journal?: PracticeJournal;
+  saveNote: (id: string, value: string) => Promise<boolean>;
 }) {
   const [now, setNow] = useState(() => new Date());
   const [guest, setGuest] = useState(readDailyGuest);
   const entry = named ? progress : guest;
   const day = localDay(now);
+  const { id, puzzle, trail, control } = dailyPuzzle(day);
   const { done, streak, canFreeze } = dailyProgress(entry, day);
   const seconds = Math.max(0, Math.ceil((nextMidnight(now).getTime() - now.getTime()) / 1000));
   const remaining = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60]
@@ -42,9 +47,11 @@ export function DailyChallenge({ named, progress, save }: {
       <span>Серия · {streak} дн.</span>
       <span><Clock3 size={16} aria-hidden="true" /> Следующий через {remaining}</span>
     </div>
-    <PuzzleForm key={day} puzzle={puzzleForDay(day)} solved={done} onSolved={() => {
+    <PuzzleForm key={day} puzzle={puzzle} solved={done} showExplanation={false} onSolved={() => {
       if (localDay(new Date()) === day) update((current) => finishDaily(current, day));
     }} />
+    {done && <PracticeDebrief key={"debrief-" + day} entry={journal?.entries[id]} save={(value) => saveNote(id, value)}
+      trail={trail} event={puzzle.log.join("\n")} control={control} />}
     {canFreeze && <button type="button" onClick={() => update((current) => freezeDaily(current, day))}>
       <Snowflake size={16} aria-hidden="true" /> Восстановить серию за один пропущенный день
     </button>}

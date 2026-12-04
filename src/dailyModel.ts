@@ -1,4 +1,5 @@
 import { validEngagement, type Engagement, type LogPuzzle } from "./engagement.ts";
+import { electivePractice } from "./electivePractice.ts";
 
 const dailyPuzzles: readonly LogPuzzle[] = [
   {
@@ -59,6 +60,10 @@ const dailyPuzzles: readonly LogPuzzle[] = [
   },
 ];
 
+const originalChallenges = dailyPuzzles.map((puzzle, index) => ({ id: "daily-puzzle-" + (index + 1), puzzle,
+  trail: puzzle.explanation, control: "Сверьте тот же вывод по независимому журналу и проверьте, есть ли запись о конечном результате." }));
+const extendedChallenges = [...originalChallenges, ...electivePractice];
+
 const dayMs = 86400000;
 const guestKey = "cyberrank.daily.v1";
 const dayIndex = (key: string) => Math.floor(Date.parse(key + "T00:00:00Z") / dayMs);
@@ -75,9 +80,14 @@ export function nextMidnight(now: Date) {
   return reset;
 }
 
-export function puzzleForDay(key: string) {
+export function dailyPuzzle(key: string) {
   const index = dayIndex(key);
-  return dailyPuzzles[((index % dailyPuzzles.length) + dailyPuzzles.length) % dailyPuzzles.length];
+  const pool = key > "2026-12-04" ? extendedChallenges : originalChallenges;
+  return pool[((index % pool.length) + pool.length) % pool.length];
+}
+
+export function puzzleForDay(key: string) {
+  return dailyPuzzle(key).puzzle;
 }
 
 export function dailyProgress(entry: Engagement | undefined, today: string) {

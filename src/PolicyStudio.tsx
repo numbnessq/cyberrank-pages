@@ -1,7 +1,11 @@
 import { useState } from "react";
 import { archiveHints, archiveScenarios, checkArchivePolicy } from "./archivePolicy";
+import { PracticeDebrief } from "./PracticeDebrief";
+import type { PracticeEntry } from "./practiceJournal";
 
-export function PolicyStudio({ saved, record }: { saved: boolean; record: () => Promise<void> }) {
+export function PolicyStudio({ saved, record, entry, saveNote }: {
+  saved: boolean; record: () => Promise<void>; entry?: PracticeEntry; saveNote: (value: string) => Promise<boolean>;
+}) {
   const [allowed, setAllowed] = useState<string[]>([]);
   const [result, setResult] = useState<ReturnType<typeof checkArchivePolicy>>();
   const [hint, setHint] = useState(-1);
@@ -57,5 +61,9 @@ export function PolicyStudio({ saved, record }: { saved: boolean; record: () => 
       <a className="action-link" href="#off-access-matrix">Разобрать матрицу ролей и владельцев</a>
       {saved && <p>Практика сохранена в профиле.</p>}
     </>}
+    {(solved || saved) && <PracticeDebrief entry={entry} save={saveNote}
+      trail="Сопоставили роли с действиями архива и сравнили решения политики с ожидаемыми исходами."
+      event={archiveScenarios.map(({ actor, operation, expected }) => actor + " · " + operation + " · " + (expected ? "разрешено" : "отказано")).join("\n")}
+      control="Применяйте отказ по умолчанию и проверяйте роль, действие и принадлежность объекта." />}
   </article>;
 }

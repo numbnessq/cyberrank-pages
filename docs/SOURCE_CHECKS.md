@@ -1,5 +1,12 @@
 # Сверка учебных материалов
 
+## Дополнительные направления
+
+- Криптография. Представление байтов Base64, операции над битами, назначение хешей и схем RSA. [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648.html) · [RFC 8017](https://www.rfc-editor.org/rfc/rfc8017.html) · [Python hashlib](https://docs.python.org/3/library/hashlib.html)
+- Форензика. Сбор и анализ копий, ограничения артефактов и UTC-смещение. [NIST SP 800-86](https://csrc.nist.gov/pubs/sp/800/86/final) · [RFC 3339](https://www.rfc-editor.org/rfc/rfc3339.html)
+- Реверс-инжиниринг. Подстановка значений, побитовые операции и условия в учебном псевдокоде. [Документация выражений Python](https://docs.python.org/3/reference/expressions.html)
+- Active Directory. Объекты каталога, подразделения и факторы применения политик. [Microsoft Learn · AD DS](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/get-started/virtual-dc/active-directory-domain-services-overview) · [Microsoft Learn · групповые политики](https://learn.microsoft.com/en-us/windows-server/identity/ad-ds/manage/group-policy/group-policy-overview)
+
 ## Источники короткого входного теста · 4 декабря 2026
 
 | Тема | Сверенные утверждения | Открытый первоисточник |

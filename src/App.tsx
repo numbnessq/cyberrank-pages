@@ -14,7 +14,7 @@ import { linuxLabs } from "./linuxLab";
 import { Specializations } from "./Specializations";
 import { qualified, specialties } from "./specialties";
 import { Challenges } from "./Challenges";
-import { schedule, answerReview, revealedReviewExams } from "./review";
+import { schedule, answerReview, answerRepair, revealedReviewExams, scheduleExamMistakes } from "./review";
 import { LabHub, localPracticeId } from "./LabHub";
 import { achievements } from "./achievements";
 import {
@@ -26,7 +26,7 @@ import {
   useMemo,
   type FormEvent,
 } from "react";
-import { lessons as core, type Lesson } from "./course";
+import { appLessons, lessons as core, type Lesson } from "./course";
 import { available, complete, confirmExam, fresh, type Profile } from "./model";
 import { SideNav, pages } from "./SideNav";
 const SkillTree = lazy(() =>
@@ -47,6 +47,14 @@ import { Materials } from "./Materials";
 import { transact } from "./database";
 import { resetProgress, type Library } from "./library";
 import { Catalog } from "./Catalog";
+import { ElectiveMap, ElectivePracticeView, Notes } from "./ElectiveView";
+import { electivePractice } from "./electivePractice";
+import { writePractice } from "./practiceJournal";
+import { QuickRouteView } from "./QuickRouteView";
+import { nextQuickAnswer, quickQuestions } from "./quickRoute";
+import { Glossary } from "./Glossary";
+import { About, ReminderSettings, ShareAchievement } from "./ExperienceExtras";
+import { remindAboutDaily } from "./pwa";
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
 const Reference = lazy(() => import("./Reference").then((m) => ({ default: m.Reference })));
 const CtfTraining = lazy(() => import("./CtfTraining").then((m) => ({ default: m.CtfTraining })));
@@ -60,10 +68,19 @@ export function App() {
   const [library, setLibrary] = useState<Library | null>(null);
   const [focusedAcademy, setFocusedAcademy] = useState(false);
   const lessons = useMemo(
-    () => [...core, ...(library?.modules || [])],
+    () => [...appLessons, ...(library?.modules || [])],
     [library?.modules],
   );
   const p = library?.profile || fresh();
+  const progress = library?.profile.engagement;
+  useEffect(() => {
+    if (!library) return;
+    const remind = () => void remindAboutDaily(progress);
+    remind();
+    window.addEventListener("focus", remind);
+    const timer = setInterval(remind, 60000);
+    return () => { window.removeEventListener("focus", remind); clearInterval(timer); };
+  }, [library, progress]);
   const [error, setError] = useState(""),
     [result, setResult] = useState<(Outcome & { progressResetId?: string }) | null>(null),
     [page, setPage] = useState(location.hash.slice(1) || "home"),
@@ -120,7 +137,7 @@ export function App() {
     try {
       const lib = await update((v) => v.progressResetId !== progressResetId ? v : ({
         ...v,
-        profile: action(v.profile, [...core, ...v.modules]),
+        profile: action(v.profile, [...appLessons, ...v.modules]),
       }));
       if (lib.progressResetId !== progressResetId) {
         setError("Прогресс был сброшен. Повторите действие с нового состояния.");
@@ -223,6 +240,16 @@ export function App() {
     }));
   }
   const selected = lessons.find((l) => l.id === page);
+  const practice = electivePractice.find(({ id }) => id === page);
+  const treeTarget = page.startsWith("tree/") ? lessons.find(({ id }) => id === page.slice(5)) : undefined;
+  const labTitle = (id: string) => electivePractice.find((item) => item.id === id)?.title ??
+    (id === "policy-studio" ? "Пульт доступа к архиву" : undefined) ??
+    (id === "first-win" ? "Первый взлом за 60 секунд" : undefined) ??
+    (id.startsWith("daily-puzzle-") ? "Ежедневный вызов · задание " + id.slice(13) : undefined) ??
+    [...linuxLabs, ...inputLabs, ...reviewLabs, ...cases, ...careerCases, ...policyLabs].find((item) => item.id === id)?.title ?? id;
+  const savePractice = async (id: string, note?: string) => !!await save((latest) => ({
+    ...latest, practiceJournal: writePractice(latest.practiceJournal, id, Date.now(), note),
+  }));
   const routeLessons = pentestRoute.map((id) => core.find((lesson) => lesson.id === id)!);
   const routeNext = routeLessons.find((lesson) =>
     !p.completed.includes(lesson.id) && available(lesson.requires, p));
@@ -262,16 +289,25 @@ export function App() {
               }));
             }} />
           ) : page === "daily" ? (
-            <DailyChallenge named={!!p.name} progress={p.engagement} save={async (action) => {
+            <DailyChallenge named={!!p.name} progress={p.engagement} journal={p.practiceJournal} saveNote={savePractice} save={async (action) => {
               await save((latest) => latest.name ? { ...latest, engagement: action(latest.engagement) } : latest);
             }} />
           ) : page === "policy-studio" ? (
-            <PolicyStudio saved={!!p.engagement?.policyLab} record={async () => {
+            <PolicyStudio saved={!!p.engagement?.policyLab} entry={p.practiceJournal?.entries["policy-studio"]}
+              saveNote={(note) => savePractice("policy-studio", note)} record={async () => {
               await save((latest) => latest.name
                 ? { ...latest, engagement: { ...latest.engagement, policyLab: true } } : latest);
             }} />
+          ) : page === "quick-level" ? (
+            <QuickRouteView state={p.quickRoute} answer={async (index, response) => {
+              await save((latest) => ({ ...latest, quickRoute: nextQuickAnswer(latest.quickRoute, index, response) }));
+            }} skip={async () => {
+              if (await save((latest) => ({ ...latest, quickRoute: { ...latest.quickRoute, version: 1,
+                answers: latest.quickRoute?.answers ?? [], skipped: true } }))) location.hash = "tree";
+            }} />
           ) : page === "first-win" ? (
-            <FirstWin saved={!!p.engagement?.firstWin} save={async () => {
+            <FirstWin saved={!!p.engagement?.firstWin} offerQuick={!p.quickRoute?.skipped && (p.quickRoute?.answers.length ?? 0) < quickQuestions.length}
+              entry={p.practiceJournal?.entries["first-win"]} saveNote={(value) => savePractice("first-win", value)} save={async () => {
               if (!p.name) edit("first-win", [], true);
               else await save((latest) => latest.name
                 ? { ...latest, engagement: { ...latest.engagement, firstWin: true } } : latest);
@@ -308,16 +344,22 @@ export function App() {
                 return profile ? profile.ctf : undefined;
               }} />
             </Suspense>
+          ) : practice ? (
+            <ElectivePracticeView key={practice.id} item={practice} entry={p.practiceJournal?.entries[practice.id]}
+              save={(note) => savePractice(practice.id, note)} />
           ) : page === "labs" || page === localPracticeId ? (
-            <LabHub key={page} initialId={page === localPracticeId ? localPracticeId : undefined} badges={p.labBadges || []} record={recordLab} />
+            <LabHub key={page} initialId={page === localPracticeId ? localPracticeId : undefined} badges={p.labBadges || []}
+              record={recordLab} journal={p.practiceJournal} saveNote={(id, note) => savePractice(id, note)} />
           ) : page === "import" ? (
             <Materials library={library} update={update} />
-          ) : page === "tree" ? (
+          ) : page === "tree" || treeTarget ? (
             <>
               <a className="action-link" href="#orientation">Входной тест</a>
+              {treeTarget && <p role="status">Рекомендуемая тема · {treeTarget.title}</p>}
               <Suspense fallback={<p>Загрузка карты…</p>}>
-                <SkillTree p={p} start={start} />
+                <SkillTree key={page} p={p} start={start} target={treeTarget?.id.startsWith("elective-") ? undefined : treeTarget?.id} />
               </Suspense>
+              <ElectiveMap profile={p} start={start} target={treeTarget?.id} />
             </>
           ) : page === "character" ? (
             <>
@@ -325,6 +367,7 @@ export function App() {
               <div className="character-view">
                 <ProfileCard studio p={p} edit={() => edit()} />
               </div>
+              <Notes journal={p.practiceJournal} ctf={p.ctf} label={labTitle} />
             </>
           ) : page === "result" && result && result.progressResetId === progressResetId ? (
             <Result value={result} />
@@ -370,7 +413,8 @@ export function App() {
                       const outcome = examResult(next, pool);
                       if (!outcome) return updated;
                       passed = outcome.errors === 0;
-                      const profile = passed ? schedule(confirmExam(complete(updated, lesson.id, catalog), lesson.id), now) : updated;
+                      const profile = passed ? schedule(confirmExam(complete(updated, lesson.id, catalog), lesson.id), now)
+                        : scheduleExamMistakes(updated, lesson.id, pool, now);
                       return appendAttempt(profile, "lesson", lesson.title, passed, errors.length + outcome.errors, now);
                     });
                     if (after && passed) {
@@ -433,6 +477,7 @@ export function App() {
             <Specializations
               start={start}
               record={recordLab}
+              saveNote={savePractice}
               p={p}
               choose={(id) => {
                 void save((v) => {
@@ -447,6 +492,15 @@ export function App() {
             <Challenges
               p={p}
               plan={() => save((v) => schedule(v, Date.now()))}
+              repair={async (lesson, expected, value) => {
+                let changed = false;
+                const saved = await save((latest) => {
+                  const next = answerRepair(latest, lesson, expected, value, Date.now());
+                  changed = latest !== next;
+                  return next;
+                });
+                return !!saved && changed;
+              }}
               answer={async (id, i, r) => {
                 let changed = false;
                 const saved = await save((v) => {
@@ -467,9 +521,13 @@ export function App() {
             />
           ) : page === "attack" ? (
             <AttackMatrix profile={p} start={start} />
-          ) : page === "knowledge" ? (
+          ) : page === "glossary" ? (
+            <Glossary />
+          ) : page === "about" ? (
+            <About />
+          ) : page === "knowledge" || page.startsWith("knowledge/") ? (
             <Suspense fallback={<p role="status">Загрузка базы знаний…</p>}>
-              <Reference />
+              <Reference key={page} topic={page.startsWith("knowledge/") ? page.slice(10) : undefined} />
             </Suspense>
           ) : page === "achievements" ? (
             <>
@@ -483,6 +541,7 @@ export function App() {
                   </section>
                 ))}
               </div>
+              <ShareAchievement profile={p} />
             </>
           ) : page === "stats" ? (
             <>
@@ -498,6 +557,9 @@ export function App() {
               </p>
               <button onClick={() => edit()}>Изменить позывной</button>
               <p><a className="action-link" href="#orientation">Входной тест</a></p>
+              <p><a className="action-link" href="#quick-level">Короткий тест уровня</a></p>
+              <p><a className="action-link" href="#about">О проекте</a></p>
+              <ReminderSettings />
               <section className="progress-reset">
                 <h2>Учебный прогресс</h2>
                 <p>Начните обучение заново с тем же позывным и библиотекой уроков.</p>

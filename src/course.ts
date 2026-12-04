@@ -5,6 +5,7 @@ import { globalLessons } from "./globalCurriculum.ts";
 import { webLessons } from "./webAssessment.ts";
 import { applied } from "./applied.ts";
 import { foundations } from "./foundations.ts";
+import { electiveLessons } from "./electives.ts";
 export const tracks = {
   NET: "Сети",
   SYS: "Системы",
@@ -111,6 +112,7 @@ export const lessons = [
   ...attackLessons,
   ...appliedPracticeLessons,
 ];
+export const appLessons = [...lessons, ...electiveLessons];
 export const upcoming: Record<Track, string[]> = {
   NET: [],
   SYS: [],

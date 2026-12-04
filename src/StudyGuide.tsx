@@ -3,6 +3,7 @@ import { findLessonStudy } from "./lessonStudy";
 import { examplesFor } from "./studyExamples";
 import { practicalStudyData } from "./practicalStudyData";
 import type { Lesson } from "./course";
+import { GlossaryText } from "./Glossary";
 import "./study.css";
 
 export function StudyGuide({ lesson }: { lesson: Lesson }) {
@@ -10,8 +11,8 @@ export function StudyGuide({ lesson }: { lesson: Lesson }) {
   if (!study) {
     return (
       <>
-        <p>{lesson.intro}</p>
-        <blockquote>{lesson.example}</blockquote>
+        <p><GlossaryText text={lesson.intro} /></p>
+        <blockquote><GlossaryText text={lesson.example} /></blockquote>
       </>
     );
   }
@@ -23,8 +24,8 @@ export function StudyGuide({ lesson }: { lesson: Lesson }) {
     <div className="study-guide">
       <section>
         <h2><BookOpen aria-hidden="true" /> Как это работает</h2>
-        <p>{fundamentals}</p>
-        <p>{mechanics}</p>
+        <p><GlossaryText text={fundamentals} /></p>
+        <p><GlossaryText text={mechanics} /></p>
       </section>
       <figure className="study-figure">
         <figcaption>Схема для примера</figcaption>
@@ -60,8 +61,8 @@ export function StudyGuide({ lesson }: { lesson: Lesson }) {
       </figure>
       <section>
         <h2>Разбор на примере</h2>
-        <p>{example}</p>
-        <p>{walkthrough}</p>
+        <p><GlossaryText text={example} /></p>
+        <p><GlossaryText text={walkthrough} /></p>
       </section>
       {examples && (
         <section>

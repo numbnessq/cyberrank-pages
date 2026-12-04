@@ -7,12 +7,14 @@ import { cases } from "./casework.ts";
 import { linuxLabs } from "./linuxLab.ts";
 import { inputLabs } from "./inputLabs.ts";
 import { reviewLabs } from "./reviewLabs.ts";
-import { lessons } from "./course.ts";
+import { appLessons } from "./course.ts";
 import { examPool, examResult, validExamAttempt, type ExamAttempt } from "./examAttempt.ts";
 import { validPlacement, validPlacementAttempts, type PlacementAttempts, type PlacementSession } from "./placementSession.ts";
 import { validCtf, type CtfRuns } from "./ctf.ts";
 import { validEngagement, type Engagement } from "./engagement.ts";
 import { validOrientation, type Orientation } from "./orientation.ts";
+import { validPracticeJournal, type PracticeJournal } from "./practiceJournal.ts";
+import { validQuickRoute, type QuickRoute } from "./quickRoute.ts";
 export type Profile = {
   version: 1;
   name: string;
@@ -29,11 +31,13 @@ export type Profile = {
   ctf?: CtfRuns;
   engagement?: Engagement;
   orientation?: Orientation;
+  practiceJournal?: PracticeJournal;
+  quickRoute?: QuickRoute;
 };
 export const fresh = (): Profile => ({ version: 1, name: "", completed: [] });
 export const available = (requires: string | undefined, p: Profile) =>
   !requires || p.completed.includes(requires);
-export function complete(p: Profile, id: string, catalog = lessons): Profile {
+export function complete(p: Profile, id: string, catalog = appLessons): Profile {
   const lesson = catalog.find((l) => l.id === id);
   if (
     !p.name ||
@@ -44,7 +48,7 @@ export function complete(p: Profile, id: string, catalog = lessons): Profile {
     return p;
   return { ...p, completed: [...p.completed, id] };
 }
-export function decode(raw: string, catalog = lessons): Profile {
+export function decode(raw: string, catalog = appLessons): Profile {
   const p = JSON.parse(raw);
   if (
     !p ||
@@ -151,6 +155,14 @@ export function decode(raw: string, catalog = lessons): Profile {
   if (p.orientation !== undefined) {
     if (!validOrientation(p.orientation)) throw Error("Некорректная попытка входного теста.");
     checked.orientation = p.orientation;
+  }
+  if (p.practiceJournal !== undefined) {
+    if (!validPracticeJournal(p.practiceJournal)) throw Error("Некорректный журнал практики.");
+    checked.practiceJournal = p.practiceJournal;
+  }
+  if (p.quickRoute !== undefined) {
+    if (!validQuickRoute(p.quickRoute)) throw Error("Некорректная попытка короткого теста.");
+    checked.quickRoute = p.quickRoute;
   }
   return checked;
 }

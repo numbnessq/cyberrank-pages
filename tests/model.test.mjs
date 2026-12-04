@@ -10,6 +10,68 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { fresh, complete, ratings, decode } from "../src/model.ts";
 const recruit = { ...fresh(), name: "Лис" };
+test("Дополнительные направления содержат пять уроков и три практикума и переживают импорт", async () => {
+  const { electiveLessons, electivePaths } = await import("../src/electives.ts");
+  const { electivePractice } = await import("../src/electivePractice.ts");
+  const { findLessonStudy } = await import("../src/lessonStudy.ts");
+  const { lessonSources } = await import("../src/lessonSources.ts");
+  const { appLessons } = await import("../src/course.ts");
+  const { backup, restore } = await import("../src/library.ts");
+  const { writePractice, exportPracticeNotes } = await import("../src/practiceJournal.ts");
+  for (const id of Object.keys(electivePaths)) {
+    const branch = electiveLessons.filter((item) => item.id.startsWith("elective-" + id + "-"));
+    assert.equal(branch.length, 5);
+    assert.equal(electivePractice.filter(({ path }) => path === id).length, 3);
+    for (const entry of branch) {
+      assert.equal(findLessonStudy(entry.id)[2].length, 3);
+      assert.ok(lessonSources(entry).every(({ url }) => url.startsWith("https://")));
+    }
+  }
+  assert.ok(appLessons.every((lesson) => lessonSources(lesson).length));
+  const first = complete(recruit, electiveLessons[0].id);
+  const id = electivePractice[0].id;
+  const practiceJournal = writePractice(undefined, id, 1000, "Моя заметка");
+  const profile = restore(backup({ profile: { ...first, practiceJournal }, modules: [] })).profile;
+  assert.deepEqual(profile.completed, [electiveLessons[0].id]);
+  assert.equal(profile.practiceJournal.entries[id].note, "Моя заметка");
+  assert.match(exportPracticeNotes(profile.practiceJournal, () => "Байты"), /## Байты\n\n> Моя заметка/);
+});
+
+test("Короткий тест предлагает продолжение по ответам и отклоняет повторный ответ", async () => {
+  const { quickQuestions, nextQuickAnswer, quickRecommendation } = await import("../src/quickRoute.ts");
+  assert.equal(quickQuestions.length, 10);
+  for (const correct of [false, true]) {
+    let quickRoute;
+    for (const [i, q] of quickQuestions.entries()) {
+      const answer = correct ? (q.kind === "choice" ? q.correct : q.expected) : null;
+      quickRoute = nextQuickAnswer(quickRoute, i, answer);
+      assert.equal(nextQuickAnswer(quickRoute, i, answer), quickRoute);
+    }
+    const restored = decode(JSON.stringify({ ...fresh(), quickRoute }));
+    assert.equal(quickRecommendation(restored.quickRoute).id, correct ? "elective-crypto-codec" : "dns");
+    assert.equal(ratings(restored).ovr, 0);
+  }
+});
+
+test("Ошибка сохраняется во встроенной очереди и возвращается через 1, 3, 7 и 21 день", async () => {
+  const { repairQueue, answerRepair, repairIntervals } = await import("../src/review.ts");
+  const day = 86400000;
+  let state = schedule(complete(recruit, "dns"), 0);
+  state = answerReview(state, "dns", 2, day, 0);
+  let last = day;
+  for (const [step, days] of repairIntervals.entries()) {
+    const due = last + days * day;
+    assert.equal(repairQueue(state, due - 1).length, 0);
+    const [item] = repairQueue(state, due);
+    assert.equal(item.card.step, step);
+    const next = answerRepair(state, "dns", item.card, item.question.correct, due);
+    assert.notEqual(next, state);
+    assert.equal(answerRepair(next, "dns", item.card, item.question.correct, due), next);
+    state = decode(JSON.stringify(next));
+    last = due;
+  }
+  assert.deepEqual(repairQueue(state, last + 100 * day), []);
+});
 test("Сброс очищает учебные данные, сохраняя позывной, уроки и формат копии", async () => {
   const { resetProgress, backup, restore } = await import("../src/library.ts");
   const modules = parsePack(example);

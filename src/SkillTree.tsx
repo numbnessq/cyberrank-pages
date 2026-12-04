@@ -104,13 +104,13 @@ function Orb({ data: d }: NodeProps<GraphNode>) {
   );
 }
 const nodeTypes = { orb: Orb };
-function Atlas({ p, start }: { p: Profile; start: (l: Lesson) => void }) {
+function Atlas({ p, start, target }: { p: Profile; start: (l: Lesson) => void; target?: string }) {
   const [filter, setFilter] = useState(""),
     [q, setQ] = useState(""),
-    [sel, select] = useState("root"),
+    [sel, select] = useState(target ?? "root"),
     [focus, setFocus] = useState<{ id: string } | null>(null);
   const catalog = useCatalog();
-  const topics = useMemo(() => createTopics(catalog), [catalog]);
+  const topics = useMemo(() => createTopics(catalog.filter(({ id }) => !id.startsWith("elective-"))), [catalog]);
   const flow = useReactFlow();
   const [narrow, setNarrow] = useState(
     () => window.matchMedia("(max-width:550px)").matches,
@@ -426,7 +426,7 @@ function Atlas({ p, start }: { p: Profile; start: (l: Lesson) => void }) {
     </>
   );
 }
-export function SkillTree(props: { p: Profile; start: (l: Lesson) => void }) {
+export function SkillTree(props: { p: Profile; start: (l: Lesson) => void; target?: string }) {
   return (
     <ReactFlowProvider>
       <Atlas {...props} />
