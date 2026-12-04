@@ -5,11 +5,13 @@ import { scenarioProbes } from "./scenarioAssessment.ts";
 import { legacyQuizOptions } from "./legacyQuizOptions.ts";
 import { questionBank, routeProbe } from "./routeQuestions.ts";
 import { practicalExamData } from "./practicalExamData.ts";
+import { readableChoices } from "./distractors.ts";
 
 export type ExamQuestion = {
   id: string;
   prompt: string;
   options: { id: string; text: string }[];
+  originalOptions?: { id: string; text: string }[];
   correct: string;
   explanation: string;
   input?: { label: string; format: string; evidence: string; expected: string; caseSensitive?: boolean };
@@ -42,10 +44,13 @@ export function optionId(text: string) {
 export function makeQuestion(
   id: string, prompt: string, choices: string[], key: number, explanation: string,
 ): ExamQuestion {
+  const options = choices.map((text) => ({ id: optionId(text), text }));
+  const edited = readableChoices(choices, key);
   return {
     id,
     prompt,
-    options: choices.map((text) => ({ id: optionId(text), text })),
+    options: options.map((option, index) => ({ ...option, text: edited[index] })),
+    ...(options.some(({ text }, index) => text !== edited[index]) ? { originalOptions: options } : {}),
     correct: optionId(choices[key]),
     explanation,
   };
@@ -140,7 +145,7 @@ export function validExamAttempt(value: unknown): value is ExamAttempt {
 }
 
 const signature = (question: ExamQuestion) =>
-  optionId(JSON.stringify([question.prompt, question.options, question.correct, question.input?.evidence]));
+  optionId(JSON.stringify([question.prompt, question.originalOptions ?? question.options, question.correct, question.input?.evidence]));
 
 export function examRounds(attempt: ExamAttempt | undefined, pool: ExamQuestion[]) {
   if (attempt?.version !== 2) return [];

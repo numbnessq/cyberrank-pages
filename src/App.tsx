@@ -55,6 +55,7 @@ import { nextQuickAnswer, quickQuestions } from "./quickRoute";
 import { Glossary } from "./Glossary";
 import { About, ReminderSettings, ShareAchievement } from "./ExperienceExtras";
 import { remindAboutDaily } from "./pwa";
+import { AccessRoom, accessRoomId } from "./AccessRoom";
 const LessonView = lazy(() => import("./LessonView").then((m) => ({ default: m.LessonView })));
 const Reference = lazy(() => import("./Reference").then((m) => ({ default: m.Reference })));
 const CtfTraining = lazy(() => import("./CtfTraining").then((m) => ({ default: m.CtfTraining })));
@@ -243,6 +244,7 @@ export function App() {
   const practice = electivePractice.find(({ id }) => id === page);
   const treeTarget = page.startsWith("tree/") ? lessons.find(({ id }) => id === page.slice(5)) : undefined;
   const labTitle = (id: string) => electivePractice.find((item) => item.id === id)?.title ??
+    (id === accessRoomId ? "Комната 1. Чей это объект?" : undefined) ??
     (id === "policy-studio" ? "Пульт доступа к архиву" : undefined) ??
     (id === "first-win" ? "Первый взлом за 60 секунд" : undefined) ??
     (id.startsWith("daily-puzzle-") ? "Ежедневный вызов · задание " + id.slice(13) : undefined) ??
@@ -332,9 +334,9 @@ export function App() {
                 });
               }}
             />
-          ) : page === "ctf" ? (
+          ) : page === "ctf" || page.startsWith("ctf/") ? (
             <Suspense fallback={<p role="status">Загрузка CTF…</p>}>
-              <CtfTraining runs={p.ctf ?? {}} named={!!p.name} enrol={() => edit("ctf")} act={async (set, mode, action) => {
+              <CtfTraining key={page} initialTask={page.slice(4)} runs={p.ctf ?? {}} named={!!p.name} enrol={() => edit(page)} act={async (set, mode, action) => {
                 const profile = await save((latest) => {
                   if (!latest.name) return latest;
                   const runs = latest.ctf ?? {};
@@ -344,6 +346,8 @@ export function App() {
                 return profile ? profile.ctf : undefined;
               }} />
             </Suspense>
+          ) : page === accessRoomId ? (
+            <AccessRoom entry={p.practiceJournal?.entries[accessRoomId]} save={(value) => savePractice(accessRoomId, value)} />
           ) : practice ? (
             <ElectivePracticeView key={practice.id} item={practice} entry={p.practiceJournal?.entries[practice.id]}
               save={(note) => savePractice(practice.id, note)} />
@@ -440,6 +444,8 @@ export function App() {
                     <a className="action-link" href="#local-practice">локальные задания на Python</a>.
                   </p>
                   <a className="action-link" href="#route-exams">Входная диагностика маршрута</a>
+                  <p><a className="action-link" href={"#" + accessRoomId}>Комната 1. Чей это объект?</a>{" "}
+                    {p.practiceJournal?.entries[accessRoomId] && <small>Пройдено</small>}</p>
                   {routeNext ? (
                     <p className="study-context">
                       Следующий шаг · <button onClick={() => start(routeNext)}>{routeNext.title}</button>{" "}

@@ -1,5 +1,4 @@
 import { test, expect } from "@playwright/test";
-import { createHash } from "node:crypto";
 import { lessons } from "../src/course";
 
 for (const [id, label, answer] of [
@@ -51,19 +50,33 @@ test("Личный CTF сохраняет таймер и баллы, огран
   await page.getByRole("button", { name: "Начать набор" }).click();
   await expect(page.getByRole("navigation", { name: "Задачи набора" }).getByRole("button")).toHaveCount(6);
   await expect(page.getByRole("button", { name: "Пауза" })).toHaveCount(0);
-  const flag = page.getByRole("textbox", { name: "Флаг" });
-  const verify = page.getByRole("button", { name: "Проверить флаг" });
-  await flag.fill("CR{00000000000000000000}");
+  const report = page.getByRole("textbox", { name: "Отчёт проверки" });
+  const verify = page.getByRole("button", { name: "Проверить отчёт" });
+  const reference = page.getByRole("button", { name: "Скачать reference.py" });
+  await expect(reference).toHaveCount(0);
+  const execution = "a".repeat(32);
+  await report.fill(JSON.stringify({version: 1, task: "auth-ids", challenge: "0".repeat(32), execution, checked: 6}));
   await verify.click();
-  await expect(page.getByText("Флаг не подошёл.")).toBeVisible();
+  await expect(page.getByText("Отчёт относится к другой задаче или попытке.")).toBeVisible();
   await expect(verify).toBeDisabled();
   await page.getByRole("button", { name: "Открыть подсказку" }).click();
   await expect(page.getByText(/Открыто подсказок 1 из 3/)).toBeVisible();
   await page.clock.runFor(8500);
-  const digest = createHash("sha256").update('cyberrank-v1:auth-ids:["K1","K4"]').digest("hex");
-  await flag.fill("CR{" + digest.slice(0, 20) + "}");
+  const command = await page.locator(".ctf-task pre").textContent();
+  const challenge = command?.match(/--challenge ([a-f0-9]{32})/)?.[1];
+  expect(challenge).toBeTruthy();
+  await report.fill(JSON.stringify({version: 1, task: "auth-ids", challenge, execution, checked: 6}));
   await verify.press("Enter");
   await expect(page.getByText(/1 \/ 6 · 75 баллов/)).toBeVisible();
+  await expect(reference).toBeVisible();
+  const download = page.waitForEvent("download");
+  await reference.click();
+  const file = await download;
+  expect(file.suggestedFilename()).toBe("reference.py");
+  const chunks = [];
+  for await (const chunk of (await file.createReadStream())!) chunks.push(chunk);
+  expect(Buffer.concat(chunks).toString()).toContain("def auth_ids(data):");
+  expect(Buffer.concat(chunks).toString()).not.toContain("def timeline(data):");
   await page.getByText("Мой разбор задачи", { exact: true }).click();
   await page.getByLabel("Гипотеза").fill("В журнале есть повторная запись одного отказа.");
   await page.getByRole("button", { name: "Сохранить разбор" }).click();
@@ -81,6 +94,13 @@ test("Личный CTF сохраняет таймер и баллы, огран
     await page.screenshot({ path: info.outputPath("ctf-" + width + ".png"), fullPage: true });
   }
   await expect(page.getByRole("button", { name: "Открыть разборы" })).toHaveCount(0);
+  await page.getByRole("navigation", { name: "Задачи набора" }).getByRole("button").nth(1).click();
+  await expect(reference).toHaveCount(0);
+  await page.getByRole("button", { name: "Отказаться от задачи" }).click();
+  await page.getByRole("button", { name: "Подтвердить отказ" }).click();
+  await expect(reference).toBeVisible();
+  await expect(report).toHaveCount(0);
+  await expect(page.getByText(/1 \/ 6 · 75 баллов/)).toBeVisible();
   await page.getByRole("button", { name: "Завершить набор" }).click();
   await page.getByRole("button", { name: "Открыть разборы" }).click();
   await expect(page.getByRole("heading", { name: "Разбор" })).toBeVisible();

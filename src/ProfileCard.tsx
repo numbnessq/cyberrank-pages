@@ -28,7 +28,7 @@ function EvidenceSummary({ p }: { p: Profile }) {
       <div><dt>В том числе с ручным вводом</dt><dd>{exams.filter((rounds) => rounds.some(({ question }) => question.input)).length}</dd></div>
       <div><dt>Темы, подтверждённые диагностикой</dt><dd>{catalog.filter(({ id }) => knowledgeCredit(p, id) === 0.5).length}</dd></div>
       <div><dt>Зачтённые практикумы в браузере</dt><dd>{p.labBadges?.length ?? 0}</dd></div>
-      <div><dt>Принятые флаги CTF</dt><dd>{distinct((task) => task.solvedAt !== undefined)}</dd></div>
+      <div><dt>Решённые задачи CTF</dt><dd>{distinct((task) => task.solvedAt !== undefined)}</dd></div>
       <div><dt>Задачи CTF с сохранённым разбором</dt><dd>{distinct((task) => !!task.writeup && Object.values(task.writeup).some((text) => text.trim()))}</dd></div>
     </dl>
     <p>Письменные разборы проверяются самостоятельно. Оценка качества текста и профессиональная аттестация в эти результаты не входят.</p>

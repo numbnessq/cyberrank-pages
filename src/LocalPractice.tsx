@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { localPractice } from "./localPracticeData";
+import { ctfSets } from "./ctf";
+import { downloadReference } from "./practiceReference";
 import "./localPractice.css";
 
 const files = [
@@ -8,6 +10,7 @@ const files = [
   ["check.py", "Проверка решений"],
   ["README.md", "Инструкция Windows и Linux"],
 ];
+const ctfTasks = new Set<string>(Object.values(ctfSets).flatMap(({ tasks }) => [...tasks]));
 export const practiceFolder = import.meta.env.BASE_URL + "labs/";
 
 export function PracticeFiles() {
@@ -19,6 +22,7 @@ export function PracticeFiles() {
 export function LocalPractice() {
   const [category, setCategory] = useState("");
   const [level, setLevel] = useState("");
+  const [unlocked, setUnlocked] = useState<string[]>([]);
   const categories = [...new Set(localPractice.map((exercise) => exercise.category))];
   const levels = [...new Set(localPractice.map((exercise) => exercise.level))];
   const visible = localPractice.filter((exercise) => (!category || exercise.category === category) && (!level || exercise.level === level));
@@ -58,11 +62,14 @@ export function LocalPractice() {
             {exercise.hints.map((hint, index) => (
               <details key={hint}><summary>Подсказка {index + 1}</summary><p>{hint}</p></details>
             ))}
-            <details>
-              <summary>Разбор после решения</summary>
-              <p>{exercise.reasoning}</p>
-              <p><a className="action-link" href={folder + "reference.py"} download>Скачать эталон для самопроверки</a></p>
-            </details>
+            {ctfTasks.has(exercise.id) ? <p><a href={"#ctf/" + exercise.id}>Открыть задачу и разбор в личном CTF</a></p> :
+              <details>
+                <summary>Разбор после решения</summary>
+                {unlocked.includes(exercise.id) ? <>
+                  <p>{exercise.reasoning}</p>
+                  <button onClick={() => void downloadReference(exercise.id)}>Скачать reference.py</button>
+                </> : <button onClick={() => setUnlocked([...unlocked, exercise.id])}>Отказаться от самостоятельного решения</button>}
+              </details>}
           </details>
         ))}
       </div>

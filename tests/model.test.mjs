@@ -758,15 +758,18 @@ test("Неудачная диагностика переживает копир�
 
 test("Длина и слова-подсказки не выдают ключ вариантов урока", async () => {
   const { examPool } = await import("../src/examAttempt.ts");
+  const { readableChoices } = await import("../src/distractors.ts");
+  const { appLessons } = await import("../src/course.ts");
   const words = /(?:^|[^\p{L}])(только|без|все|сразу|точно|немедленно)(?=$|[^\p{L}])/iu;
-  const lessonQuestions = lessons.flatMap((l) => [[l.answers, l.correct], [l.choices, l.key]]);
-  const examQuestions = lessons.flatMap((l) => examPool(l).filter((q) => q.options.length)
+  const lessonQuestions = appLessons.flatMap((l) => [[readableChoices(l.answers, l.correct), l.correct], [readableChoices(l.choices, l.key), l.key]]);
+  const examQuestions = appLessons.flatMap((l) => examPool(l).filter((q) => q.options.length)
     .map((q) => [q.options.map(({ text }) => text), q.options.findIndex(({ id }) => id === q.correct)]));
   const rows = [...lessonQuestions, ...examQuestions];
   const longest = rows.filter(([options, key]) => options.every((option, i) => i === key || option.length < options[key].length));
   assert.ok(longest.length / rows.length <= 0.4);
   const correct = lessonQuestions.map(([options, key]) => options[key]);
   const wrong = lessonQuestions.flatMap(([options, key]) => options.filter((_, i) => i !== key));
+  assert.ok(wrong.every((option) => !words.test(option)));
   assert.ok(Math.abs(correct.filter((option) => words.test(option)).length / correct.length -
     wrong.filter((option) => words.test(option)).length / wrong.length) <= 0.05);
 });
@@ -826,18 +829,22 @@ test("Ежедневный вызов выбирается по дате, сох
 });
 
 test("Личный CTF: 18 уникальных задач, ограничение повторов, истечение, пауза и блокировка после разбора", async () => {
-  const { ctfSets, ctfElapsed, ctfFinished, ctfPoints, contestMs, updateCtf } = await import("../src/ctf.ts");
-  const { ctfFlagDigests } = await import("../src/ctfFlagDigests.ts");
+  const { ctfSets, ctfElapsed, ctfFinished, ctfPoints, contestMs, updateCtf, parseCtfReport } = await import("../src/ctf.ts");
   const { localPractice } = await import("../src/localPracticeData.ts");
   const ids = Object.values(ctfSets).flatMap((set) => set.tasks);
   assert.equal(new Set(ids).size, 18);
-  assert.ok(ids.every((id) => localPractice.some((item) => item.id === id) && /^[a-f0-9]{64}$/.test(ctfFlagDigests[id])));
+  assert.ok(ids.every((id) => localPractice.some((item) => item.id === id)));
   const run = (runs, mode, action) => updateCtf(runs, "evidence", mode, action);
-  const started = run({}, "contest", { kind: "start", now: 1000 });
+  const challenge = "1".repeat(32);
+  const attempt = { kind: "start", challenge, now: 1000 };
+  const started = run({}, "contest", attempt);
+  const report = { version: 1, task: "auth-ids", challenge, execution: "a".repeat(32), checked: 6 };
+  assert.deepEqual(parseCtfReport(JSON.stringify(report)), report);
+  assert.equal(parseCtfReport("CR{11111111111111111111}"), undefined);
   assert.equal(run(started, "contest", { kind: "pause", now: 2000 }), started);
   assert.equal(run(started, "contest", { kind: "reveal", now: 2000 }), started);
-  const bad = run(started, "contest", { kind: "answer", now: 2000, task: "auth-ids", digest: "wrong" });
-  const valid = { kind: "answer", task: "auth-ids", digest: ctfFlagDigests["auth-ids"] };
+  const bad = run(started, "contest", { kind: "answer", now: 2000, task: "auth-ids", report: { ...report, challenge: "0".repeat(32) } });
+  const valid = { kind: "answer", task: "auth-ids", report };
   assert.equal(run(bad, "contest", { ...valid, now: 2001 }), bad);
   const helped = run(bad, "contest", { kind: "hint", now: 3000, task: "auth-ids" });
   const solved = run(helped, "contest", { ...valid, now: 10000 });
@@ -846,14 +853,20 @@ test("Личный CTF: 18 уникальных задач, ограничени
   assert.equal(ctfFinished(solved["evidence:contest"], "contest", 1000 + contestMs), true);
   assert.equal(run(solved, "contest", { ...valid, now: 1000 + contestMs, task: "file-types" }), solved);
   assert.deepEqual(decode(JSON.stringify({ ...recruit, ctf: solved })).ctf, solved);
-  let practice = run({}, "practice", { kind: "start", now: 1000 });
+  const forfeited = run(started, "contest", { kind: "forfeit", task: "auth-ids", now: 2000 });
+  assert.equal(run(forfeited, "contest", { ...valid, now: 10000 }), forfeited);
+  const { challenge: removed, ...oldRun } = started["evidence:contest"];
+  assert.equal(removed, challenge);
+  const legacy = { "evidence:contest": oldRun };
+  assert.deepEqual(run(legacy, "contest", { kind: "prepare", challenge, now: 1001 }), started);
+  let practice = run({}, "practice", attempt);
   practice = run(practice, "practice", { kind: "pause", now: 2000 });
   assert.equal(ctfElapsed(practice["evidence:practice"], 9000), 1000);
   practice = run(practice, "practice", { kind: "resume", now: 9000 });
   assert.equal(ctfElapsed(practice["evidence:practice"], 10000), 2000);
   practice = run(practice, "practice", { kind: "finish", now: 11000 });
   practice = run(practice, "practice", { kind: "reveal", now: 12000 });
-  assert.equal(run(practice, "contest", { kind: "start", now: 13000 }), practice);
+  assert.equal(run(practice, "contest", { ...attempt, now: 13000 }), practice);
 });
 
 test("OVR достигает 99, а пороги зависят от самостоятельной практики и повторения", async () => {

@@ -1,8 +1,13 @@
 """CyberRank. Запускает выбранную реализацию на основном и новом наборе."""
 import argparse
 import hashlib
+import hmac
 import io
 import json
+import base64
+import re
+import secrets
+import struct
 import subprocess
 import sys
 import tempfile
@@ -157,13 +162,64 @@ VARIATIONS = {
 }
 
 
-def verify(task, module, temp):
-    fixtures = [(NORMAL[task], EXPECTED[task]), *VARIATIONS[task]]
+def fresh_cases(ok):
+    rng = secrets.SystemRandom()
+    word = secrets.token_hex(6)
+    other = secrets.token_hex(6)
+    octet = rng.randrange(16, 250)
+    first, second = sorted(rng.sample(range(21, 100), 2))
+    ip = f"192.0.2.{octet}"
+    host = f"n-{word}.test."
+    payload = (word + "ёж").encode()
+    key = secrets.token_bytes(32)
+    digest = hashlib.sha256(payload).hexdigest()
+    valid_tag = hmac.digest(key, payload, "sha256").hex()
+    port = rng.randrange(1024, 49152)
+    size = rng.randrange(1, 25)
+    start = rng.randrange(2, 20) * 5
+    name = f"events/{word}.txt"
+    scope = "127.0.0.1" if ok else ip
+    snapshots = [{"pid": first, "ppid": 1}, {"pid": second, "ppid": first}]
+    process = {"root": first, "snapshot": snapshots}
+    event = {"id": word, "pid": second, "action": "login", "result": "denied", "at": "2026-03-01T22:00:00Z"}
+    state = "ready" if ok else "queued"
+    head = f"HTTP/1.1 200 OK\r\nContent-Length: {len(payload) + int(not ok)}\r\n\r\n"
+    permissions = "646" if ok else "640"
+    archive = make_zip([(name, payload)])
+    return {
+        "auth-ids": (f"request={word} result=denied action=login\naction=login request={other} result=ok", [word]),
+        "timeline": ([{"id": other, "at": "2026-03-01T01:00:00-03:00"}, {"id": word, "at": "2026-03-01T03:59:00Z"}], [word, other]),
+        "http-outcome": (f'HTTP/1.1 200 OK\r\nX-Trace: {word}\r\n\r\n{{"state":"{state}"}}', {"code": 200, "trace": word, "delivered": ok}),
+        "dns-inventory": (f"{host.upper()} {first} IN A {ip}\n{host} {second} IN A {ip}", {host: [ip]}),
+        "file-hash": ({"files": [{"name": word, "hex": payload.hex()}], "expected": {word: digest if ok else "0" * 64}}, {word: ok}),
+        "bundle-mac": ({"key": key.hex(), "messages": [{"id": word, "body": payload.hex(), "tag": valid_tag if ok else "0" * 64}]}, [word] if ok else []),
+        "file-types": ([{"name": name, "hex": ((b"GIF89a" if ok else b"other") + payload).hex()}], {name: "GIF" if ok else "unknown"}),
+        "binary-header": ((b"CRKB>" + struct.pack(">HI", first, size) + bytes(size + int(not ok))).hex(), {"version": first, "payload_size": size} if ok else None),
+        "permission-report": (f"{permissions} /tmp/{word}\n644 /tmp/{other}", [f"/tmp/{word}"] if ok else []),
+        "archive-index": (archive, {name: len(payload)}),
+        "process-chain": ({**process, "root": first if ok else second, "snapshot": snapshots[::-1]}, [second] if ok else []),
+        "body-length": ((head.encode() + payload).hex(), {"declared": len(payload) + int(not ok), "actual": len(payload), "consistent": ok}),
+        "group-members": ({"group": word, "entries": f"{word}:x:{first}:{other},{other},a"}, sorted(["a", other])),
+        "listener-inventory": (f"LISTEN 0 64 {scope}:{port} 0.0.0.0:*", {"loopback": [port] if ok else [], "other": [] if ok else [port]}),
+        "decode-token": ([{"id": word, "encoded": base64.b64encode(payload).decode()}, {"id": other, "encoded": "#"}], {word: payload.decode(), other: None}),
+        "strings-offsets": ({"blob": (bytes(size) + word.encode() + b"\x00").hex(), "min": 5}, [{"offset": size, "text": word}]),
+        "section-table": ((b"CRST\x01" + struct.pack("<HH", 9, size) + bytes(size - int(not ok))).hex(), [{"offset": 9, "size": size}] if ok else None),
+        "log-rate": ({"threshold": 2, "events": [{"id": ident, "minute": start + i, "account": word, "result": "denied"} for i, ident in enumerate([word, other if ok else word])]}, [{"start": start, "account": word, "count": 2}] if ok else []),
+        "delivery-evidence": ({"dns": f"{host} 30 IN A {ip}", "requests": [{"id": word, "host": host, "ip": ip, "status": 200}], "receipts": [word] if ok else []}, {"mismatch": [], "confirmed": [word] if ok else [], "incomplete": [] if ok else [word]}),
+        "artifact-intake": ({"archive": archive, "manifest": {name: {"size": len(payload), "sha256": digest if ok else "0" * 64}}}, {"missing": [], "unexpected": [], "changed": [] if ok else [name], "verified": [name] if ok else []}),
+        "identity-triage": ({"process": process, "events": json.dumps(event if ok else {**event, "pid": first})}, [word] if ok else []),
+        "control-retest": ({"policy": {word: "denied"}, "before": [{"id": word, "actual": "allowed"}], "after": [{"id": word, "actual": "denied" if ok else "allowed"}]}, {word: "fixed" if ok else "open"}),
+    }
+
+
+def verify(task, solution, temp):
+    fixtures = [(NORMAL[task], EXPECTED[task]), *VARIATIONS[task],
+                *(fresh_cases(ok)[task] for ok in (True, False, secrets.choice((True, False))))]
     for index, (data, expected) in enumerate(fixtures, start=1):
         temp.write_text(json.dumps({task: data}, ensure_ascii=False), encoding="utf-8")
         try:
             result = subprocess.run(
-                [sys.executable, "-X", "utf8", "-I", "-B", str(FOLDER / f"{module}.py"), task, "--fixtures", str(temp)],
+                [sys.executable, "-X", "utf8", "-I", "-B", str(solution), task, "--fixtures", str(temp)],
                 capture_output=True, encoding="utf-8", timeout=5, check=False,
             )
             if result.returncode:
@@ -174,32 +230,32 @@ def verify(task, module, temp):
                 raise ValueError("результат отличается по значению или типу")
         except (ValueError, subprocess.TimeoutExpired) as error:
             print(f"{task}: случай {index} из {len(fixtures)} — {error}")
-            return False
+            return 0
     print(f"{task}: проверено {len(fixtures)} случаев")
-    return True
-
-
-def flag_for(task):
-    result = json.dumps(EXPECTED[task], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    digest = hashlib.sha256(f"cyberrank-v1:{task}:{result}".encode()).hexdigest()
-    return f"CR{{{digest[:20]}}}"
+    return len(fixtures)
 
 
 def main():
     parser = argparse.ArgumentParser(description="Проверка решения CyberRank")
     parser.add_argument("task", choices=[*NORMAL, "all"])
     parser.add_argument("--module", choices=["student", "reference"], default="student")
-    parser.add_argument("--flag", action="store_true", help="Показать флаг после успешной проверки одного решения")
+    parser.add_argument("--challenge", help="Код задания из текущей попытки в личном CTF")
     args = parser.parse_args()
-    if args.flag and (args.task == "all" or args.module != "student"):
-        parser.error("--flag требует одно задание и реализацию student")
+    if args.challenge is not None and (args.task == "all" or args.module != "student" or
+            not re.fullmatch(r"[a-f0-9]{32}", args.challenge)):
+        parser.error("--challenge требует одно задание, реализацию student и 32 символа кода из CyberRank")
+    solution = FOLDER / f"{args.module}.py"
+    repository_reference = FOLDER.parent.parent / "src" / "ctf-reference.py"
+    if args.module == "reference" and not solution.is_file() and repository_reference.is_file():
+        solution = repository_reference
     with tempfile.TemporaryDirectory(prefix="cyberrank-lab-") as directory:
         temp = Path(directory) / "input.json"
         tasks = list(NORMAL) if args.task == "all" else [args.task]
-        all_passed = all([verify(task, args.module, temp) for task in tasks])
-    if all_passed and args.flag:
-        print(flag_for(args.task))
-    return 0 if all_passed else 1
+        checked = [verify(task, solution, temp) for task in tasks]
+    if args.challenge is not None and checked[0]:
+        print(json.dumps({"version": 1, "task": args.task, "challenge": args.challenge,
+                          "execution": secrets.token_hex(16), "checked": checked[0]}))
+    return 0 if all(checked) else 1
 
 
 if __name__ == "__main__":

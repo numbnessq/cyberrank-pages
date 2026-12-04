@@ -91,3 +91,46 @@ test("Термин доступен с клавиатуры, новая карт
   await expect(page.getByText("Ссылка скопирована.")).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://numbnessq.github.io/cyberrank-pages/");
 });
+
+test("Комната контроля доступа даёт обратную связь, перенос на новые данные и сохраняет вывод", async ({ page }, info) => {
+  await page.goto("/#academy");
+  await page.getByRole("button", { name: "Пентест и CTF" }).click();
+  await page.getByRole("link", { name: "Комната 1. Чей это объект?" }).press("Enter");
+  const cases = page.getByRole("group", { name: "Объекты учебного каталога" });
+  const rows = cases.getByRole("combobox");
+  const check = page.getByRole("button", { name: "Проверить случаи" });
+  const initialIds = await cases.locator("code").allTextContents();
+  for (const row of await rows.all()) await row.selectOption("403");
+  await check.press("Enter");
+  await expect(page.getByRole("status")).toContainText("Не совпало проверок: 3 из 3");
+  await expect(rows.first()).toHaveValue("403");
+  await page.getByRole("button", { name: /Подсказка/ }).click();
+  await expect(page.getByText(/Роль у сотрудников одна/)).toBeVisible();
+  for (const [width, height] of [[390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.screenshot({ path: info.outputPath("access-room-" + width + ".png"), fullPage: true });
+  }
+  const solve = async (owner: string) => {
+    for (const row of await rows.all()) {
+      const label = await row.locator("..").locator("span").textContent();
+      await row.selectOption(label?.endsWith(owner) ? "200" : "404");
+    }
+    await check.click();
+  };
+  await solve("Ира");
+  await expect(page.getByRole("heading", { name: "Почему проверка сработала" })).toBeVisible();
+  await page.getByRole("button", { name: "Перейти к финалу" }).click();
+  expect((await cases.locator("code").allTextContents()).some((id) => initialIds.includes(id))).toBe(false);
+  await solve("Лина");
+  await expect(page.getByRole("heading", { name: "Комната пройдена" })).toBeVisible();
+  for (const field of await page.getByRole("textbox").all()) await field.fill("Сравнил разрешённый запрос и отказ.");
+  await page.getByRole("button", { name: "Сохранить вывод" }).click();
+  await expect(page.getByText("Вывод сохранён.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Комната пройдена" })).toBeVisible();
+  await page.getByText("Последний сохранённый вывод").click();
+  await expect(page.getByText(/Доказательство: Сравнил/)).toBeVisible();
+});

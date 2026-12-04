@@ -1,30 +1,35 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { ctfDigest, ctfElapsed, ctfFinished, ctfPoints, ctfSets, contestMs, writeupFields,
+import { parseCtfReport, ctfElapsed, ctfFinished, ctfPoints, ctfSets, contestMs, writeupFields,
   type CtfAction, type CtfMode, type CtfRuns, type CtfSet, type Writeup } from "./ctf";
 import { localPractice } from "./localPracticeData";
 import { PracticeFiles, practiceFolder } from "./LocalPractice";
+import { downloadReference } from "./practiceReference";
 import "./ctfTraining.css";
 
 const catalog = new Map(localPractice.map((exercise) => [exercise.id, exercise]));
 const setIds = Object.keys(ctfSets) as CtfSet[];
+const newChallenge = () => crypto.randomUUID().replaceAll("-", "");
 const clock = (milliseconds: number) => {
   const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
 };
 
-export function CtfTraining({ runs, named, enrol, act }: {
+export function CtfTraining({ runs, named, enrol, act, initialTask }: {
   runs: CtfRuns;
   named: boolean;
   enrol: () => void;
   act: (set: CtfSet, mode: CtfMode, action: CtfAction) => Promise<CtfRuns | undefined>;
+  initialTask?: string;
 }) {
-  const [set, setSet] = useState<CtfSet>("evidence");
+  const initialSet = setIds.find((id) => ctfSets[id].tasks.some((task) => task === initialTask)) ?? "evidence";
+  const [set, setSet] = useState<CtfSet>(initialSet);
   const [mode, setMode] = useState<CtfMode>("contest");
-  const [selected, setSelected] = useState<string>(ctfSets.evidence.tasks[0]);
+  const [selected, setSelected] = useState<string>(ctfSets[initialSet].tasks.find((task) => task === initialTask) ?? ctfSets[initialSet].tasks[0]);
   const [now, setNow] = useState(Date.now);
   const [message, setMessage] = useState("");
   const [writeupMessage, setWriteupMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmForfeit, setConfirmForfeit] = useState("");
   const running = useRef(false);
   const key = `${set}:${mode}` as const;
   const run = runs[key];
@@ -41,7 +46,7 @@ export function CtfTraining({ runs, named, enrol, act }: {
   const finished = !!run && ctfFinished(run, mode, now);
   const status = !run ? "Готов к старту" : finished ? "Завершён" :
     run.pausedAt !== undefined ? "На паузе" : "Идёт попытка";
-  const locked = !run || finished || run.pausedAt !== undefined || task?.solvedAt !== undefined;
+  const locked = !run || finished || run.pausedAt !== undefined || task?.solvedAt !== undefined || task?.forfeited;
   const delay = Math.max(0, (task?.retryAt ?? 0) - now);
   const canStart = mode === "practice" || !runs[`${set}:practice`]?.revealed;
   const runningContest = runs[`${set}:contest`];
@@ -58,8 +63,8 @@ export function CtfTraining({ runs, named, enrol, act }: {
       setNow(Date.now());
       if (request.kind === "answer" && updated) {
         const progress = updated[key]?.tasks[request.task];
-        setMessage(progress?.solvedAt !== undefined ? "Флаг принят." :
-          (progress?.wrong ?? 0) > (task?.wrong ?? 0) ? "Флаг не подошёл." : "Ответ не записан. Проверьте состояние попытки.");
+        setMessage(progress?.solvedAt !== undefined ? "Отчёт принят." :
+          (progress?.wrong ?? 0) > (task?.wrong ?? 0) ? "Отчёт относится к другой задаче или попытке." : "Ответ не записан. Проверьте состояние попытки.");
       }
       if (request.kind === "writeup" && updated?.[key]?.tasks[request.task]?.writeup)
         setWriteupMessage("Разбор сохранён.");
@@ -70,13 +75,13 @@ export function CtfTraining({ runs, named, enrol, act }: {
   }
   function answer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const value = new FormData(event.currentTarget).get("flag");
-    const flag = typeof value === "string" ? value.trim() : "";
-    if (!/^CR\{[a-f0-9]{20}\}$/.test(flag)) {
-      setMessage("Вставьте флаг CR{…} из результата локальной проверки.");
+    const value = new FormData(event.currentTarget).get("report");
+    const report = typeof value === "string" ? parseCtfReport(value.trim()) : undefined;
+    if (!report) {
+      setMessage("Вставьте последнюю строку JSON из вывода локальной проверки.");
       return;
     }
-    void perform(async () => ({ kind: "answer", task: selected, digest: await ctfDigest(flag), now: Date.now() }));
+    void perform(() => ({ kind: "answer", task: selected, report, now: Date.now() }));
   }
   function writeup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,11 +90,11 @@ export function CtfTraining({ runs, named, enrol, act }: {
     setWriteupMessage("");
     void perform(() => ({ kind: "writeup", task: selected, notes, now: Date.now() }));
   }
-  const command = "py check.py " + exercise.id + " --flag";
+  const command = "py check.py " + exercise.id + (run?.challenge ? " --challenge " + run.challenge : "");
 
   return <section className="ctf-page">
     <h1>Личный CTF</h1>
-    <p>Решайте задачи в Python и переносите флаги из локальной проверки. В соревновании 45 минут на набор. Тренировку можно поставить на паузу.</p>
+    <p>Решайте задачи в Python и переносите отчёты локальной проверки. В режиме на время есть 45 минут на набор. Тренировку можно поставить на паузу.</p>
     <div className="ctf-selectors">
       <label className="case-field">Набор
         <select value={set} disabled={busy} onChange={(event) => {
@@ -110,7 +115,7 @@ export function CtfTraining({ runs, named, enrol, act }: {
           setWriteupMessage("");
           setNow(Date.now());
         }}>
-          <option value="contest">Соревнование</option>
+          <option value="contest">На время</option>
           <option value="practice">Тренировка</option>
         </select>
       </label>
@@ -121,7 +126,7 @@ export function CtfTraining({ runs, named, enrol, act }: {
       <div aria-live="polite"><small>{status}</small>
         <strong>{Object.values(run?.tasks ?? {}).filter((item) => item.solvedAt !== undefined).length} / {ids.length} · {run ? ctfPoints(run) : 0} баллов</strong></div>
       <div className="ctf-controls">
-        {!run && named && canStart && <button className="primary" disabled={busy} onClick={() => void perform(() => ({ kind: "start", now: Date.now() }))}>Начать набор</button>}
+        {!run && named && canStart && <button className="primary" disabled={busy} onClick={() => void perform(() => ({ kind: "start", challenge: newChallenge(), now: Date.now() }))}>Начать набор</button>}
         {!run && named && !canStart && <span>Разбор уже открыт в тренировке.</span>}
         {!named && <button className="primary" onClick={enrol}>Создать профиль</button>}
         {run && !finished && <>
@@ -146,17 +151,25 @@ export function CtfTraining({ runs, named, enrol, act }: {
           <p>{exercise.task}</p>
           <p>Функция <code>{exercise.fn}</code> в <code>student.py</code>.</p>
           <pre className="lab-evidence"><code>{command}</code></pre>
-          {!finished && task?.solvedAt === undefined && <form onSubmit={answer} key={selected} className="ctf-submit">
-            <label className="case-field">Флаг
-              <input name="flag" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={24} disabled={locked || busy} required placeholder="CR{…}" />
+          {!locked && !run.challenge && <button className="secondary" disabled={busy}
+            onClick={() => void perform(() => ({ kind: "prepare", challenge: newChallenge(), now: Date.now() }))}>Получить код попытки</button>}
+          {!finished && !task?.forfeited && task?.solvedAt === undefined && run.challenge && <form onSubmit={answer} key={key + selected} className="ctf-submit">
+            <label className="case-field">Отчёт проверки
+              <input name="report" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={256} disabled={locked || busy} required placeholder="Вставьте строку JSON" />
             </label>
-            <button type="submit" className="primary" disabled={locked || busy || delay > 0}>Проверить флаг</button>
+            <button type="submit" className="primary" disabled={locked || busy || delay > 0}>Проверить отчёт</button>
           </form>}
           <p className="ctf-feedback" aria-live="polite">{message || (task?.solvedAt !== undefined ? "Зачтено" : "")}</p>
           {delay > 0 && !locked && <p>Следующая попытка через {Math.ceil(delay / 1000)} с.</p>}
           <p>Открыто подсказок {task?.hints ?? 0} из 3. Ошибок {task?.wrong ?? 0}.</p>
           <ol>{exercise.hints.slice(0, task?.hints ?? 0).map((hint) => <li key={hint}>{hint}</li>)}</ol>
           {!locked && (task?.hints ?? 0) < 3 && <button className="secondary" disabled={busy} onClick={() => void perform(() => ({ kind: "hint", task: selected, now: Date.now() }))}>Открыть подсказку</button>}
+          {!locked && (confirmForfeit !== key + selected ? <button className="secondary" disabled={busy}
+            onClick={() => setConfirmForfeit(key + selected)}>Отказаться от задачи</button> : <div>
+            <p>Зачёт за эту задачу в текущей попытке будет закрыт. Откроется разбор.</p>
+            <button className="secondary" disabled={busy} onClick={() => void perform(() => ({ kind: "forfeit", task: selected, now: Date.now() }))}>Подтвердить отказ</button>{" "}
+            <button onClick={() => setConfirmForfeit("")}>Продолжить решение</button>
+          </div>)}
           {task?.solvedAt !== undefined && <details className="ctf-writeup" key={key + selected}>
             <summary>Мой разбор задачи</summary>
             <p>Проверьте, сможет ли коллега повторить шаги и найти то же свидетельство. Текст сохраняется в профиле. Баллы за него не начисляются.</p>
@@ -168,16 +181,16 @@ export function CtfTraining({ runs, named, enrol, act }: {
               <p aria-live="polite">{writeupMessage}</p>
             </form>
           </details>}
-          {run.revealed && <section>
+          {(run.revealed || task?.solvedAt !== undefined || task?.forfeited) && <section>
             <h3>Разбор</h3>
             <p>{exercise.reasoning}</p>
-            <a className="action-link" href={practiceFolder + "reference.py"} download>Скачать эталоны</a>{" "}
+            <button className="secondary" onClick={() => void downloadReference(exercise.id)}>Скачать reference.py</button>{" "}
             <a className="action-link" href={practiceFolder + "README.md"} download>Шаблон отчёта</a>
           </section>}
         </article>
       </div>
     </> : <p>{ids.length} задач в наборе. Задачи открываются после старта. <a className="action-link" href="#local-practice">Посмотреть каталог</a></p>}
-    <p className="study-context">За задачу начисляется до 100 баллов. Подсказка стоит 15 баллов, неверный флаг — 10. Флаги и проверки можно восстановить по исходникам статического сайта. Баллы предназначены для личной практики.</p>
+    <p className="study-context">За задачу начисляется до 100 баллов. Подсказка стоит 15 баллов, неверный отчёт — 10. Локальную проверку и отчёт можно изменить на своём устройстве. Баллы отражают личную практику.</p>
     <details className="ctf-next">
       <summary>Где продолжить практику</summary>
       <ul>

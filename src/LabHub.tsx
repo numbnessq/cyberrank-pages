@@ -9,6 +9,7 @@ import { reviewLabs } from "./reviewLabs";
 import { ReviewLabView } from "./ReviewLabView";
 import { PracticeDebrief } from "./PracticeDebrief";
 import type { PracticeJournal } from "./practiceJournal";
+import { accessRoomId } from "./AccessRoom";
 export const localPracticeId = "local-practice";
 const LocalPractice = lazy(() => import("./LocalPractice").then((module) => ({ default: module.LocalPractice })));
 export function LabHub({
@@ -31,6 +32,7 @@ export function LabHub({
   return (
     <>
       <h1>Лаборатории</h1>
+      <p><a className="action-link" href={"#" + accessRoomId}>Комната 1. Чей это объект?</a></p>
       <div className="lab-switch" aria-label="Выбор практикума">
         {[
           ...linuxLabs.map((lab) => [lab.id, lab.name]),

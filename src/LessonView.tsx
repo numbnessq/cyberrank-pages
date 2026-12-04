@@ -3,6 +3,7 @@ import { StudyGuide } from "./StudyGuide";
 import { lessonIssueLink, lessonSources } from "./lessonSources";
 import { examBankExhausted, examPool, examRounds, examResult, type ExamAttempt } from "./examAttempt";
 import { tracks, type Lesson } from "./course";
+import { readableChoices } from "./distractors";
 
 export function LessonView({ lesson, attempt, revealed, begin, finish }: {
   lesson: Lesson;
@@ -18,6 +19,7 @@ export function LessonView({ lesson, attempt, revealed, begin, finish }: {
   const [mistakes, setMistakes] = useState<string[]>([]);
   const [now, setNow] = useState(Date.now);
   const heading = useRef<HTMLHeadingElement>(null);
+  const practiceChoices = readableChoices(lesson.answers, lesson.correct);
   const pool = examPool(lesson, attempt, revealed);
   const rounds = showStudy ? [] : examRounds(attempt, pool);
   const exam = rounds.length === 2;
@@ -61,7 +63,7 @@ export function LessonView({ lesson, attempt, revealed, begin, finish }: {
     }
     setMistakes((previous) => [
       ...previous,
-      lesson.answers[index] + " — правильный ответ: " + lesson.answers[lesson.correct] + ". " + lesson.feedback,
+      practiceChoices[index] + " — правильный ответ: " + practiceChoices[lesson.correct] + ". " + lesson.feedback,
     ]);
     setError(lesson.feedback);
   }
@@ -144,7 +146,7 @@ export function LessonView({ lesson, attempt, revealed, begin, finish }: {
           <h2 ref={heading} tabIndex={-1}>{lesson.exercise}</h2>
           <p className="study-context">{lesson.example}</p>
           <div className="options">
-            {lesson.answers.map((option, index) => (
+            {practiceChoices.map((option, index) => (
               <button disabled={busy || (exhausted && !result)} key={option} onClick={() => practiceAnswer(index)}>{option}</button>
             ))}
           </div>
