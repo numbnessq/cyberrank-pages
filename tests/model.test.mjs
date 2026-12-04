@@ -882,10 +882,10 @@ test("OVR достигает 99, а пороги зависят от самос�
   });
   assert.equal(ratings(recruit).ovr, 0);
   assert.equal(ratings(at(0, 0)).ovr, 49);
-  assert.equal(ratings(at(6, 20)).ovr, 69);
-  assert.equal(ratings(at(15, 47)).limit.cap, 89);
-  assert.equal(ratings(at(12, 48)).limit, undefined);
-  const max = at(15, 80);
+  assert.equal(ratings(at(Math.ceil(labIds.length * 0.4), 20)).ovr, 69);
+  assert.equal(ratings(at(labIds.length, 47)).limit.cap, 89);
+  assert.equal(ratings(at(Math.ceil(labIds.length * 0.8), 48)).limit, undefined);
+  const max = at(labIds.length, completed.length);
   assert.equal(ratings(max).ovr, 99);
   assert.equal(ratings(decode(JSON.stringify(max))).ovr, 99);
   const historical = { at: 1, kind: "lesson", subject: "DNS", passed: true, errors: 0, ovr: 8 };

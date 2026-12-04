@@ -45,7 +45,7 @@ export function LabHub({
           ...reviewLabs.map((lab) => [lab.id, lab.name]),
           ...cases.map((c) => [
             c.id,
-            c.track === "NET" ? "Сетевой трафик" : "Журнал SOC",
+            c.menuLabel ?? (c.track === "NET" ? "Сетевой трафик" : "Журнал SOC"),
           ]),
           [localPracticeId, "Локальные задания"],
         ].map(([key, name]) => (

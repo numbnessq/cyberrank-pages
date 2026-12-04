@@ -76,6 +76,7 @@ export function CaseView({
       </button>
       <p role="status">{status}</p>
       {credited && <b>Практикум зачтён</b>}
+      {c.reading && <p><a href={c.reading.url} target="_blank" rel="noopener noreferrer">{c.reading.label}</a></p>}
     </article>
   );
 }
