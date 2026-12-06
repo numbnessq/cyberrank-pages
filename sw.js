@@ -1,6 +1,6 @@
 /* global self, caches, fetch, Request, URL */
-const version = "d3b9ff0c91f87a203a8c";
-const files = ["assets/AcademyRooms-CX-IGztU.css","assets/AcademyRooms-DszmJ_QC.js","assets/CtfTraining-BtN6CJf3.js","assets/CtfTraining-C7skqKpJ.css","assets/LessonView-B3dgLBZJ.js","assets/LocalPractice-BbV4n5au.css","assets/LocalPractice-az643gLX.js","assets/Reference-S8v6Lg1C.js","assets/SkillTree-4OerVzrE.css","assets/SkillTree-DxzsMsLs.js","assets/StudyGuide-Bv8gYx0l.js","assets/StudyGuide-Dk_UoMqr.css","assets/ctf-reference-9puUVHQQ.js","assets/es-1mVSuzou.js","assets/index-Czx1QbMF.css","assets/index-DlOxHDBe.js","assets/jsx-runtime-DyZJNswf.js","assets/lessonSources-BKZvrxbS.js","bash-practice/README.md","bash-practice/auth.tsv","bash-practice/check.sh","bash-practice/summarize.sh","bash-practice/tasks.sh","example-module.json","fox.jpg","icon-192.png","icon-512.png","index.html","kitsune-mask.jpg","labs/README.md","labs/access_pilot.py","labs/check.py","labs/fixtures.json","labs/http_lab.py","labs/student.py","manifest.webmanifest","python-practice/README.txt","python-practice/events.jsonl","python-practice/report.py","python-practice/test_report.py"];
+const version = "bca52338db4074242fc9";
+const files = ["assets/AcademyRooms-CX-IGztU.css","assets/AcademyRooms-JamswT-Q.js","assets/CtfTraining-BKFnP0n6.js","assets/CtfTraining-C7skqKpJ.css","assets/LessonView-DssioiDu.js","assets/LocalPractice-BbV4n5au.css","assets/LocalPractice-Ct79wOec.js","assets/Reference-a0tRGO6x.js","assets/SkillTree-4OerVzrE.css","assets/SkillTree-DhyhFO6W.js","assets/StudyGuide-CX6LgStD.js","assets/StudyGuide-Dk_UoMqr.css","assets/ctf-reference-9puUVHQQ.js","assets/es-1mVSuzou.js","assets/index-D6uNesjy.js","assets/index-Z8eQlxSf.css","assets/jsx-runtime-DyZJNswf.js","assets/lessonSources-ush2a-hu.js","bash-practice/README.md","bash-practice/auth.tsv","bash-practice/check.sh","bash-practice/summarize.sh","bash-practice/tasks.sh","example-module.json","fox.jpg","icon-192.png","icon-512.png","index.html","kitsune-mask.jpg","labs/README.md","labs/access_pilot.py","labs/check.py","labs/fixtures.json","labs/http_lab.py","labs/student.py","manifest.webmanifest","python-practice/README.txt","python-practice/events.jsonl","python-practice/report.py","python-practice/test_report.py","severin/ground.png","severin/origins.png","severin/people.png","severin/props.png"];
 const scope = new URL(self.registration.scope);
 const prefix = "cyberrank-" + scope.pathname + "-";
 const name = prefix + version;
@@ -33,11 +33,13 @@ self.addEventListener("fetch", (event) => {
   }
   if (urls.has(url.href) || url.pathname.startsWith(scope.pathname + "assets/")) {
     event.respondWith(caches.open(name).then(async (cache) => {
-      const current = await cache.match(request);
+      // Precache fetches and module requests can send different Origin headers.
+      // These versioned, same-origin files serve identical bytes.
+      const current = await cache.match(request, { ignoreVary: true });
       if (current) return current;
       const older = (await caches.keys()).filter((key) => key.startsWith(prefix) && key !== name).reverse();
       for (const key of older) {
-        const found = await (await caches.open(key)).match(request);
+        const found = await (await caches.open(key)).match(request, { ignoreVary: true });
         if (found) return found;
       }
       return fetch(request);
