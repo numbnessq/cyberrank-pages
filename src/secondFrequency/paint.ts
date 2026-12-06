@@ -1,347 +1,733 @@
-import { bounds, type Point } from "./district";
+import {
+  buildings,
+  furniture,
+  locations,
+  project,
+  roomBounds,
+  type Footprint,
+  type Point,
+  type Room,
+} from "./district";
 
 type Ink = CanvasRenderingContext2D;
+type Atlas = {
+  ground: HTMLImageElement;
+  people: HTMLImageElement;
+  props: HTMLImageElement;
+};
+const assetRoot = import.meta.env.BASE_URL + "severin/";
+let requested: Promise<Atlas> | undefined;
+export function loadAtlas() {
+  requested ??= Promise.all(
+    ["ground", "people", "props"].map(async (name) => {
+      const source = new Image();
+      source.src = assetRoot + name + ".png";
+      await source.decode();
+      return source;
+    }),
+  )
+    .then(([ground, people, props]) => ({ ground, people, props }))
+    .catch((error: unknown) => {
+      requested = undefined;
+      throw error;
+    });
+  return requested;
+}
+export function portrait(row: number) {
+  return {
+    backgroundImage: `url(${assetRoot}people.png)`,
+    backgroundPosition: `-0px -${row * 48}px`,
+  };
+}
+export function homeland(index: number) {
+  return {
+    backgroundImage: `url(${assetRoot}origins.png)`,
+    backgroundSize: "500% 100%",
+    backgroundPosition: `${index * 25}% 0`,
+  };
+}
 function rect(
   g: Ink,
-  color: string | CanvasGradient,
+  color: string,
   x: number,
   y: number,
   w: number,
   h: number,
 ) {
   g.fillStyle = color;
-  g.fillRect(x, y, w, h);
+  g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
 }
-function poly(g: Ink, color: string, points: number[][]) {
+function polygon(g: Ink, ink: string, points: Point[]) {
   g.beginPath();
-  points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
+  points.forEach(({ x, y }, i) =>
+    i
+      ? g.lineTo(Math.round(x), Math.round(y))
+      : g.moveTo(Math.round(x), Math.round(y)),
+  );
   g.closePath();
-  g.fillStyle = color;
+  g.fillStyle = ink;
   g.fill();
 }
-function glow(
-  g: Ink,
-  color: string,
-  x: number,
-  y: number,
-  radius: number,
-  stretch = 1,
-) {
-  g.save();
-  g.translate(x, y);
-  g.scale(1, stretch);
-  const grad = g.createRadialGradient(0, 0, 0, 0, 0, radius);
-  grad.addColorStop(0, color);
-  grad.addColorStop(1, color.slice(0, 7) + "00");
-  rect(g, grad, -radius, -radius, radius * 2, radius * 2);
-  g.restore();
+function point(x: number, y: number, z = 0): Point {
+  const p = project({ x, y });
+  return { x: p.x, y: p.y - z };
 }
-function label(
+function groundQuad(g: Ink, color: string, f: Footprint, h = 0) {
+  polygon(g, color, [
+    point(f.x, f.y, h),
+    point(f.x + f.w, f.y, h),
+    point(f.x + f.w, f.y + f.d, h),
+    point(f.x, f.y + f.d, h),
+  ]);
+}
+const seed = (x: number, y: number) =>
+  (Math.imul(x + 187, 1245637) ^ Math.imul(y + 129, 17412)) >>> 0;
+function text(
   g: Ink,
-  text: string,
+  value: string,
   x: number,
   y: number,
   size: number,
   color: string,
 ) {
-  g.font = `700 ${size}px monospace`;
+  g.font = `bold ${size}px monospace`;
   g.textAlign = "center";
   g.fillStyle = color;
-  g.fillText(text, x, y);
+  g.fillText(value, Math.round(x), Math.round(y));
 }
-function block(
+function wall(
   g: Ink,
   x: number,
   y: number,
-  w: number,
+  axis: "x" | "y",
+  run: number,
   h: number,
-  wall: string,
-  roof: string,
-  side: string,
+  ink: string,
+  draw: (w: number) => void,
+  bottom = 0,
 ) {
-  poly(g, roof, [
-    [x, y],
-    [x + 22, y - 18],
-    [x + w + 22, y - 18],
-    [x + w, y],
-  ]);
-  poly(g, side, [
-    [x + w, y],
-    [x + w + 22, y - 18],
-    [x + w + 22, y + h - 18],
-    [x + w, y + h],
-  ]);
-  rect(g, wall, x, y, w, h);
-  rect(g, "#0003", x, y + h - 4, w, 4);
+  const p = point(x, y, bottom + h);
+  g.save();
+  g.transform(axis === "x" ? 1 : -1, 0.5, 0, 1, p.x, p.y);
+  rect(g, ink, 0, 0, run * 32, h);
+  draw(run * 32);
+  g.restore();
 }
-function window(
-  g: Ink,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  color: string,
-) {
-  rect(g, "#0b1722", x - 4, y - 4, w + 8, h + 8);
-  rect(g, color, x, y, w, h);
-  rect(g, "#322c3e", x + w * 0.5, y, 3, h);
-  poly(g, "#fff2", [
-    [x, y + h],
-    [x + w * 0.48, y],
-    [x + w * 0.64, y],
-    [x + w * 0.22, y + h],
-  ]);
-}
-function person(g: Ink, p: Point, coat: string, step = 0, umbrella = false) {
-  const { x, y } = p;
-  g.beginPath();
-  g.ellipse(x, y + 3, 19, 7, 0, 0, Math.PI * 2);
-  g.fillStyle = "#080d19a0";
-  g.fill();
-  rect(g, "#101724", x - 9, y - 14, 6, 14 + step);
-  rect(g, "#101724", x + 3, y - 14, 6, 14 - step);
-  rect(g, coat, x - 12, y - 33, 24, 20);
-  rect(g, "#e7b795", x - 7, y - 42, 14, 12);
-  rect(g, "#202335", x - 9, y - 44, 18, 6);
-  rect(g, "#eeeeff65", x - 11, y - 31, 3, 14);
-  if (umbrella) {
-    poly(g, coat, [
-      [x - 25, y - 37],
-      [x - 19, y - 46],
-      [x - 9, y - 51],
-      [x + 10, y - 51],
-      [x + 20, y - 45],
-      [x + 26, y - 37],
-    ]);
-    rect(g, "#d4d7ec66", x - 12, y - 48, 23, 2);
-  }
-}
-function station(g: Ink, x: number, north: boolean) {
-  block(g, x, 220, 146, 69, "#243048", "#445370", "#1d253c");
-  rect(g, "#101522", x + 33, 241, 77, 47);
-  for (let i = 0; i < 8; i++)
-    rect(
-      g,
-      north ? "#64728a" : "#c2a887",
-      x + 35 + i * 10,
-      north ? 244 : 240,
-      3,
-      north ? 44 : 6,
-    );
-  label(g, north ? "СЕВЕР" : "ВОСТОК", x + 74, 235, 12, "#dce4ef");
-  glow(g, north ? "#2a76f177" : "#f7b76b55", x + 74, 284, 98, 0.38);
-  if (north) {
-    glow(g, "#226ef788", x + 72, 190, 69);
-    label(g, "8", x + 72, 218, 101, "#75aefe");
-  }
-}
-
-export function paintDistrict(g: Ink) {
-  const sky = g.createLinearGradient(0, 0, 0, 275);
-  sky.addColorStop(0, "#11192e");
-  sky.addColorStop(1, "#425370");
-  g.fillStyle = sky;
-  g.fillRect(0, 0, bounds.width, 275);
-  for (let i = 0; i < 27; i++) {
-    const x = i * 48 - 14,
-      h = 20 + ((i * 37) % 120);
-    rect(g, i % 3 ? "#25324a" : "#38445c", x, 165 - h, 42, h);
-    rect(g, "#283955", x + 4, 162 - h, 34, 4);
-    if (i % 4 === 0) rect(g, "#7f809e", x + 28, 145 - h, 1, 18);
-    for (let row = 0; row < (h - 6) / 12; row++) {
-      for (let col = 0; col < 4; col++) {
-        const color =
-          (i * 17 + row * 13 + col * 7) % 11 < 3 ? "#d0a978" : "#526581";
-        rect(g, color, x + 5 + col * 8, 170 - h + row * 12, 4, 3);
-      }
+function bricks(g: Ink, w: number, h: number, kind: string) {
+  for (let y = 0; y < h; y += 7) {
+    rect(g, "#24263249", 0, y, w, 1);
+    for (let x = y % 14 ? 0 : 10; x < w; x += 20) {
+      rect(g, "#251d291f", x, y, 1, 7);
+      rect(g, kind, x + 1, y + 1, Math.min(w - x - 1, 13), 1);
     }
   }
-  rect(g, "#222d40", 0, 250, 1240, 510);
-  poly(g, "#303a4d", [
-    [0, 304],
-    [1240, 304],
-    [1240, 713],
-    [0, 756],
-  ]);
-  poly(g, "#283549", [
-    [330, 389],
-    [934, 389],
-    [864, 632],
-    [423, 632],
-  ]);
-  poly(g, "#384357", [
-    [344, 397],
-    [919, 397],
-    [850, 619],
-    [439, 619],
-  ]);
-  for (let i = 0; i < 215; i++) {
-    const x = (i * 103 + 47) % 1240,
-      y = 280 + ((i * 71) % 480);
-    rect(g, i % 5 ? "#a5c4db0b" : "#c2cef135", x, y, 4 + (i % 14), 1 + (i % 3));
-  }
-  for (let y = 426; y < 610; y += 14) {
-    const offset = (y - 398) * 0.42;
-    rect(g, "#20283762", 344 + offset, y, 575 - offset * 2, 1);
-  }
-  rect(g, "#121c2d", 0, 141, 1240, 43);
-  rect(g, "#3d4d68", 0, 143, 1240, 5);
-  rect(g, "#687892", 0, 153, 1240, 2);
-  rect(g, "#0e1625", 0, 183, 1240, 8);
-  for (const x of [38, 347, 811, 1192]) {
-    poly(g, "#192435", [
-      [x, 181],
-      [x + 30, 181],
-      [x + 30, 314],
-      [x, 328],
-    ]);
-    poly(g, "#495871", [
-      [x + 30, 181],
-      [x + 37, 181],
-      [x + 37, 309],
-      [x + 30, 314],
-    ]);
-  }
-  for (let i = 0; i < 18; i++)
-    poly(g, "#8394a53d", [
-      [567 + i * 13, 329],
-      [576 + i * 13, 329],
-      [573 + i * 13, 352],
-      [564 + i * 13, 352],
-    ]);
-  station(g, 116, true);
-  station(g, 978, false);
-  block(g, 119, 456, 156, 61, "#26394a", "#475a63", "#1b293e");
-  window(g, 132, 468, 40, 22, "#76a2a3");
-  rect(g, "#151e2f", 200, 474, 39, 43);
-  rect(g, "#dbbf75", 229, 497, 3, 3);
-  label(g, "СЛУЖЕБНАЯ", 215, 468, 9, "#d2dbe3");
-  block(g, 433, 344, 108, 46, "#5a3f40", "#77565a", "#342738");
-  glow(g, "#f7a94bb0", 484, 391, 100, 0.32);
-  window(g, 444, 356, 83, 27, "#ffd490");
-  rect(g, "#813f41", 425, 337, 122, 10);
-  label(g, "ЧАЙ", 488, 354, 11, "#ffdbb0");
-  block(g, 340, 563, 129, 53, "#3d3a4b", "#56546b", "#282f45");
-  g.beginPath();
-  g.arc(402, 596, 21, Math.PI, 0);
-  g.lineTo(423, 616);
-  g.lineTo(381, 616);
-  g.fillStyle = "#10192a";
-  g.fill();
-  block(g, 919, 493, 193, 90, "#414255", "#626479", "#282f43");
-  glow(g, "#ef5f6b70", 1007, 500, 91, 0.58);
-  const x = 970,
-    y = 494;
-  poly(g, "#ff7889", [
-    [x, y],
-    [x + 9, y + 8],
-    [x + 35, y + 8],
-    [x + 42, y + 2],
-    [x + 53, y + 2],
-    [x + 54, y - 4],
-    [x + 65, y - 4],
-    [x + 69, y + 8],
-    [x + 57, y + 11],
-    [x + 57, y + 20],
-    [x + 51, y + 20],
-    [x + 50, y + 15],
-    [x + 25, y + 15],
-    [x + 24, y + 22],
-    [x + 18, y + 22],
-    [x + 18, y + 13],
-    [x + 8, y + 12],
-  ]);
-  label(g, "НОЧНАЯ ВЕТКЛИНИКА", 1015, 530, 13, "#ffb5bc");
-  window(g, 937, 546, 50, 24, "#9fcbce");
-  window(g, 1041, 546, 48, 24, "#9fcbce");
-  rect(g, "#182c43", 997, 539, 32, 44);
-  rect(g, "#a4ced299", 1003, 543, 20, 26);
-  glow(g, "#fb82716e", 1024, 591, 113, 0.29);
-  rect(g, "#202f43", 670, 455, 9, 47);
-  glow(g, "#58dfaa85", 675, 443, 55);
-  g.beginPath();
-  g.arc(675, 443, 23, 0, Math.PI * 2);
-  g.fillStyle = "#203d48";
-  g.fill();
-  g.strokeStyle = "#77e4bc";
-  g.lineWidth = 3;
-  g.stroke();
-  g.beginPath();
-  g.moveTo(662, 432);
-  g.lineTo(675, 443);
-  g.lineTo(668, 428);
-  g.stroke();
-  for (const [lx, ly] of [
-    [85, 402],
-    [335, 460],
-    [763, 390],
-    [1158, 405],
-    [790, 663],
-    [83, 671],
-  ]) {
-    glow(g, "#fdc27562", lx, ly + 39, 79, 0.36);
-    rect(g, "#82909e", lx, ly - 47, 3, 88);
-    rect(g, "#ffe2a8", lx - 10, ly - 47, 19, 4);
-  }
-  person(g, { x: 1005, y: 437 }, "#dca66a");
-  person(g, { x: 544, y: 434 }, "#735e9a", 0, true);
-  person(g, { x: 806, y: 469 }, "#525f78", 0, true);
-  person(g, { x: 573, y: 656 }, "#466279", 0, true);
 }
-
-export function paintMovement(
+function windowOn(
   g: Ink,
-  clock: number,
-  p: Point,
-  walking: boolean,
-  edition: number | undefined,
-  waiting: boolean,
-  fixed: boolean,
-  escort: boolean,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  glazing: string,
 ) {
-  const trainX = ((clock / 12) % 1940) - 665;
-  for (let i = 0; i < 5; i++) {
-    const x = trainX + i * 132;
-    block(g, x, 115, 128, 26, "#60728c", "#8e9ab4", "#3d5170");
-    rect(g, "#c47772", x, 134, 128, 3);
-    for (let j = 0; j < 5; j++) rect(g, "#e9cc9d", x + 8 + j * 24, 120, 14, 7);
+  rect(g, "#252630", x - 3, y - 3, w + 6, h + 7);
+  rect(g, glazing, x, y, w, h);
+  rect(g, "#fff4d75a", x + 2, y + 2, w - 4, 2);
+  polygon(g, "#f8eaca45", [
+    { x: x + w * 0.8, y },
+    { x: x + w * 0.33, y: y + h },
+    { x: x + w * 0.16, y: y + h },
+    { x: x + w * 0.62, y },
+  ]);
+  rect(g, "#54464e", x + w / 2, y, 2, h);
+  rect(g, "#6e6973", x - 4, y + h + 2, w + 8, 3);
+}
+function doorOn(g: Ink, x: number, bottom: number, width = 19, glass = false) {
+  rect(g, "#242634", x - 3, bottom - 41, width + 6, 42);
+  rect(g, glass ? "#55787b" : "#56565d", x, bottom - 39, width, 39);
+  rect(g, glass ? "#c9dac4" : "#67656b", x + 2, bottom - 36, width - 4, 23);
+  rect(g, "#3e414a", x + width - 4, bottom - 18, 2, 7);
+  rect(g, "#87818a", x - 4, bottom - 1, width + 8, 3);
+}
+function dachshund(g: Ink, x: number, y: number) {
+  for (const [dx, dy, w, h] of [
+    [0, 0, 25, 5],
+    [23, -4, 9, 7],
+    [30, -2, 7, 3],
+    [5, 4, 3, 6],
+    [23, 4, 3, 6],
+    [-5, -4, 3, 6],
+    [-3, -2, 4, 4],
+  ]) {
+    rect(g, "#ed6a70", x + dx, y + dy, w, h);
+    rect(g, "#ffc39e", x + dx, y + dy, w, 1);
   }
-  for (const [x, number] of [
-    [190, edition],
-    [1050, 218],
-  ] as const) {
-    rect(g, "#131d30", x - 38, 258, 76, 15);
-    label(
+}
+type Building = keyof typeof buildings;
+const material: Record<Building, [number, string, string, string]> = {
+  north: [64, "#536980", "#414e69", "#4e586c"],
+  east: [69, "#5a666e", "#444d5d", "#555966"],
+  kiosk: [48, "#654b4f", "#423543", "#71514f"],
+  office: [57, "#645f65", "#444550", "#525561"],
+  archWest: [69, "#5f4b51", "#433845", "#575366"],
+  archEast: [69, "#6f5557", "#493d4b", "#6b5360"],
+  apartments: [142, "#62555e", "#4f4857", "#68616e"],
+  clinic: [74, "#81595b", "#61434e", "#554e61"],
+  garage: [46, "#50454f", "#3c3444", "#555564"],
+};
+function building(g: Ink, key: Building) {
+  const f = buildings[key];
+  const [h, base, side, roof] = material[key];
+  function face(w: number) {
+    if (key === "north" || key === "east" || key === "garage") {
+      for (let x = 0; x < w; x += 6) rect(g, "#9da6b134", x, 0, 1, h);
+    } else {
+      bricks(g, w, h, "#ab827163");
+    }
+    rect(g, "#31303e", 0, h - 5, w, 5);
+  }
+  wall(g, f.x + f.w, f.y, "y", f.d, h, side, (w) => {
+    face(w);
+    if (key === "kiosk") windowOn(g, 10, 18, w - 19, 19, "#e8aa63");
+    if (key === "clinic") windowOn(g, 13, 28, w - 29, 30, "#bdd8c7");
+    if (key === "apartments")
+      for (let y = 31; y < 120; y += 30)
+        windowOn(g, 25, y, 23, 17, y % 2 ? "#b9a17f" : "#596376");
+  });
+  wall(g, f.x, f.y + f.d, "x", f.w, h, base, (w) => {
+    face(w);
+    if (key === "north" || key === "east") {
+      rect(g, "#252a3d", 12, 24, w - 24, h - 26);
+      for (let x = 15; x < w - 13; x += 5)
+        rect(
+          g,
+          key === "north" ? "#64788e" : "#d6b897",
+          x,
+          25,
+          2,
+          key === "north" ? h - 25 : 8,
+        );
+      rect(g, "#888596", 12, h - 3, w - 24, 3);
+      if (key === "north")
+        for (let y = 28; y < h - 5; y += 11)
+          rect(g, "#35475d", 13, y, w - 26, 1);
+    }
+    if (key === "kiosk") {
+      windowOn(g, 15, 12, w - 29, 26, "#f4b16a");
+      rect(g, "#8a5a55", 4, 6, w - 8, 5);
+      rect(g, "#dac09e", 25, 21, 12, 8);
+      rect(g, "#44374a", 44, 32, 12, 7);
+    }
+    if (key === "office") {
+      windowOn(g, 11, 20, 30, 22, "#8ca6a1");
+      doorOn(g, 59, h);
+      rect(g, "#d4c197", 96, 29, 11, 14);
+      rect(g, "#87736d", 98, 32, 7, 1);
+    }
+    if (key === "clinic") {
+      windowOn(g, 8, 27, 42, 30, "#d7dfc8");
+      windowOn(g, 98, 27, 59, 30, "#d0deca");
+      doorOn(g, 57, h, 22, true);
+      rect(g, "#806569", 53, h + 1, 29, 3);
+      dachshund(g, 57, 15);
+    }
+    if (key === "archWest" || key === "archEast") {
+      for (let row = 8; row < h - 25; row += 26)
+        windowOn(g, 18, row, w - 36, 15, row === 8 ? "#827282" : "#bbaa82");
+      rect(g, "#ded2ad", 10, h - 24, 7, 11);
+    }
+    if (key === "apartments") {
+      for (let row = 15; row < h - 17; row += 24)
+        for (let x = 13; x < w - 22; x += 31)
+          windowOn(g, x, row, 17, 13, seed(x, row) % 3 ? "#778184" : "#e7be86");
+      doorOn(g, 47, h);
+    }
+    if (key === "garage")
+      for (let x = 13; x < w - 22; x += 35) {
+        rect(g, "#363a4a", x, 15, 27, 30);
+        for (let y = 18; y < 44; y += 4) rect(g, "#605967", x, y, 27, 1);
+      }
+  });
+  groundQuad(g, roof, f, h + 1);
+  groundQuad(
+    g,
+    "#797a87",
+    { ...f, x: f.x + 0.07, y: f.y + 0.08, w: f.w - 0.16, d: 0.1 },
+    h + 3,
+  );
+  groundQuad(
+    g,
+    "#323344",
+    { ...f, x: f.x + 0.29, y: f.y + 0.24, w: f.w - 0.58, d: f.d - 0.48 },
+    h + 2,
+  );
+  for (let t = 0.42; t < f.d - 0.2; t += 0.42)
+    groundQuad(
       g,
-      number === undefined ? "НЕТ СВЯЗИ" : `ВЫПУСК ${number}`,
-      x,
-      269,
-      9,
-      number === 214 ? "#ffd9a1" : "#aef0c9",
+      "#5e607466",
+      { x: f.x + 0.31, y: f.y + t, w: f.w - 0.63, d: 0.03 },
+      h + 3,
     );
-  }
-  if (waiting) person(g, { x: 288, y: 381 }, "#954f70", 0, true);
-  if (escort) {
-    person(
+  if (key === "apartments" || key === "clinic") {
+    const vent = { x: f.x + 1.25, y: f.y + 1.1, w: 0.85, d: 0.6 };
+    wall(
       g,
-      { x: p.x - 30, y: p.y + 12 },
-      "#954f70",
-      walking ? Math.round(Math.sin(clock / 62) * 2) : 0,
-      true,
+      vent.x,
+      vent.y + vent.d,
+      "x",
+      vent.w,
+      13,
+      "#5a5667",
+      () => {},
+      h + 2,
     );
-    rect(g, "#d4aa83", p.x - 22, p.y + 2, 13, 9);
+    groundQuad(g, "#858290", vent, h + 15);
   }
-  person(g, { x: 1046, y: 613 }, "#d0dde0");
-  if (!fixed) {
-    person(g, { x: 222, y: 332 }, "#536b89", 0, true);
-    person(g, { x: 262, y: 342 }, "#686784", 0, true);
+}
+function glow(g: Ink, p: Point, r: number, color: string, squash = 0.43) {
+  g.save();
+  g.translate(p.x, p.y);
+  g.scale(1, squash);
+  for (let i = 5; i > 0; i--) {
+    g.globalAlpha = 0.022 + i * 0.015;
+    g.beginPath();
+    g.ellipse(
+      0,
+      0,
+      Math.round((r * i) / 5),
+      Math.round((r * i) / 5),
+      0,
+      0,
+      Math.PI * 2,
+    );
+    g.fillStyle = color;
+    g.fill();
+  }
+  g.restore();
+}
+function materialAt(x: number, y: number, room: Room) {
+  if (room === "office") return 2;
+  if (room === "reception") return x >= 7 ? 5 : 3;
+  if (x >= 23 && x <= 30 && y >= 19 && y <= 22) return 3;
+  if (x >= 15 && x <= 23 && y >= 17 && y <= 22) return 2;
+  if (x >= 19 && x <= 24 && y >= 11 && y <= 16) return 4;
+  if (
+    (y >= 9 && y < 15) ||
+    (x >= 23 && y < 11) ||
+    (x < 10 && y >= 15 && y <= 22)
+  )
+    return 1;
+  return 0;
+}
+function drawFloor(g: Ink, atlas: Atlas, room: Room) {
+  const b = roomBounds[room];
+  for (let x = Math.floor(b.x); x < b.x + b.w; x++)
+    for (let y = Math.floor(b.y); y < b.y + b.d; y++) {
+      const p = point(x, y);
+      const tile = materialAt(x, y, room);
+      g.drawImage(atlas.ground, tile * 64, 0, 64, 32, p.x - 32, p.y, 64, 32);
+      if (room === "street" && seed(x, y) % 13 === 0) {
+        groundQuad(g, "#8f9ca774", {
+          x: x + 0.11,
+          y: y + 0.1,
+          w: 0.62,
+          d: 0.11,
+        });
+        groundQuad(g, "#a9b5b95e", {
+          x: x + 0.45,
+          y: y + 0.24,
+          w: 0.28,
+          d: 0.08,
+        });
+      }
+    }
+  if (room === "street") {
+    for (const [x, y, r, c] of [
+      [7.7, 13.7, 105, "#4f89e2"],
+      [13.8, 14.4, 116, "#ffab60"],
+      [26.2, 21.5, 104, "#e58479"],
+      [27.6, 21.3, 96, "#b8e4c4"],
+      [27, 8, 104, "#e9b880"],
+    ] as const) {
+      glow(g, point(x, y), r, c);
+      const p = point(x, y);
+      for (let i = 0; i < 34; i++) {
+        const salt = seed(i, i + 7);
+        const dx = (salt % 101) - 50,
+          dy = ((salt >>> 8) % 47) - 18;
+        rect(g, i % 3 ? "#dce4e52c" : c, p.x + dx, p.y + dy, 2 + (salt % 9), 1);
+      }
+    }
+    // Cable conduit from the north enclosure to the cabinet.
+    const wire = [
+      point(6.6, 13.05),
+      point(5.1, 13.05),
+      point(5.1, 18.55),
+      point(5.25, 18.55),
+    ];
+    g.strokeStyle = "#81838d";
+    g.lineWidth = 2;
+    g.beginPath();
+    wire.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+    g.stroke();
+    for (let i = 0; i < 9; i++)
+      groundQuad(g, "#b1afb889", {
+        x: 24.1 + i * 0.58,
+        y: 8.6,
+        w: 0.29,
+        d: 0.43,
+      });
+  }
+}
+function furnishing(g: Ink, f: Footprint, h: number, color: string) {
+  wall(g, f.x + f.w, f.y, "y", f.d, h, "#514653", () => {});
+  wall(g, f.x, f.y + f.d, "x", f.w, h, "#635059", (w) => {
+    for (let x = 12; x < w - 5; x += 22) rect(g, "#322d3b", x, 7, 8, 2);
+  });
+  groundQuad(g, color, f, h);
+}
+function prop(g: Ink, a: Atlas, index: number, p: Point) {
+  const q = project(p);
+  g.drawImage(a.props, index * 64, 0, 64, 48, q.x - 32, q.y - 37, 64, 48);
+}
+function city(g: Ink, w: number, h: number, offset: number) {
+  rect(g, "#1b2439", 0, 0, w, h);
+  for (let y = 0; y < h; y += 14)
+    rect(g, `rgba(119,111,137,${Math.max(0, 0.15 - y / 2800)})`, 0, y, w, 14);
+  for (let i = -2; i < w / 23 + 4; i++) {
+    const j = i + Math.floor(offset / 160);
+    const x = i * 26 - ((offset * 0.16) % 26);
+    const k = seed(j, 10);
+    const top = 30 + (k % 109);
+    rect(g, j % 2 ? "#303950" : "#354057", x, top, 21, 195 - top);
+    for (let y = top + 7; y < 184; y += 9)
+      for (let p = 3; p < 18; p += 6) {
+        if (seed(p + j, y) % 3 === 0)
+          rect(g, (p + y) % 4 ? "#807878" : "#c29977", x + p, y, 2, 2);
+      }
+  }
+}
+function trainTrack(g: Ink, t: number) {
+  const x = 2,
+    y = 8.05,
+    length = 33;
+  for (let i = 0; i < length; i += 2.9) {
+    const f = { x: x + i + 0.1, y: y + 0.22, w: 0.32, d: 0.34 };
+    wall(g, f.x, f.y + f.d, "x", f.w, 65, "#575d6b", () => {});
+    wall(g, f.x + f.w, f.y, "y", f.d, 65, "#3c465c", () => {});
+  }
+  const rail = { x, y, w: length, d: 1.04 };
+  groundQuad(g, "#4c4e60", rail, 65);
+  wall(
+    g,
+    x,
+    y + 1.04,
+    "x",
+    length,
+    10,
+    "#6a6878",
+    (w) => rect(g, "#343b52", 0, 6, w, 2),
+    55,
+  );
+  for (const d of [0.27, 0.78])
+    groundQuad(g, "#aca4aa", { x, y: y + d, w: length, d: 0.055 }, 66);
+  for (let i = 0; i < 7; i++) {
+    const shift = ((t / 570) % 45) - 4 + i * 1.72;
+    if (shift < 2 || shift > 33.2) continue;
+    const f = { x: shift, y: y + 0.12, w: 1.61, d: 0.78 };
+    wall(
+      g,
+      f.x,
+      f.y + f.d,
+      "x",
+      f.w,
+      23,
+      "#6b8190",
+      (w) => {
+        rect(g, "#823f50", 0, 18, w, 3);
+        for (let b = 5; b < w - 5; b += 11) rect(g, "#ead1a0", b, 6, 6, 7);
+      },
+      66,
+    );
+    groundQuad(g, "#a6a4ad", f, 89);
+  }
+}
+export type Actor = {
+  point: Point;
+  row: number;
+  direction: number;
+  frame: number;
+};
+type Item = { key: number; draw: (g: Ink) => void };
+type Scene = { floor: HTMLCanvasElement; origin: Point; items: Item[] };
+const scenes = new Map<Room, Scene>();
+export function makeScene(room: Room, a: Atlas) {
+  const hit = scenes.get(room);
+  if (hit) return hit;
+  const b = roomBounds[room];
+  const origin = point(b.x, b.y + b.d + 2, 0);
+  origin.y = point(b.x - 2, b.y - 2).y;
+  const floor = document.createElement("canvas");
+  floor.width = (b.d + b.w + 5) * 32;
+  floor.height = (b.d + b.w + 5) * 16;
+  const g = floor.getContext("2d");
+  if (g) {
+    g.translate(-origin.x, -origin.y);
+    drawFloor(g, a, room);
+  }
+  const items: Item[] = [];
+  if (room === "street")
+    (Object.keys(buildings) as Building[]).forEach((key) => {
+      const f = buildings[key];
+      const sprite = document.createElement("canvas");
+      sprite.width = Math.ceil(32 * (f.w + f.d) + 16);
+      sprite.height = Math.ceil(16 * (f.w + f.d) + material[key][0] + 24);
+      const at = point(f.x, f.y + f.d);
+      at.x -= 8;
+      at.y = point(f.x, f.y, material[key][0] + 18).y;
+      const ink = sprite.getContext("2d");
+      if (ink) {
+        ink.translate(-at.x, -at.y);
+        building(ink, key);
+      }
+      items.push({
+        key: f.x + f.y + f.w + f.d,
+        draw: (g) => g.drawImage(sprite, at.x, at.y),
+      });
+    });
+  if (room === "street") {
+    const assets: [number, Point][] = [
+      [0, { x: 10.45, y: 14.25 }],
+      [0, { x: 25, y: 21.9 }],
+      [1, locations.clock],
+      [2, { x: 11.2, y: 10.7 }],
+      [2, { x: 23.2, y: 21.3 }],
+      [3, { x: 24.4, y: 21.6 }],
+    ];
+    assets.forEach(([i, p]) =>
+      items.push({ key: p.x + p.y, draw: (g) => prop(g, a, i, p) }),
+    );
   } else {
-    person(g, { x: 925, y: 324 }, "#536b89", 0, true);
+    const list =
+      room === "office"
+        ? ([
+            ["desk", 34, "#766477"],
+            ["cabinet", 62, "#728386"],
+          ] as const)
+        : ([
+            ["exam", 30, "#6c8382"],
+            ["partitionTop", 57, "#a0a9a0"],
+            ["partitionBottom", 45, "#818d8d"],
+            ["counter", 35, "#87948c"],
+            ["bench", 15, "#896e6e"],
+            ["table", 27, "#967d76"],
+          ] as const);
+    list.forEach(([key, h, color]) => {
+      const f = furniture[key];
+      items.push({
+        key: f.x + f.y + f.w + f.d,
+        draw: (g) => {
+          furnishing(g, f, h, color);
+          const p = point(f.x + f.w * 0.56, f.y + f.d * 0.62, h);
+          if (key === "desk") {
+            rect(g, "#222839", p.x - 8, p.y - 21, 22, 17);
+            rect(g, "#769f9b", p.x - 6, p.y - 19, 17, 12);
+            rect(g, "#c0d0b1", p.x - 4, p.y - 16, 9, 1);
+          }
+          if (key === "table") {
+            rect(g, "#e0c7ae", p.x, p.y - 6, 5, 7);
+            rect(g, "#626568", p.x + 10, p.y - 10, 9, 12);
+          }
+          if (key === "bench") prop(g, a, 3, { x: f.x + 1.25, y: f.y + 2.9 });
+        },
+      });
+    });
   }
-  person(g, p, "#738fed", walking ? Math.round(Math.sin(clock / 62) * 3) : 0);
-  for (let i = 0; i < 95; i++) {
-    const x = (i * 157 + clock * 0.028) % 1240,
-      y = (i * 89 + clock * 0.045) % 760;
-    rect(g, "#dcefff46", x, y, (i % 3) + 1, 1);
+  const scene = { floor, origin, items };
+  scenes.set(room, scene);
+  return scene;
+}
+function backWalls(g: Ink, room: Room) {
+  const b = roomBounds[room],
+    h = 59;
+  wall(
+    g,
+    b.x,
+    b.y - 0.07,
+    "x",
+    b.w,
+    h,
+    room === "office" ? "#646573" : "#839692",
+    (w) => {
+      rect(g, "#c9c9b7", 0, 12, w, 2);
+      rect(g, "#45445a", 0, h - 5, w, 5);
+      windowOn(g, 18, 14, 39, 26, room === "office" ? "#627e92" : "#d4ddbf");
+      if (room === "reception") windowOn(g, w - 100, 14, 58, 27, "#c8d3c4");
+    },
+  );
+  wall(
+    g,
+    b.x - 0.07,
+    b.y,
+    "y",
+    b.d,
+    52,
+    room === "office" ? "#4d5264" : "#637b7c",
+    (w) => {
+      rect(g, "#b1bbac", 0, 25, w, 2);
+    },
+  );
+}
+function board(g: Ink, place: "north" | "east", issue: number | undefined) {
+  const f = buildings[place],
+    p = point(f.x + f.w * 0.5, f.y + f.d + 0.06, 46);
+  if (place === "north") {
+    glow(g, { x: p.x, y: p.y - 36 }, 45, "#548df5", 0.92);
+    text(g, "8", p.x, p.y - 12, 32, "#b3d2ff");
+    text(g, "ВОСЬМОЕ КОЛЬЦО", p.x, p.y - 3, 6, "#cedbfb");
+  } else {
+    text(g, "ВОСТОК", p.x, p.y - 9, 11, "#efc998");
   }
+  rect(g, "#232436", p.x - 37, p.y, 74, 13);
+  rect(g, "#626473", p.x - 37, p.y, 74, 1);
+  text(
+    g,
+    issue ? `ВЫПУСК ${issue}` : "НЕТ СВЯЗИ",
+    p.x,
+    p.y + 10,
+    8,
+    issue === 214 ? "#f5cb91" : "#c8edbf",
+  );
+}
+function archTop(g: Ink, player: Point) {
+  const arch = { x: 15.8, y: 17.5, w: 2.7, d: 1.85 };
+  g.save();
+  if (
+    player.x >= 15.4 &&
+    player.x <= 19.05 &&
+    player.y >= 16.7 &&
+    player.y < 20.1
+  )
+    g.globalAlpha = 0.53;
+  wall(
+    g,
+    arch.x + arch.w,
+    arch.y,
+    "y",
+    arch.d,
+    23,
+    "#544653",
+    (w) => bricks(g, w, 23, "#9d7165"),
+    42,
+  );
+  wall(
+    g,
+    arch.x,
+    arch.y + arch.d,
+    "x",
+    arch.w,
+    23,
+    "#704f59",
+    (w) => bricks(g, w, 23, "#ba8370"),
+    42,
+  );
+  groundQuad(g, "#625569", arch, 65);
+  g.restore();
+}
+export type Frame = {
+  room: Room;
+  camera: Point;
+  width: number;
+  height: number;
+  time: number;
+  edition?: number;
+  actors: Actor[];
+  player: Point;
+  gateHeld: boolean;
+  title?: boolean;
+};
+export function paint(g: Ink, a: Atlas, f: Frame) {
+  const { room, camera, width, height, time, actors, player } = f;
+  if (room === "street") city(g, width, height, camera.x);
+  else rect(g, "#24283a", 0, 0, width, height);
+  g.save();
+  g.translate(
+    Math.round(width / 2 - camera.x),
+    Math.round(height * 0.57 - camera.y),
+  );
+  const { floor, origin, items } = makeScene(room, a);
+  g.drawImage(floor, Math.round(origin.x), Math.round(origin.y));
+  if (room === "street") {
+    trainTrack(g, time);
+    const train = (time / 570) % 45;
+    if (train > 7 && train < 18)
+      glow(g, point(train + 2, 12.15), 105, "#cbb789");
+  } else backWalls(g, room);
+  const moving: Item[] = actors.map((actor) => {
+    const { x, y } = actor.point;
+    let key = x + y;
+    if (room === "street")
+      for (const f of Object.values(buildings)) {
+        if (
+          (y >= f.y + f.d - 0.09 &&
+            y < f.y + f.d + 1.35 &&
+            x >= f.x - 0.32 &&
+            x <= f.x + f.w + 0.32) ||
+          (x >= f.x + f.w - 0.09 &&
+            x < f.x + f.w + 1.25 &&
+            y >= f.y - 0.32 &&
+            y <= f.y + f.d + 0.32)
+        )
+          key = Math.max(key, f.x + f.y + f.w + f.d + 0.05);
+      }
+    return {
+      key,
+      draw: (g) => {
+        const p = project(actor.point);
+        g.drawImage(
+          a.people,
+          (actor.direction * 4 + actor.frame) * 32,
+          actor.row * 48,
+          32,
+          48,
+          Math.round(p.x - 16),
+          Math.round(p.y - 44),
+          32,
+          48,
+        );
+      },
+    };
+  });
+  if (room === "street") {
+    moving.push({ key: 38, draw: (g) => archTop(g, player) });
+    moving.push({ key: 27.5, draw: (g) => board(g, "north", f.edition) });
+    moving.push({ key: 37.5, draw: (g) => board(g, "east", 218) });
+    const p = point(13.45, 13.63, 39);
+    moving.push({
+      key: 30,
+      draw: (g) => {
+        rect(g, "#412d3b", p.x - 21, p.y - 13, 42, 15);
+        text(
+          g,
+          "ЧАЙ",
+          p.x,
+          p.y - 2,
+          10,
+          Math.floor(time / 750) % 7 === 2 ? "#b0795c" : "#ffe1a0",
+        );
+      },
+    });
+  } else if (room === "reception" && !f.gateHeld) {
+    moving.push({
+      key: 12.45,
+      draw: (g) => {
+        wall(g, 6.65, 4.76, "y", 1.82, 37, "#667e8090", (w) => {
+          rect(g, "#b4c1b6", w - 8, 22, 4, 2);
+        });
+      },
+    });
+  }
+  for (const item of [...items, ...moving].sort((a, b) => a.key - b.key))
+    item.draw(g);
+  g.restore();
 }

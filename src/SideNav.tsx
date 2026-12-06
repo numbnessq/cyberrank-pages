@@ -5,6 +5,7 @@ import {
   BookOpen,
   ChartNoAxesCombined,
   Compass,
+  Gamepad2,
   FileUp,
   Flag,
   FlaskConical,
@@ -19,7 +20,7 @@ import {
 } from "lucide-react";
 export const pages = [
   ["home", "Центр подготовки", Compass],
-  ["second-frequency", "Вторая частота", Compass],
+  ["second-frequency", "Игра", Gamepad2],
   ["contracts", "Контракты", Flag],
   ["character", "Мой персонаж", UserRound],
   ["tree", "Дерево навыков", Waypoints],

@@ -275,6 +275,13 @@ export function App() {
   const routeLessons = pentestRoute.map((id) => core.find((lesson) => lesson.id === id)!);
   const routeNext = routeLessons.find((lesson) =>
     !p.completed.includes(lesson.id) && available(lesson.requires, p));
+  if (page === "second-frequency" && library) {
+    return <main className="sf-game-host">
+      <SecondFrequency stories={p.stories} act={async action => !!(await save(latest => ({
+        ...latest, stories: updateStories(latest.stories, action),
+      })))}/>
+    </main>;
+  }
   return (
     <Catalog.Provider value={lessons}>
       <div className="shell">
@@ -298,10 +305,6 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
-          ) : page === "second-frequency" ? (
-            <SecondFrequency stories={p.stories} act={async action => !!(await save(latest => ({
-              ...latest, stories: updateStories(latest.stories, action),
-            })))}/>
           ) : page === "first-shift" ? (
             <BroadcastDesk saved={p.broadcast} act={async m=>{await save(latest=>({...latest,broadcast:recordBroadcast(latest.broadcast,m)}));}}
               reset={async()=>{await save(latest=>({...latest,broadcast:undefined}));}}/>

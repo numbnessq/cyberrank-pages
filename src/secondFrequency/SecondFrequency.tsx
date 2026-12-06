@@ -8,11 +8,13 @@ import {
 import { Desk } from "./Desk";
 import { DistrictMap } from "./DistrictMap";
 import { locations, type Place, type Point } from "./district";
+import { homeland, portrait } from "./paint";
 import { originIds, origins, type Origin } from "./origins";
 import {
   closingReceipt,
   clues,
   confirmedStorySkills,
+  currentChapter,
   displayedIssue,
   storyCompetencies,
   type Chapter,
@@ -24,16 +26,18 @@ import {
 import "./secondFrequency.css";
 
 type Act = (action: StoryAction) => Promise<boolean>;
-type Window = Place | "phone" | "journal" | "pass";
+type Window = Place | "phone" | "pause" | "settings";
 
 function StoryDialog({
   title,
   children,
   close,
+  wide,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
+  wide?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -42,7 +46,7 @@ function StoryDialog({
   return (
     <dialog
       ref={dialog}
-      className="sf-dialog"
+      className={"sf-dialog" + (wide ? " sf-dialog-wide" : "")}
       aria-labelledby="sf-dialog-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -64,11 +68,7 @@ export function StoryInvite({ stories }: { stories?: Stories }) {
   return (
     <section className="sf-invite">
       <div>
-        <p className="sf-kicker">Северин · Восьмое кольцо</p>
         <h2>Вторая частота</h2>
-        <p>
-          Последний поезд. Северный вход закрыт, а табло ведёт людей к решётке.
-        </p>
       </div>
       <a className="sf-main-button" href="#second-frequency">
         {stories?.metro?.chapter ? "Вернуться в Северин" : "Войти в Северин"}{" "}
@@ -82,10 +82,12 @@ function OriginSelect({
   stories,
   start,
   act,
+  back,
 }: {
   stories?: Stories;
   start: () => void;
   act: Act;
+  back: () => void;
 }) {
   const [origin, setOrigin] = useState<Origin>("metro");
   const [train, setTrain] = useState(false);
@@ -114,15 +116,9 @@ function OriginSelect({
   }
   return (
     <div className="sf-shell sf-setup">
-      <header className="sf-intro">
-        <div className="sf-city-silhouette" aria-hidden="true" />
-        <p className="sf-kicker">CyberRank · Сюжетная RPG</p>
-        <h1>
-          Вторая
-          <br />
-          частота<span>.</span>
-        </h1>
-        <p>Пять происхождений · первая глава в Северине</p>
+      <header className="sf-selection-head">
+        <h1>Происхождение героя</h1>
+        <button onClick={back}>Назад</button>
       </header>
       <section className="sf-origins" aria-label="Происхождение героя">
         {originIds.map((id) => (
@@ -130,9 +126,20 @@ function OriginSelect({
             key={id}
             onClick={() => choose(id)}
             aria-pressed={id === origin}
+            data-origin={id}
           >
+            <div
+              className="sf-homeland"
+              style={homeland(originIds.indexOf(id))}
+              aria-hidden="true"
+            >
+              <i
+                className="sf-portrait"
+                style={portrait([0, 4, 5, 6, 7][originIds.indexOf(id)])}
+              />
+            </div>
             <strong>{origins[id].place}</strong>
-            <span>{origins[id].name}</span>
+            <span>{stories?.[id]?.name ?? origins[id].name}</span>
             {id !== "metro" && <small>В разработке</small>}
           </button>
         ))}
@@ -226,7 +233,17 @@ function OriginSelect({
   );
 }
 
-function Phone({ s, nick, act }: { s: Chapter; nick: string; act: Act }) {
+function Phone({
+  s,
+  nick,
+  act,
+  sound,
+}: {
+  s: Chapter;
+  nick: string;
+  act: Act;
+  sound: boolean;
+}) {
   const [attach, setAttach] = useState<Clue | "">("");
   const dialogEnd = useRef<HTMLDivElement>(null);
   const [listen, setListen] = useState(false);
@@ -276,11 +293,13 @@ function Phone({ s, nick, act }: { s: Chapter; nick: string; act: Act }) {
         <button onClick={() => void act({ kind: "hint", level: "stuck" })}>
           Я совсем застрял
         </button>
-        {messages.length > 0 && typeof speechSynthesis !== "undefined" && (
-          <button disabled={listen} onClick={voice}>
-            Прослушать ответ
-          </button>
-        )}
+        {messages.length > 0 &&
+          sound &&
+          typeof speechSynthesis !== "undefined" && (
+            <button disabled={listen} onClick={voice}>
+              Прослушать ответ
+            </button>
+          )}
       </div>
       <div className="sf-attach">
         <label>
@@ -449,51 +468,40 @@ function PlaceScene({
       </>
     );
 
-  return (
-    <>
-      {s.patient ? (
-        <>
-          <p>
-            Лёха ставит переноску на стол и прикрывает дверь, чтобы в коридоре
-            стало тише. Он просит женщину рассказать, когда кот ел и как дышал в
-            дороге. Потом садится на уровень переноски и ждёт, пока кот сам
-            покажет морду.
-          </p>
-          <p>
-            <b>Лёха</b>{" "}
-            {s.route === "escort"
+  if (place === "clinic")
+    return (
+      <>
+        <p>
+          <b>Лёха</b>{" "}
+          {s.heldDoor
+            ? s.route === "escort"
               ? `${name}, спасибо, что довёл её. Она у решётки уже продрогла.`
               : s.route === "call"
-                ? `${name}, хорошо, что сразу позвонил. Она бы так и ждала у табло.`
-                : `${name}, я забрал её, пока ты смотрел табло. Она всё пыталась понять, почему решётка закрыта.`}
-          </p>
-        </>
-      ) : (
-        <>
-          <p>
-            Красная такса над дверью отражается в мокрой переноске. Лёха снимает
-            перчатки и пододвигает женщине стул.
-          </p>
-          <button onClick={() => void act({ kind: "patient" })}>
-            {s.route === "escort"
-              ? "Помочь занести переноску"
-              : "Встретить пациентку у входа"}
-          </button>
-        </>
-      )}
-      {!s.interview && (
-        <p>
-          <b>Лёха</b> Я про отца всё думаю. Если они меня возьмут, кому он будет
-          звонить, когда опять сломается кран? Ладно. Пойдём на кухню, когда
-          сдашь смену.
+                ? `${name}, хорошо, что сразу позвонил.`
+                : `${name}, я забрал её, пока ты смотрел табло.`
+            : `${name}, придержи внутреннюю дверь. У меня переноска в руках.`}
         </p>
-      )}
-      {s.fixed && s.seenStreet && !s.interview && (
+        {s.heldDoor && (
+          <p>
+            <b>Лёха</b> По-английски кот уже заведует отделением. А у меня всё
+            ещё пробное собеседование.
+          </p>
+        )}
+        {s.fixed && s.seenStreet && (
+          <p>
+            <b>Лёха</b> Пойдём на кухню, если у тебя есть минута.
+          </p>
+        )}
+      </>
+    );
+  return (
+    <>
+      {!s.interview && (
         <button
           className="sf-main-button"
           onClick={() => void act({ kind: "interview" })}
         >
-          Зайти на кухню персонала
+          Помочь с собеседованием
         </button>
       )}
       {s.interview === "rehearsal" && (
@@ -530,10 +538,23 @@ function PlaceScene({
           Перед уходом проверить рабочий телефон
         </button>
       )}
-      {s.finished && (
-        <section className="sf-finale" aria-label="Конец первой главы">
-          <p className="sf-kicker">Рабочий телефон · Входящая квитанция</p>
-          <pre>{closingReceipt}</pre>
+      {s.finished && <Receipt name={name} />}
+    </>
+  );
+}
+
+function Receipt({ name }: { name: string }) {
+  const [dialogue, setDialogue] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDialogue(true), 1400);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <section className="sf-finale" aria-label="Конец первой главы">
+      <p className="sf-kicker">Рабочий телефон · Входящая квитанция</p>
+      <pre>{closingReceipt}</pre>
+      {dialogue && (
+        <>
           <p>
             <b>Даня</b> Ты ещё на станции?
           </p>
@@ -544,12 +565,127 @@ function PlaceScene({
             <b>Даня</b> Тогда просто запомни время. Завтра объясню.
           </p>
           <strong>Конец первой главы</strong>
-        </section>
+        </>
+      )}
+    </section>
+  );
+}
+type Options = { sound: boolean; reduced: boolean; overview: boolean };
+const optionKey = "cyberrank.severin.options.v2";
+function readOptions(): Options {
+  const base = {
+    sound: false,
+    reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    overview: false,
+  };
+  try {
+    const saved = JSON.parse(localStorage.getItem(optionKey) ?? "null");
+    return saved
+      ? {
+          sound: typeof saved.sound === "boolean" ? saved.sound : base.sound,
+          reduced:
+            typeof saved.reduced === "boolean" ? saved.reduced : base.reduced,
+          overview:
+            typeof saved.overview === "boolean"
+              ? saved.overview
+              : base.overview,
+        }
+      : base;
+  } catch {
+    return base;
+  }
+}
+function Settings({
+  options,
+  change,
+}: {
+  options: Options;
+  change: (key: keyof Options) => void;
+}) {
+  const entries = [
+    ["sound", "Звук"],
+    ["reduced", "Уменьшить движение"],
+    ["overview", "Обзор квартала"],
+  ] as const;
+  return (
+    <div className="sf-options">
+      {entries.map(([key, label]) => (
+        <label key={key}>
+          <input
+            type="checkbox"
+            checked={options[key]}
+            onChange={() => change(key)}
+          />
+          {label}
+        </label>
+      ))}
+      <p>
+        WASD или стрелки · ходьба. E · действие. Можно указать точку мышью или
+        касанием.
+      </p>
+    </div>
+  );
+}
+function GamePhone({
+  s,
+  persona,
+  act,
+  sound,
+}: {
+  s: Chapter;
+  persona: Persona;
+  act: Act;
+  sound: boolean;
+}) {
+  const [tab, setTab] = useState<"chat" | "journal" | "pass">("chat");
+  return (
+    <>
+      <nav className="sf-row sf-phone-tabs" aria-label="Разделы телефона">
+        <button aria-pressed={tab === "chat"} onClick={() => setTab("chat")}>
+          Даня
+        </button>
+        <button
+          aria-pressed={tab === "journal"}
+          onClick={() => setTab("journal")}
+        >
+          Журнал
+        </button>
+        <button aria-pressed={tab === "pass"} onClick={() => setTab("pass")}>
+          Пропуск
+        </button>
+      </nav>
+      {tab === "chat" ? (
+        <Phone s={s} nick={persona.nick} act={act} sound={sound} />
+      ) : tab === "pass" ? (
+        <div className="sf-board">
+          <b>{persona.name}</b>
+          <small>Ночной техник · Восьмое кольцо</small>
+        </div>
+      ) : (
+        <>
+          <p className="sf-kicker">{persona.nick} · Свидетельства</p>
+          {!s.steps && (
+            <p>Здесь появятся снимки, вывод пульта и отметки обслуживания.</p>
+          )}
+          {(Object.keys(s.evidence) as Clue[]).map((id) => (
+            <details className="sf-editor" key={id}>
+              <summary>{clues[id].name}</summary>
+              <pre>{s.evidence[id]}</pre>
+            </details>
+          ))}
+          {s.fixed && (
+            <p className="sf-success">
+              Подтверждено ·{" "}
+              {[...confirmedStorySkills({ metro: persona })]
+                .map((id) => storyCompetencies[id])
+                .join(" / ")}
+            </p>
+          )}
+        </>
       )}
     </>
   );
 }
-
 export function SecondFrequency({
   stories,
   act,
@@ -558,9 +694,22 @@ export function SecondFrequency({
   act: Act;
 }) {
   const persona = stories?.metro;
-  const [select, setSelect] = useState(!persona?.chapter);
+  const [mode, setMode] = useState<"title" | "select" | "play">("title");
   const [screen, setScreen] = useState<Window>();
   const [failed, setFailed] = useState(false);
+  const [options, setOptions] = useState(readOptions);
+  const checkpoint = useRef<(() => Promise<void>) | null>(null);
+  function choice(key: keyof Options) {
+    setOptions((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      try {
+        localStorage.setItem(optionKey, JSON.stringify(next));
+      } catch {
+        /* Storage is optional for display preferences. */
+      }
+      return next;
+    });
+  }
   const close = () => {
     setScreen(undefined);
     setFailed(false);
@@ -571,92 +720,165 @@ export function SecondFrequency({
     return result;
   }
   async function stop(point: Point, place?: Place) {
-    if ((await save({ kind: "move", point, place })) && place) setScreen(place);
+    if (!(await save({ kind: "move", point, place })) || !place) return;
+    if (
+      [
+        "clinicDoor",
+        "boothDoor",
+        "officeExit",
+        "receptionExit",
+        "swing",
+      ].includes(place)
+    ) {
+      await save({ kind: "door", place });
+      return;
+    }
+    setScreen(place);
   }
-  if (!persona?.chapter || select)
+  async function panel(id: Window) {
+    setScreen(id);
+    await checkpoint.current?.();
+  }
+  async function exit() {
+    await checkpoint.current?.();
+    location.hash = "academy/rooms";
+  }
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (
+        e.key === "Escape" &&
+        !e.defaultPrevented &&
+        mode === "play" &&
+        !screen
+      )
+        setScreen("pause");
+    };
+    document.addEventListener("keydown", key);
+    return () => document.removeEventListener("keydown", key);
+  }, [mode, screen]);
+  if (mode === "select")
     return (
       <OriginSelect
         stories={stories}
-        start={() => setSelect(false)}
+        start={() => setMode("play")}
         act={save}
+        back={() => setMode("title")}
       />
     );
-  const s = persona.chapter;
-  const title =
-    screen === "phone"
-      ? "Даня"
-      : screen === "journal"
-        ? "Журнал смены"
-        : screen === "pass"
-          ? "Служебный пропуск"
-          : screen
-            ? locations[screen].name
-            : "";
+  if (mode === "title" || !persona?.chapter)
+    return (
+      <div className="sf-shell sf-title-menu">
+        <DistrictMap {...options} active={false} />
+        <div className="sf-title-copy">
+          <a href="#academy/rooms">← В CyberRank</a>
+          <h1>
+            Вторая
+            <br />
+            частота<span>.</span>
+          </h1>
+          <p>Последний поезд</p>
+          <button
+            className="sf-main-button"
+            onClick={() => setMode(persona?.chapter ? "play" : "select")}
+          >
+            {persona?.chapter
+              ? "Продолжить — Северин, Восьмое кольцо"
+              : "Начать историю"}
+          </button>
+          <button onClick={() => setScreen("settings")}>Настройки</button>
+        </div>
+        {screen === "settings" && (
+          <StoryDialog title="Настройки" close={close}>
+            <Settings options={options} change={choice} />
+          </StoryDialog>
+        )}
+      </div>
+    );
+  const s = currentChapter(persona.chapter);
+  const names = {
+    phone: "Рабочий телефон",
+    pause: "Пауза",
+    settings: "Настройки",
+  };
+  const title = screen
+    ? screen === "phone" || screen === "pause" || screen === "settings"
+      ? names[screen]
+      : locations[screen].name
+    : "";
   const objective = s.finished
     ? "Глава пройдена"
     : s.interview
-      ? "Проверь рабочий телефон"
-      : s.fixed
-        ? s.seenStreet
-          ? "Клиника · собеседование Лёхи"
-          : "Посмотри на переход после ремонта"
-        : s.route
-          ? "Сверь табло и источник объявления"
-          : "Проверь, что происходит у северного входа";
-  const skills = confirmedStorySkills(stories);
+      ? "Проверить рабочий телефон"
+      : s.room === "reception" && !s.heldDoor
+        ? "Лёха попросил придержать дверь"
+        : s.fixed
+          ? s.seenStreet
+            ? "Лёха ждёт на кухне"
+            : "Взглянуть на табло с улицы"
+          : s.route === "escort" && !s.patient
+            ? "Проводить женщину к красной таксе"
+            : s.route
+              ? "Сверить объявления и источник"
+              : "Почему люди ждут у решётки?";
   return (
     <div className="sf-shell sf-play">
-      <header className="sf-game-head">
-        <div>
-          <p className="sf-kicker">Северин · Восьмое кольцо</p>
-          <h1>Последний поезд</h1>
-        </div>
-        <div className="sf-row">
-          <button onClick={() => setScreen("phone")}>Телефон</button>
-          <button onClick={() => setScreen("journal")}>Журнал</button>
-          <button onClick={() => setScreen("pass")}>Пропуск</button>
-        </div>
-      </header>
-      <div className="sf-objective">
+      <DistrictMap
+        chapter={s}
+        active={!screen}
+        {...options}
+        onStop={stop}
+        checkpoint={checkpoint}
+      />
+      <div className="sf-hud">
         <span>{objective}</span>
-        <button onClick={() => setSelect(true)}>Происхождения</button>
+        <div className="sf-row">
+          <button
+            aria-pressed={options.overview}
+            onClick={() => choice("overview")}
+          >
+            {options.overview ? "Ближе" : "Обзор"}
+          </button>
+          <button onClick={() => void panel("phone")}>Телефон</button>
+          <button onClick={() => void panel("pause")}>Пауза</button>
+        </div>
       </div>
-      <DistrictMap chapter={s} active={!screen} onStop={stop} />
       {failed && !screen && (
-        <p role="alert">Сохранение не завершилось. Повтори действие.</p>
+        <p className="sf-map-error" role="alert">
+          Сохранение не завершилось. Повтори действие.
+        </p>
       )}
       {screen && (
-        <StoryDialog key={screen} title={title} close={close}>
+        <StoryDialog
+          key={screen}
+          title={title}
+          close={close}
+          wide={screen === "booth" || screen === "phone"}
+        >
           {failed && (
             <p role="alert">Сохранение не завершилось. Повтори действие.</p>
           )}
           {screen === "phone" ? (
-            <Phone s={s} nick={persona.nick} act={save} />
-          ) : screen === "journal" ? (
-            <>
-              <p className="sf-kicker">{persona.nick} · Свидетельства</p>
-              {!s.steps && (
-                <p>
-                  Здесь появятся снимки, вывод пульта и отметки обслуживания.
-                </p>
-              )}
-              {(Object.keys(s.evidence) as Clue[]).map((id) => (
-                <details className="sf-editor" key={id}>
-                  <summary>{clues[id].name}</summary>
-                  <pre>{s.evidence[id]}</pre>
-                </details>
-              ))}
-              {!!skills.size && (
-                <p className="sf-success">
-                  Подтверждено ·{" "}
-                  {[...skills].map((id) => storyCompetencies[id]).join(" / ")}
-                </p>
-              )}
-            </>
-          ) : screen === "pass" ? (
-            <div className="sf-board">
-              <b>{persona.name}</b>
-              <small>Ночной техник · Восьмое кольцо</small>
+            <GamePhone
+              s={s}
+              persona={persona}
+              act={save}
+              sound={options.sound}
+            />
+          ) : screen === "settings" ? (
+            <Settings options={options} change={choice} />
+          ) : screen === "pause" ? (
+            <div className="sf-row">
+              <button onClick={close}>Продолжить</button>
+              <button onClick={() => setScreen("settings")}>Настройки</button>
+              <button
+                onClick={() => {
+                  close();
+                  setMode("select");
+                }}
+              >
+                Происхождения
+              </button>
+              <button onClick={() => void exit()}>В CyberRank</button>
             </div>
           ) : (
             <PlaceScene place={screen} persona={persona} s={s} act={save} />

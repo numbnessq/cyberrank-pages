@@ -4,46 +4,62 @@ import { otherHosts } from "../src/secondFrequency/network";
 const button = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true });
 const dialog = (page: Page) => page.getByRole("dialog");
-async function close(page: Page) {
-  await button(page, "Закрыть").click();
-}
-async function walk(page: Page, name: string, touch = false) {
-  const marker = page
+const close = async (page: Page) => button(page, "Закрыть").click();
+const map = (page: Page) =>
+  page.getByRole("region", { name: "Карта Восьмого кольца" });
+async function mark(page: Page, name: string, touch = false) {
+  await page.locator(".sf-map-list summary").click();
+  const choice = page
     .getByRole("navigation", { name: "Места квартала" })
     .getByRole("button", { name, exact: true });
-  if (touch) await marker.tap();
-  else await marker.click();
+  if (touch) await choice.tap();
+  else await choice.click();
+  const menu = page.locator(".sf-map-list[open] summary");
+  if (await menu.isVisible()) await menu.click();
+}
+async function walk(page: Page, name: string, touch = false) {
+  await mark(page, name, touch);
   await expect(
     dialog(page).getByRole("heading", { name, exact: true }),
-  ).toBeVisible({ timeout: 26000 });
+  ).toBeVisible({ timeout: 30000 });
+}
+async function room(page: Page, door: string, target: string, touch = false) {
+  await mark(page, door, touch);
+  await expect(map(page)).toHaveAttribute("data-room", target, {
+    timeout: 30000,
+  });
 }
 async function start(page: Page, name: string, nick: string) {
   await page.goto("/");
-  await page.getByRole("link", { name: /Войти в Северин/ }).click();
+  await page.getByRole("link", { name: "Игра", exact: true }).click();
+  await button(page, "Начать историю").click();
   await button(page, "Сесть в электричку").click();
   await button(page, "А что ты написал?").click();
   await page.getByLabel("Имя персонажа").fill(name);
   await page.getByLabel("Никнейм").fill(nick);
   await button(page, "Выйти на платформу").click();
-  await expect(
-    page.getByRole("heading", { name: "Последний поезд" }),
-  ).toBeVisible();
+  await expect(map(page)).toHaveAttribute("data-render-ready", "true");
 }
-async function fix(page: Page, nick: string, extended: boolean, touch = false) {
+async function repair(
+  page: Page,
+  nick: string,
+  extended: boolean,
+  touch = false,
+) {
+  await room(page, "Дверь служебной будки", "office", touch);
   await walk(page, "Служебная будка", touch);
   await expect(dialog(page).getByText(new RegExp(nick))).toBeVisible();
-  for (const action of [
+  for (const name of [
     "Разрешить имя · Север",
     "Разрешить имя · Восток",
     "GET · Север",
     "GET · Восток",
   ]) {
-    await button(page, action).click();
-    if (action.startsWith("GET")) {
+    await button(page, name).click();
+    if (name.startsWith("GET"))
       await expect(dialog(page).getByRole("status")).toContainText(
         /200 OK[\s\S]*X-Edition: (214|218)/,
       );
-    }
   }
   if (extended) {
     await button(page, "Ведомость").click();
@@ -72,21 +88,28 @@ async function fix(page: Page, nick: string, extended: boolean, touch = false) {
   await expect(dialog(page).getByText(/Ремонт подтверждён/)).toBeVisible();
   await close(page);
 }
-async function finish(page: Page, expectedInterview: RegExp, touch = false) {
-  await walk(page, "Киоск с чаем", touch);
-  await expect(dialog(page).getByText(/Наконец-то/)).toBeVisible();
-  await close(page);
-  await walk(page, "Ветклиника", touch);
-  await button(page, "Зайти на кухню персонала").click();
-  await expect(dialog(page).getByText(expectedInterview)).toBeVisible();
+async function holdDoor(page: Page, touch = false) {
+  await mark(page, "Внутренняя дверь клиники", touch);
+  await expect(page.getByText("Лёха попросил придержать дверь")).toHaveCount(
+    0,
+    { timeout: 15000 },
+  );
+}
+async function finish(page: Page, expected: RegExp, touch = false) {
+  await walk(page, "Кухня персонала", touch);
+  await button(page, "Помочь с собеседованием").click();
+  await expect(dialog(page).getByText(expected)).toBeVisible();
   await button(page, "Перед уходом проверить рабочий телефон").click();
   await expect(
     dialog(page).getByText(/подтверждение доставки выпуска 219/),
   ).toBeVisible();
+  await expect(
+    dialog(page).getByText("Конец первой главы", { exact: true }),
+  ).toBeVisible();
 }
 
 test.describe.configure({ mode: "parallel" });
-test("Метро сначала · клавиатура и мышь · старый профиль, чат и перезагрузка", async ({
+test("Восток сначала · пульт, перезагрузка внутри, чат, возврат из Академии", async ({
   page,
 }) => {
   test.setTimeout(155000);
@@ -103,19 +126,13 @@ test("Метро сначала · клавиатура и мышь · стар�
     ),
   );
   await start(page, "Марк", "sh1zuka");
-  await button(page, "Пропуск").click();
-  await expect(dialog(page).getByText("Марк", { exact: true })).toBeVisible();
-  await close(page);
-  await page.keyboard.down("ArrowUp");
-  await page.waitForTimeout(1250);
-  await page.keyboard.up("ArrowUp");
-  await expect(page.locator(".sf-pin.nearby")).toContainText("Северное табло");
-  await expect(async () => {
-    await page.keyboard.press("e");
-    await expect(dialog(page)).toBeVisible({ timeout: 400 });
-  }).toPass({ timeout: 4000 });
+  await page.keyboard.press("e");
   await expect(dialog(page).getByText(/выпуск 214/)).toBeVisible();
   await close(page);
+  await expect(map(page)).toBeFocused();
+  await page.keyboard.down("ArrowRight");
+  await page.waitForTimeout(500);
+  await page.keyboard.up("ArrowRight");
   await walk(page, "Восточное табло");
   await expect(dialog(page).getByText(/выпуск 218/)).toBeVisible();
   await close(page);
@@ -124,27 +141,41 @@ test("Метро сначала · клавиатура и мышь · стар�
   await close(page);
   await button(page, "Телефон").click();
   await button(page, "Дань, куда смотреть?").click();
-  await expect(dialog(page).getByText(/подключены одинаково/)).toBeVisible();
+  await expect(
+    dialog(page).getByText(/Ты видел закрытую решётку/),
+  ).toBeVisible();
+  await page.getByLabel("Приложить свидетельство").selectOption("gate");
+  await button(page, "Вот что я нашёл").click();
+  await page.getByLabel("Приложить свидетельство").selectOption("east");
+  await button(page, "Вот что я нашёл").click();
+  await expect(
+    dialog(page).getByText(/На Севере 214, на Востоке 218/),
+  ).toBeVisible();
   await page.getByLabel("Приложить свидетельство").selectOption("receipt");
   await button(page, "Вот что я нашёл").click();
   await expect(dialog(page).getByText(/снимаю версию/)).toBeVisible();
+  await button(page, "Пропуск").click();
+  await expect(dialog(page).getByText("Марк", { exact: true })).toBeVisible();
   await close(page);
   await walk(page, "Зелёные часы");
-  await expect(dialog(page).getByText(/23:54/)).toBeVisible();
   await close(page);
-  await fix(page, "sh1zuka", true);
+  await repair(page, "sh1zuka", true);
   await page.reload();
+  await button(page, "Продолжить — Северин, Восьмое кольцо").click();
+  await expect(map(page)).toHaveAttribute("data-room", "office");
+  await button(page, "Пауза").click();
+  await button(page, "В CyberRank").click();
+  await expect(page).toHaveURL(/#academy\/rooms/);
+  await page.getByRole("link", { name: "Игра", exact: true }).click();
+  await button(page, "Продолжить — Северин, Восьмое кольцо").click();
+  await expect(map(page)).toHaveAttribute("data-room", "office");
+  await room(page, "Выход из будки", "street");
   await walk(page, "Северное табло");
   await expect(dialog(page).getByText(/выпуск 218/)).toBeVisible();
   await close(page);
+  await room(page, "Дверь ветклиники", "reception");
+  await holdDoor(page);
   await finish(page, /собеседование уже идёт/);
-  await close(page);
-  await page.reload();
-  await expect(page.getByText("Глава пройдена")).toBeVisible();
-  await page.goto("/#home");
-  await expect(
-    page.getByRole("heading", { name: "Старый профиль" }),
-  ).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -154,29 +185,51 @@ test.describe("Мобильная версия", () => {
     hasTouch: true,
     isMobile: true,
   });
-  test("Помощь сначала · касания · отдельный персонаж и короткое собеседование", async ({
+  test("Женщина и клиника сначала · арка, касания, настройки и финал", async ({
     page,
   }) => {
     test.setTimeout(155000);
-    await start(page, "Саша", "ночная_смена");
+    await page.goto("/#second-frequency");
+    await button(page, "Настройки").click();
+    await dialog(page).getByLabel("Уменьшить движение").check();
+    await expect(dialog(page).getByLabel("Звук")).not.toBeChecked();
+    await close(page);
+    await page.goto("/#home");
+    await page.getByRole("button", { name: "Меню", exact: true }).tap();
+    await page.getByRole("link", { name: "Игра", exact: true }).tap();
+    await button(page, "Начать историю").tap();
+    await button(page, "Сесть в электричку").tap();
+    await button(page, "А что ты написал?").tap();
+    await page.getByLabel("Имя персонажа").fill("Марк");
+    await page.getByLabel("Никнейм").fill("sh1zuka");
+    await button(page, "Выйти на платформу").tap();
+    await button(page, "Обзор").tap();
+    await expect(button(page, "Ближе")).toBeVisible();
+    await button(page, "Ближе").tap();
     await walk(page, "Женщина с переноской", true);
     await button(page, "Провожу вас к клинике").tap();
     await close(page);
-    await walk(page, "Ветклиника", true);
-    await button(page, "Помочь занести переноску").tap();
+    await walk(page, "Двор с аркой", true);
+    await close(page);
+    await room(page, "Дверь ветклиники", "reception", true);
+    await walk(page, "Лёха", true);
     await expect(
-      dialog(page).getByText(/Саша, спасибо, что довёл/),
+      dialog(page).getByText(/Марк, придержи внутреннюю дверь/),
     ).toBeVisible();
     await close(page);
-    await button(page, "Происхождения").tap();
-    await page.getByRole("button", { name: /Деревня Ваня/ }).tap();
-    await page.getByLabel("Имя персонажа").fill("Ваня");
-    await page.getByLabel("Никнейм").fill("pump");
-    await button(page, "Сохранить персонажа").tap();
-    await expect(page.getByText("Персонаж сохранён.")).toBeVisible();
-    await page.getByRole("button", { name: /Мегаполис Дима/ }).tap();
-    await button(page, "Продолжить главу").tap();
-    await fix(page, "ночная_смена", false, true);
+    await holdDoor(page, true);
+    await walk(page, "Лёха", true);
+    await expect(
+      dialog(page).getByText(/Марк, спасибо, что довёл/),
+    ).toBeVisible();
+    await close(page);
+    await room(page, "Выход из клиники", "street", true);
+    await repair(page, "sh1zuka", false, true);
+    await room(page, "Выход из будки", "street", true);
+    await walk(page, "Киоск с чаем", true);
+    await expect(dialog(page).getByText(/Наконец-то/)).toBeVisible();
+    await close(page);
+    await room(page, "Дверь ветклиники", "reception", true);
     await finish(page, /успеваете повторить первую фразу/, true);
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),

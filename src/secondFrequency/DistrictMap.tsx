@@ -1,314 +1,543 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
 import {
-  bounds,
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent,
+  type RefObject,
+} from "react";
+import {
   distance,
+  lineClear,
   locations,
   nearRadius,
   pathTo,
+  project,
+  roomBounds,
+  startPoint,
+  unproject,
   walkable,
   walkingSpeed,
   type Place,
   type Point,
+  type Room,
 } from "./district";
-import { paintDistrict, paintMovement } from "./paint";
+import { loadAtlas, paint, type Actor } from "./paint";
 import { displayedIssue, type Chapter } from "./story";
 
+type Walk = { points: Point[]; place?: Place };
 type Props = {
-  chapter: Chapter;
-  active: boolean;
-  onStop: (point: Point, place?: Place) => Promise<void>;
+  chapter?: Chapter;
+  active?: boolean;
+  overview: boolean;
+  reduced: boolean;
+  sound: boolean;
+  onStop?: (point: Point, place?: Place) => Promise<void>;
+  checkpoint?: RefObject<(() => Promise<void>) | null>;
 };
 const entries = Object.entries(locations) as [
   Place,
   (typeof locations)[Place],
 ][];
-const directions: Record<string, Point> = {
-  arrowup: { x: 0, y: -1 },
-  w: { x: 0, y: -1 },
-  ц: { x: 0, y: -1 },
-  arrowdown: { x: 0, y: 1 },
-  s: { x: 0, y: 1 },
-  ы: { x: 0, y: 1 },
-  arrowleft: { x: -1, y: 0 },
-  a: { x: -1, y: 0 },
-  ф: { x: -1, y: 0 },
-  arrowright: { x: 1, y: 0 },
-  d: { x: 1, y: 0 },
-  в: { x: 1, y: 0 },
-};
-type Destination = { points: Point[]; place?: Place };
-export function DistrictMap({ chapter, active, onStop }: Props) {
-  const view = useRef<HTMLDivElement>(null);
-  const scene = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const current = useRef(chapter.position);
-  const destination = useRef<Destination | undefined>(undefined);
-  const keys = useRef(new Set<string>());
-  const pending = useRef(false);
-  const live = useRef({ chapter, active, onStop });
-  const [target, setTarget] = useState<Place>();
-  const [near, setNear] = useState<Place>();
-  useEffect(() => {
-    live.current = { chapter, active, onStop };
-  }, [chapter, active, onStop]);
-  useEffect(() => {
-    if (!active) {
-      keys.current.clear();
-      destination.current = undefined;
-      setTarget(undefined);
-    } else {
-      view.current?.focus({ preventScroll: true });
-    }
-  }, [active]);
+const screenKeys: Record<string, Point> = {};
+for (const [keys, dir] of [
+  [["arrowup", "w", "ц"], { x: 0, y: -1 }],
+  [["arrowdown", "s", "ы"], { x: 0, y: 1 }],
+  [["arrowleft", "a", "ф"], { x: -1, y: 0 }],
+  [["arrowright", "d", "в"], { x: 1, y: 0 }],
+] as const)
+  for (const key of keys) screenKeys[key] = dir;
 
-  function go(point: Point, place?: Place) {
-    if (!active || pending.current) return;
-    keys.current.clear();
-    const points = pathTo(current.current, point);
-    destination.current = points.length ? { points, place } : undefined;
-    setTarget(points.length ? place : undefined);
+function visible(room: Room, s?: Chapter) {
+  return entries.filter(
+    ([id, p]) =>
+      p.room === room &&
+      (id !== "guest" || !s?.route) &&
+      (id !== "swing" || !s?.heldDoor) &&
+      (id !== "kitchen" ||
+        (!!s?.fixed && !!s.seenStreet && (!!s.heldDoor || !!s.interview))),
+  );
+}
+function nearby(p: Point, room: Room, s?: Chapter) {
+  return visible(room, s).reduce<{ id: Place; gap: number } | undefined>(
+    (best, [id, target]) => {
+      const gap = distance(p, target);
+      return gap < (best?.gap ?? nearRadius) && lineClear(p, target, room)
+        ? { id, gap }
+        : best;
+    },
+    undefined,
+  )?.id;
+}
+function actors(
+  room: Room,
+  hero: Actor,
+  time: number,
+  s: Chapter | undefined,
+  movement: boolean,
+): Actor[] {
+  const make = (
+    x: number,
+    y: number,
+    row: number,
+    direction = 0,
+    frame = 0,
+  ): Actor => ({ point: { x, y }, row, direction, frame });
+  const idle = movement ? Math.floor(time / 1600) % 3 : 0;
+  if (room === "office") return [hero];
+  if (room === "reception") {
+    const visitor = s?.route || s?.patient ? [make(3.2, 5.25, 1, 1, idle)] : [];
+    return [
+      hero,
+      make(s?.heldDoor ? 4.7 : 5.4, 5.24, 2, 1, s?.heldDoor ? 0 : 3),
+      ...visitor,
+    ];
   }
+  const moving = movement ? (time / 1800) % 4 : 1;
+  const passengers = s?.fixed
+    ? [make(27.5 - moving * 0.35, 9.3 - moving * 0.55, 4, 2, idle)]
+    : [
+        make(7.05, 13.69, 4, 3),
+        make(8.35, 13.8, 5, 3),
+        make(10.15, 15.46, 6, 0, idle),
+      ];
+  const visitor = !s?.route
+    ? [make(9.25, 14.95, 1, 1, idle)]
+    : s.route === "escort" && !s.patient && s.heldDoor !== true
+      ? [
+          make(
+            hero.point.x - 0.36,
+            hero.point.y + 0.44,
+            1,
+            hero.direction,
+            hero.frame,
+          ),
+        ]
+      : [];
+  return [
+    hero,
+    make(25.95, 10.15, 5, 1),
+    make(13.45, 13.88, 7, 0),
+    ...passengers,
+    ...visitor,
+  ];
+}
+function viewSize(canvas: HTMLCanvasElement, room: Room, overview: boolean) {
+  const w = canvas.clientWidth,
+    h = canvas.clientHeight;
+  const scale = overview
+    ? room === "street"
+      ? 0.86
+      : 1.15
+    : w < 600
+      ? 1.55
+      : 1.8;
+  return {
+    width: Math.max(1, Math.round(w / scale)),
+    height: Math.max(1, Math.round(h / scale)),
+  };
+}
+function anchor(p: Point, room: Room, width: number, height: number): Point {
+  const b = roomBounds[room];
+  const camera = project(p);
+  const x1 = project({ x: b.x, y: b.y + b.d }).x,
+    x2 = project({ x: b.x + b.w, y: b.y }).x;
+  const y1 = project({ x: b.x, y: b.y }).y,
+    y2 = project({ x: b.x + b.w, y: b.y + b.d }).y;
+  const clamp = (n: number, min: number, max: number) =>
+    min > max ? (min + max) / 2 : Math.min(Math.max(min, n), max);
+  return {
+    x: clamp(camera.x, x1 + width * 0.29, x2 - width * 0.29),
+    y: clamp(camera.y, y1 + height * 0.18, y2 - height * 0.2),
+  };
+}
+export function DistrictMap(props: Props) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const target = useRef<Walk | undefined>(undefined);
+  const camera = useRef<Point>(project(startPoint));
+  const live = useRef(props);
+  const current = useRef<Point>(props.chapter?.position ?? startPoint);
+  const room = useRef<Room>(props.chapter?.room ?? "street");
+  const held = useRef(new Set<string>());
+  const [focus, setFocus] = useState<Place>();
+  const [destination, setDestination] = useState<Place>();
+  const [assetError, setAssetError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  const audio = useRef<AudioContext | null>(null);
+  const interacting = useRef(false);
+  const lastSaved = useRef(current.current);
+  const title = !props.chapter;
+  useEffect(() => {
+    live.current = props;
+    if ((props.chapter?.room ?? "street") !== room.current) {
+      room.current = props.chapter?.room ?? "street";
+      current.current = props.chapter?.position ?? startPoint;
+      camera.current = project(current.current);
+      lastSaved.current = current.current;
+      target.current = undefined;
+      setDestination(undefined);
+    }
+    if (!props.active) {
+      held.current.clear();
+      target.current = undefined;
+      setDestination(undefined);
+    }
+  }, [props]);
 
   useEffect(() => {
-    const graphic = canvas.current?.getContext("2d");
-    const viewport = view.current;
-    const world = scene.current;
-    if (!graphic || !viewport || !world) return;
-    const background = document.createElement("canvas");
-    background.width = bounds.width;
-    background.height = bounds.height;
-    const context = background.getContext("2d");
-    if (context) paintDistrict(context);
-    const held = keys.current;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0,
-      last = 0,
-      lastPaint = 0;
-    let size = { width: viewport.clientWidth, height: viewport.clientHeight };
-    const resize = new ResizeObserver(() => {
-      size = { width: viewport.clientWidth, height: viewport.clientHeight };
-    });
-    resize.observe(viewport);
+    if (props.active) canvas.current?.focus({ preventScroll: true });
+  }, [props.active, props.overview]);
+  useEffect(() => {
+    const checkpoint = props.checkpoint;
+    if (!checkpoint) return;
+    checkpoint.current = () => savePoint();
+    return () => {
+      checkpoint.current = null;
+    };
+  });
 
-    function closest() {
-      const match = entries
-        .filter(([id]) => id !== "guest" || !live.current.chapter.route)
-        .reduce<[Place, number] | undefined>((best, [id, point]) => {
-          const gap = distance(current.current, point);
-          return gap < (best?.[1] ?? nearRadius) ? [id, gap] : best;
-        }, undefined);
-      return match?.[0];
+  function savePoint(place?: Place) {
+    const onStop = live.current.onStop;
+    if (
+      !onStop ||
+      (!place && distance(lastSaved.current, current.current) < 0.015)
+    )
+      return queue.current;
+    const point = current.current;
+    lastSaved.current = point;
+    queue.current = queue.current
+      .catch(() => {})
+      .then(() => onStop(point, place));
+    return queue.current;
+  }
+  function interact(place?: Place) {
+    if (!place || !live.current.active || interacting.current) return;
+    target.current = undefined;
+    setDestination(undefined);
+    held.current.clear();
+    interacting.current = true;
+    void savePoint(place).finally(() => {
+      interacting.current = false;
+    });
+  }
+  function go(p: Point, place?: Place) {
+    if (!live.current.active || interacting.current) return;
+    if (
+      place &&
+      nearby(current.current, room.current, live.current.chapter) === place
+    ) {
+      interact(place);
+      return;
     }
-    function stop(place?: Place) {
-      if (pending.current) return;
-      pending.current = true;
-      void live.current.onStop(current.current, place).finally(() => {
-        pending.current = false;
-      });
-    }
-    function down(e: KeyboardEvent) {
+    const points = pathTo(current.current, p, room.current);
+    if (!points.length) return;
+    held.current.clear();
+    target.current = { points, place };
+    setDestination(place);
+  }
+  function activateSound() {
+    if (
+      !live.current.sound ||
+      audio.current ||
+      typeof AudioContext === "undefined"
+    )
+      return;
+    audio.current = new AudioContext();
+    void audio.current.resume().catch(() => {});
+  }
+  function stepSound() {
+    const a = audio.current;
+    if (!live.current.sound || !a || a.state !== "running") return;
+    const oscillator = a.createOscillator(),
+      gain = a.createGain();
+    oscillator.type = "triangle";
+    oscillator.frequency.setValueAtTime(82, a.currentTime);
+    oscillator.frequency.exponentialRampToValueAtTime(
+      40,
+      a.currentTime + 0.065,
+    );
+    gain.gain.setValueAtTime(0.016, a.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.075);
+    oscillator.connect(gain);
+    gain.connect(a.destination);
+    oscillator.start();
+    oscillator.stop(a.currentTime + 0.08);
+  }
+  useEffect(() => {
+    const surface = canvas.current;
+    const g = surface?.getContext("2d", { alpha: false });
+    if (!surface || !g) return;
+    let dispose = false,
+      frame = 0,
+      last = 0,
+      stride = 0,
+      face = 0,
+      step = 0,
+      lastSave = 0;
+    let focusId: Place | undefined;
+    const keys = held.current;
+    const pressed = (e: KeyboardEvent) => {
       if (
         !live.current.active ||
-        pending.current ||
-        e.altKey ||
-        e.ctrlKey ||
+        interacting.current ||
         e.metaKey ||
-        !(
-          e.target === document.body ||
-          (e.target instanceof HTMLElement &&
-            viewport?.contains(e.target) &&
-            e.target.tagName !== "BUTTON")
-        )
+        e.ctrlKey ||
+        e.altKey ||
+        (document.activeElement !== surface &&
+          document.activeElement !== document.body)
       )
         return;
       const key = e.key.toLowerCase();
-      if (Object.hasOwn(directions, key)) {
+      if (Object.hasOwn(screenKeys, key)) {
         e.preventDefault();
-        held.add(key);
-        destination.current = undefined;
-        setTarget(undefined);
-      } else if (["e", "у", "enter"].includes(key)) {
-        const place = closest();
-        if (place) {
-          e.preventDefault();
-          held.clear();
-          destination.current = undefined;
-          setTarget(undefined);
-          stop(place);
-        }
+        activateSound();
+        target.current = undefined;
+        setDestination(undefined);
+        keys.add(key);
+      } else if (["e", "у", "enter"].includes(key) && !e.repeat) {
+        e.preventDefault();
+        interact(nearby(current.current, room.current, live.current.chapter));
       }
-    }
-    function up(e: KeyboardEvent) {
-      if (held.delete(e.key.toLowerCase()) && !held.size) stop();
-    }
-    function blur() {
-      if (held.size) {
-        held.clear();
-        stop();
+    };
+    const release = (e: KeyboardEvent) => {
+      if (keys.delete(e.key.toLowerCase()) && !keys.size) void savePoint();
+    };
+    const blur = () => {
+      if (keys.size) {
+        keys.clear();
+        void savePoint();
       }
-    }
-    function animate(time: number) {
-      const dt = last ? Math.min((time - last) / 1000, 0.05) : 0;
-      last = time;
-      const p = current.current;
-      const dest = destination.current;
-      const to = dest?.points[0];
-      const vector = to
-        ? { x: to.x - p.x, y: to.y - p.y }
-        : [...held].reduce(
+    };
+    document.addEventListener("keydown", pressed);
+    document.addEventListener("keyup", release);
+    window.addEventListener("blur", blur);
+    void loadAtlas()
+      .then((atlas) => {
+        if (dispose) return;
+        const draw = (time: number) => {
+          const state = live.current;
+          const where = room.current;
+          const dt = last ? Math.min((time - last) / 1000, 0.065) : 0;
+          last = time;
+          const walk = target.current;
+          const to = walk?.points[0];
+          const from = current.current;
+          const arrows = [...keys].reduce(
             (sum, key) => ({
-              x: sum.x + directions[key].x,
-              y: sum.y + directions[key].y,
+              x: sum.x + screenKeys[key].x,
+              y: sum.y + screenKeys[key].y,
             }),
             { x: 0, y: 0 },
           );
-      const length = Math.hypot(vector.x, vector.y);
-      if (to && length <= walkingSpeed * dt) {
-        current.current = to;
-        dest.points.shift();
-        if (!dest.points.length) {
-          destination.current = undefined;
-          setTarget(undefined);
-          stop(dest.place);
-        }
-      } else if (length) {
-        const next = {
-          x: p.x + (vector.x / length) * walkingSpeed * dt,
-          y: p.y + (vector.y / length) * walkingSpeed * dt,
+          const steer = to
+            ? { x: to.x - from.x, y: to.y - from.y }
+            : unproject(arrows);
+          const length = Math.hypot(steer.x, steer.y);
+          if (to && length <= walkingSpeed * dt && walk) {
+            current.current = to;
+            walk.points.shift();
+            if (!walk.points.length) {
+              target.current = undefined;
+              setDestination(undefined);
+              if (walk.place) interact(walk.place);
+              else void savePoint();
+            }
+          } else if (length && dt) {
+            const delta = {
+              x: (steer.x * walkingSpeed * dt) / length,
+              y: (steer.y * walkingSpeed * dt) / length,
+            };
+            const next = { x: from.x + delta.x, y: from.y + delta.y };
+            const alongX = { x: next.x, y: from.y },
+              alongY = { x: from.x, y: next.y };
+            if (walkable(next, where)) current.current = next;
+            else if (!to && walkable(alongX, where)) current.current = alongX;
+            else if (!to && walkable(alongY, where)) current.current = alongY;
+            else if (to) {
+              target.current = undefined;
+              setDestination(undefined);
+              void savePoint();
+            }
+          }
+          if (
+            where === "reception" &&
+            !state.chapter?.heldDoor &&
+            !state.chapter?.interview &&
+            ((from.x < 6.57 && current.current.x >= 6.57) ||
+              (from.x > 6.88 && current.current.x <= 6.88))
+          ) {
+            current.current = from;
+            target.current = undefined;
+            setDestination(undefined);
+          }
+          const walked = distance(from, current.current);
+          if (walked > 0.0005) {
+            const d = project({
+              x: current.current.x - from.x,
+              y: current.current.y - from.y,
+            });
+            face = d.y >= 0 ? (d.x >= 0 ? 0 : 1) : d.x >= 0 ? 3 : 2;
+            stride += walked;
+            const index = Math.floor(stride / 0.25);
+            if (index !== step && index % 2) {
+              stepSound();
+            }
+            step = index;
+            if (time - lastSave > 1100) {
+              lastSave = time;
+              void savePoint();
+            }
+          }
+          const nextFocus = state.active
+            ? nearby(current.current, where, state.chapter)
+            : undefined;
+          if (nextFocus !== focusId) {
+            focusId = nextFocus;
+            setFocus(nextFocus);
+          }
+          const { width, height } = viewSize(surface, where, state.overview);
+          if (surface.width !== width || surface.height !== height) {
+            surface.width = width;
+            surface.height = height;
+          }
+          g.imageSmoothingEnabled = false;
+          const aim = title
+            ? project({ x: 8.1, y: 14.8 })
+            : anchor(current.current, where, width, height);
+          const k = state.reduced ? 1 : dt ? 1 - Math.exp(-dt * 7) : 1;
+          camera.current = {
+            x: camera.current.x + (aim.x - camera.current.x) * k,
+            y: camera.current.y + (aim.y - camera.current.y) * k,
+          };
+          const t = state.reduced ? 5300 : time + 2900;
+          const hero = {
+            point: current.current,
+            row: 0,
+            direction: face,
+            frame: walked ? step % 4 : 0,
+          };
+          paint(g, atlas, {
+            room: where,
+            camera: camera.current,
+            width,
+            height,
+            time: t,
+            edition: state.chapter
+              ? displayedIssue(state.chapter, "north")?.number
+              : 214,
+            player: hero.point,
+            actors: actors(where, hero, t, state.chapter, !state.reduced),
+            gateHeld: !!state.chapter?.heldDoor,
+            title,
+          });
+          if (!surface.hasAttribute("data-render-ready"))
+            surface.setAttribute("data-render-ready", "true");
+          frame = requestAnimationFrame(draw);
         };
-        const horizontal = { x: next.x, y: p.y };
-        const vertical = { x: p.x, y: next.y };
-        if (walkable(next)) current.current = next;
-        else if (walkable(horizontal)) current.current = horizontal;
-        else if (walkable(vertical)) current.current = vertical;
-      }
-      if (time - lastPaint > 28) {
-        lastPaint = time;
-        const { width, height } = size;
-        const scale = Math.max(
-          0.61,
-          width / bounds.width,
-          height / bounds.height,
-        );
-        const cameraX = Math.max(
-          0,
-          Math.min(
-            bounds.width * scale - width,
-            current.current.x * scale - width / 2,
-          ),
-        );
-        const cameraY = Math.max(
-          0,
-          Math.min(
-            bounds.height * scale - height,
-            current.current.y * scale - height * 0.63,
-          ),
-        );
-        if (world)
-          world.style.transform = `translate(${-cameraX}px, ${-cameraY}px) scale(${scale})`;
-        const s = live.current.chapter;
-        if (graphic) {
-          graphic.drawImage(background, 0, 0);
-          paintMovement(
-            graphic,
-            reduced.matches ? 0 : time,
-            current.current,
-            !!length && !reduced.matches,
-            displayedIssue(s, "north")?.number,
-            !s.route,
-            s.fixed,
-            s.route === "escort" && !s.patient,
-          );
-        }
-        setNear(closest());
-      }
-      frame = requestAnimationFrame(animate);
-    }
-    frame = requestAnimationFrame(animate);
-    document.addEventListener("keydown", down);
-    document.addEventListener("keyup", up);
-    window.addEventListener("blur", blur);
+        frame = requestAnimationFrame(draw);
+      })
+      .catch(() => {
+        if (!dispose) setAssetError(true);
+      });
     return () => {
+      dispose = true;
       cancelAnimationFrame(frame);
-      document.removeEventListener("keydown", down);
-      document.removeEventListener("keyup", up);
+      document.removeEventListener("keydown", pressed);
+      document.removeEventListener("keyup", release);
       window.removeEventListener("blur", blur);
-      resize.disconnect();
+      void audio.current?.close().catch(() => {});
+      audio.current = null;
     };
-  }, []);
+    // Input handlers read the current chapter and settings from the live ref.
+  }, [attempt, title]);
 
-  function clickGround(e: PointerEvent<HTMLCanvasElement>) {
-    if (e.button !== 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    go({
-      x: ((e.clientX - rect.left) * bounds.width) / rect.width,
-      y: ((e.clientY - rect.top) * bounds.height) / rect.height,
-    });
-    view.current?.focus({ preventScroll: true });
+  function pointer(e: PointerEvent<HTMLCanvasElement>) {
+    if (e.button !== 0 || !props.active) return;
+    activateSound();
+    e.currentTarget.focus({ preventScroll: true });
+    const box = e.currentTarget.getBoundingClientRect();
+    const local = {
+      x: ((e.clientX - box.left) * e.currentTarget.width) / box.width,
+      y: ((e.clientY - box.top) * e.currentTarget.height) / box.height,
+    };
+    const screen = {
+      x: local.x - e.currentTarget.width / 2 + camera.current.x,
+      y: local.y - e.currentTarget.height * 0.57 + camera.current.y,
+    };
+    const matches = visible(room.current, props.chapter)
+      .map(([id, p]) => {
+        const o = project(p);
+        const tall =
+          id === "boothDoor" ||
+          id === "clinicDoor" ||
+          id === "north" ||
+          id === "east";
+        const dx = Math.abs(screen.x - o.x),
+          dy = o.y - screen.y;
+        return {
+          id,
+          p,
+          score: dx + Math.abs(dy - 18) * 0.5,
+          hit: dx < (tall ? 27 : 16) && dy > -7 && dy < (tall ? 65 : 46),
+        };
+      })
+      .filter((item) => item.hit)
+      .sort((a, b) => a.score - b.score);
+    if (matches[0]) go(matches[0].p, matches[0].id);
+    else go(unproject(screen));
   }
-  const visible = entries.filter(([id]) => id !== "guest" || !chapter.route);
   return (
-    <>
-      <div
-        className="sf-map"
-        ref={view}
-        tabIndex={0}
-        role="region"
-        aria-label="Карта Восьмого кольца"
-        aria-describedby="sf-controls"
-      >
-        <div ref={scene} className="sf-map-world">
-          <canvas
-            ref={canvas}
-            width={bounds.width}
-            height={bounds.height}
-            onPointerDown={clickGround}
-            aria-hidden="true"
-          />
-          {visible.map(([id, place]) => (
-            <button
-              type="button"
-              className={"sf-pin" + (near === id ? " nearby" : "")}
-              key={id}
-              tabIndex={-1}
-              aria-hidden="true"
-              disabled={!active}
-              style={{ left: place.x, top: place.y }}
-              onClick={() => go(place, id)}
-            >
-              <i />
-              {place.name}
-            </button>
-          ))}
-        </div>
-      </div>
-      <p className="sf-controls" id="sf-controls">
-        {target ? (
-          <span>{`Иду: ${locations[target].name}`}</span>
-        ) : (
-          <>
-            <span className="sf-keyboard-controls">
-              Стрелки / WASD · ходить · E · говорить и осматривать
-            </span>
-            <span className="sf-touch-controls">
-              Коснись карты или выбери место в списке.
-            </span>
-          </>
-        )}
-      </p>
-      <nav className="sf-places" aria-label="Места квартала">
-        {visible.map(([id, place]) => (
-          <button
-            type="button"
-            key={id}
-            disabled={!active}
-            onClick={() => go(place, id)}
-            aria-current={target === id ? "location" : undefined}
-          >
-            {place.name}
-          </button>
-        ))}
-      </nav>
-    </>
+    <div className={"sf-map-stage" + (title ? " sf-title-stage" : "")}>
+      <canvas
+        ref={canvas}
+        tabIndex={title ? -1 : 0}
+        role={title ? undefined : "region"}
+        aria-label={title ? undefined : "Карта Восьмого кольца"}
+        aria-hidden={title || undefined}
+        data-room={props.chapter?.room ?? "street"}
+        onPointerDown={pointer}
+      />
+      {assetError && (
+        <button
+          className="sf-map-error"
+          onClick={() => {
+            setAssetError(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Загрузить карту снова
+        </button>
+      )}
+      {props.active && focus && (
+        <button className="sf-context" onClick={() => interact(focus)}>
+          <kbd>E</kbd>
+          {locations[focus].prompt}
+        </button>
+      )}
+      {props.active && destination && (
+        <output className="sf-destination">
+          {locations[destination].name}
+        </output>
+      )}
+      {props.active && (
+        <details className="sf-map-list">
+          <summary>Места</summary>
+          <nav aria-label="Места квартала">
+            {visible(room.current, props.chapter).map(([id, p]) => (
+              <button
+                type="button"
+                key={id}
+                onClick={() => {
+                  go(p, id);
+                  canvas.current?.focus({ preventScroll: true });
+                }}
+              >
+                {p.name}
+              </button>
+            ))}
+          </nav>
+        </details>
+      )}
+    </div>
   );
 }

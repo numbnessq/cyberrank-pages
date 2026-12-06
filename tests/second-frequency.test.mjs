@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { fresh, decode } from "../src/model.ts";
 import { backup, restore } from "../src/library.ts";
 import { ratings } from "../src/scoring.ts";
-import { locations, pathTo } from "../src/secondFrequency/district.ts";
+import {
+  locations,
+  pathTo,
+  walkable,
+} from "../src/secondFrequency/district.ts";
 import {
   fetchIssue,
   initialNorth,
@@ -31,12 +35,22 @@ const start = () =>
 function chapter(stories) {
   return stories.metro.chapter;
 }
+const move = (stories, place) =>
+  updateStories(stories, { kind: "move", point: locations[place], place });
+const door = (stories, place) =>
+  updateStories(move(stories, place), { kind: "door", place });
 function travel(stories, place) {
-  return updateStories(stories, {
-    kind: "move",
-    point: locations[place],
-    place,
-  });
+  if (chapter(stories).room !== locations[place].room) {
+    if (chapter(stories).room === "office")
+      stories = door(stories, "officeExit");
+    if (chapter(stories).room === "reception")
+      stories = door(stories, "receptionExit");
+    if (locations[place].room === "office")
+      stories = door(stories, "boothDoor");
+    if (locations[place].room === "reception")
+      stories = door(stories, "clinicDoor");
+  }
+  return move(stories, place);
 }
 function consoleAction(stories, action, value) {
   return updateStories(stories, { kind: "console", action, value });
@@ -155,7 +169,7 @@ test("200 OK совместим с 214; ручной экран и испорч�
 test("Оба маршрута ведут к выпуску 219 после уличной проверки и собеседования", () => {
   let help = travel(start(), "guest");
   help = updateStories(help, { kind: "choose", route: "escort" });
-  assert.ok(pathTo(locations.guest, locations.clinic).length > 0);
+  assert.ok(pathTo(locations.guest, locations.clinicDoor).length > 0);
   help = updateStories(travel(help, "clinic"), { kind: "patient" });
   assert.equal(chapter(help).route, "escort");
   assert.equal(chapter(help).patient, true);
@@ -172,6 +186,8 @@ test("Оба маршрута ведут к выпуску 219 после ули
       false,
     );
     s = travel(travel(s, "kiosk"), "clinic");
+    s = door(s, "swing");
+    s = travel(s, "kitchen");
     s = updateStories(s, { kind: "interview" });
     assert.equal(
       chapter(s).interview,
@@ -182,4 +198,44 @@ test("Оба маршрута ведут к выпуску 219 после ули
     assert.equal(validStories(s), true);
   }
   assert.match(closingReceipt, /23:58.*F2[\s\S]*219/);
+});
+
+test("Архив после ремонта мигрирует к двери, интерьер сохраняется и возвращает к своему входу", () => {
+  const fixed = solve(diagnose(start()));
+  const old = { ...chapter(fixed), position: { x: 193, y: 540 } };
+  delete old.mapVersion;
+  delete old.room;
+  delete old.entrance;
+  const oldProfile = {
+    ...fresh(),
+    stories: { metro: { ...fixed.metro, chapter: old } },
+  };
+  const restored = restore(backup({ profile: oldProfile, modules: [] })).profile
+    .stories;
+  assert.equal(restored.metro.name, "Марк");
+  assert.equal(chapter(restored).fixed, true);
+  assert.equal(chapter(restored).room, "street");
+  assert.deepEqual(chapter(restored).position, locations.boothDoor);
+  const inside = door(restored, "boothDoor");
+  assert.equal(chapter(inside).room, "office");
+  assert.equal(chapter(inside).entrance, "boothDoor");
+  const walked = travel(inside, "booth");
+  const saved = restore(
+    backup({ profile: { ...fresh(), stories: walked }, modules: [] }),
+  ).profile.stories;
+  assert.deepEqual(chapter(saved), chapter(walked));
+  assert.deepEqual(
+    chapter(door(saved, "officeExit")).position,
+    locations.boothDoor,
+  );
+});
+test("Видимые корпуса нельзя пересечь, входы и двор соединены проходимыми путями", () => {
+  assert.equal(walkable({ x: 20.9, y: 17.2 }), false);
+  assert.ok(pathTo(locations.kiosk, locations.arch).length > 0);
+  assert.ok(pathTo(locations.arch, locations.clinicDoor).length > 0);
+  assert.ok(pathTo(locations.swing, locations.kitchen, "reception").length > 0);
+  assert.equal(
+    pathTo(locations.officeExit, { x: 4, y: 3 }, "office").length,
+    0,
+  );
 });

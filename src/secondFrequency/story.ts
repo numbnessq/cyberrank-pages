@@ -1,10 +1,16 @@
 import {
   distance,
+  doorways,
+  exitDoors,
+  lineClear,
+  migratePosition,
   locations,
   nearRadius,
   startPoint,
   walkable,
   type Place,
+  type Room,
+  type Entrance,
   type Point,
 } from "./district.ts";
 import {
@@ -91,6 +97,10 @@ type Hint = { request: string; reply: string };
 export type Chapter = {
   response: "translation" | "joke";
   position: Point;
+  mapVersion?: 2;
+  room?: Room;
+  entrance?: Entrance;
+  heldDoor?: boolean;
   evidence: Partial<Record<Clue, string>>;
   route?: Route;
   patient: boolean;
@@ -112,6 +122,8 @@ export type Stories = Partial<Record<Origin, Persona>>;
 const begin = (response: Chapter["response"]): Chapter => ({
   response,
   position: startPoint,
+  room: "street",
+  mapVersion: 2,
   evidence: {},
   patient: false,
   redirected: false,
@@ -143,6 +155,7 @@ export type StoryAction =
   | { kind: "begin"; name: string; nick: string; response: Chapter["response"] }
   | { kind: "move"; point: Point; place?: Place }
   | { kind: "visit"; place: Place }
+  | { kind: "door"; place: Place }
   | { kind: "choose"; route: Route }
   | { kind: "redirect" | "patient" | "interview" | "finish" }
   | { kind: "console"; action: ConsoleAction; value?: string }
@@ -153,8 +166,32 @@ export const closingReceipt =
   "23:58  F2 / Северное кольцо\nПолучено подтверждение доставки выпуска 219.";
 const receipt =
   "Контроллер С-8 · 22:10\nСевер — временный профиль до замены контроллера.";
-const closeTo = (s: Chapter, place: Place) =>
-  distance(s.position, locations[place]) <= nearRadius;
+export function currentChapter(s: Chapter): Chapter {
+  return s.mapVersion === 2
+    ? s
+    : {
+        ...s,
+        mapVersion: 2,
+        room: "street",
+        position: migratePosition(s.position),
+      };
+}
+export function migrateStories(stories: Stories): Stories {
+  const metro = stories.metro;
+  if (!metro?.chapter || metro.chapter.mapVersion === 2) return stories;
+  return {
+    ...stories,
+    metro: { ...metro, chapter: currentChapter(metro.chapter) },
+  };
+}
+const closeTo = (s: Chapter, place: Place) => {
+  const target = locations[place];
+  return (
+    (s.room ?? "street") === target.room &&
+    distance(s.position, target) <= nearRadius &&
+    lineClear(s.position, target, target.room)
+  );
+};
 function collect(s: Chapter, clue: Clue, text: string) {
   return s.evidence[clue]
     ? s
@@ -262,7 +299,11 @@ function privateHint(
     return clue && s.evidence[clue]
       ? {
           request: "Вот что я нашёл · " + clues[clue].name,
-          reply: clues[clue].debrief,
+          reply:
+            (clue === "gate" && s.sent.includes("east")) ||
+            (clue === "east" && s.sent.includes("gate"))
+              ? "На Севере 214, на Востоке 218. Это два наблюдения с улицы. Теперь сравни адреса, откуда панели забирают объявление."
+              : clues[clue].debrief,
         }
       : {
           request: "Вот что я нашёл",
@@ -280,7 +321,7 @@ function privateHint(
         ? "Есть ответ сервера. Приложи ответ второй панели и сравни номера."
         : sent("receipt")
           ? "Сними данные обеих панелей. Посмотри, какое обращение уходит с каждой."
-          : "Я бы предположил, что соседние панели подключены одинаково. Я начну со снимка экрана целиком и мелкой строки внизу.";
+          : "Ты видел закрытую решётку или прочитал, что вход закрыт? Я бы предположил, что панели подключены одинаково. Начни со снимка и номера выпуска.";
     return { request, reply };
   }
   const reply = knownOverride
@@ -298,11 +339,35 @@ function privateHint(
 function chapterStep(s: Chapter, action: StoryAction): Chapter {
   switch (action.kind) {
     case "move": {
-      if (!walkable(action.point)) return s;
+      if (!walkable(action.point, s.room)) return s;
       const moved = { ...s, position: action.point };
       return action.place
         ? chapterStep(moved, { kind: "visit", place: action.place })
         : moved;
+    }
+    case "door": {
+      if (!closeTo(s, action.place)) return s;
+      if (action.place === "boothDoor" || action.place === "clinicDoor") {
+        const { room, point } = doorways[action.place];
+        return { ...s, room, position: point, entrance: action.place };
+      }
+      if (action.place === "officeExit" || action.place === "receptionExit") {
+        return {
+          ...s,
+          room: "street",
+          position: locations[s.entrance ?? exitDoors[action.place]],
+          entrance: undefined,
+        };
+      }
+      if (action.place === "swing") {
+        return {
+          ...s,
+          heldDoor: true,
+          patient: true,
+          route: s.route ?? "escort",
+        };
+      }
+      return s;
     }
     case "visit": {
       if (!closeTo(s, action.place)) return s;
@@ -367,11 +432,17 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
       return { ...s, sent, messages: [...s.messages, message].slice(-60) };
     }
     case "interview":
-      return closeTo(s, "clinic") && s.fixed && s.seenStreet && !s.interview
+      return closeTo(s, "kitchen") &&
+        s.heldDoor &&
+        s.fixed &&
+        s.seenStreet &&
+        !s.interview
         ? { ...s, interview: s.steps >= 11 ? "during" : "rehearsal" }
         : s;
     case "finish":
-      return closeTo(s, "clinic") && s.interview ? { ...s, finished: true } : s;
+      return closeTo(s, "kitchen") && s.interview
+        ? { ...s, finished: true }
+        : s;
     default:
       return s;
   }
@@ -393,7 +464,7 @@ export function updateStories(
   }
   const current = saved.metro;
   if (!current?.chapter) return saved;
-  const chapter = chapterStep(current.chapter, action);
+  const chapter = chapterStep(currentChapter(current.chapter), action);
   return chapter === current.chapter
     ? saved
     : { ...saved, metro: { ...current, chapter } };
@@ -426,7 +497,23 @@ function validChapter(s: unknown): s is Chapter {
     object(s.position) &&
     typeof s.position.x === "number" &&
     typeof s.position.y === "number" &&
-    walkable({ x: s.position.x, y: s.position.y }) &&
+    (s.mapVersion === undefined
+      ? Number.isFinite(s.position.x) &&
+        Number.isFinite(s.position.y) &&
+        s.position.x >= 0 &&
+        s.position.x <= 1240 &&
+        s.position.y >= 0 &&
+        s.position.y <= 760
+      : s.mapVersion === 2 &&
+        (s.room === "street" ||
+          s.room === "office" ||
+          s.room === "reception") &&
+        walkable({ x: s.position.x, y: s.position.y }, s.room) &&
+        (s.room === "street"
+          ? s.entrance === undefined
+          : (s.entrance === "boothDoor" || s.entrance === "clinicDoor") &&
+            doorways[s.entrance].room === s.room) &&
+        (s.heldDoor === undefined || typeof s.heldDoor === "boolean")) &&
     object(s.evidence) &&
     Object.entries(s.evidence).every(
       ([key, value]) => Object.hasOwn(clues, key) && text(value, 2500),
