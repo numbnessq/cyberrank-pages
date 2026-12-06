@@ -15,7 +15,9 @@ import { validEngagement, type Engagement } from "./engagement.ts";
 import { validOrientation, type Orientation } from "./orientation.ts";
 import { validPracticeJournal, type PracticeJournal } from "./practiceJournal.ts";
 import { validQuickRoute, type QuickRoute } from "./quickRoute.ts";
+import { validCampaign, type Campaign } from "./contracts/engine.ts";
 export type Profile = {
+  campaign?: Campaign;
   version: 1;
   name: string;
   completed: string[];
@@ -59,6 +61,10 @@ export function decode(raw: string, catalog = appLessons): Profile {
   )
     throw Error("Формат профиля не поддерживается.");
   let checked: Profile = { ...fresh(), name: p.name.trim() };
+  if (p.campaign !== undefined) {
+    if (!validCampaign(p.campaign)) throw Error("Некорректный архив контрактов.");
+    checked.campaign = p.campaign;
+  }
   const placements: unknown = p.placement;
   if (
     placements !== undefined &&
