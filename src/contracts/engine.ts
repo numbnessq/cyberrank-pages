@@ -1,7 +1,7 @@
 import { initialFs, run, type Sandbox } from "../linuxLab.ts";
 import { contracts, type Contract } from "./content.ts";
 
-export type Action = { kind: "command"|"read"|"edit"|"reason"|"note"|"hint"|"check"; value: string };
+export type Action = { kind: "command"|"read"|"edit"|"reason"|"note"|"hint"|"check"|"matrix"; value: string };
 export type Campaign = Record<string, Action[]>;
 export function start(c: Contract) {
   const fs: Sandbox = {...initialFs(), files:{...c.files}, modes:{}};
@@ -18,8 +18,9 @@ type State = ReturnType<typeof start>;
 function resolve(fs:Sandbox, host:string) {
   for(const line of fs.files["/etc/hosts"].split("\n")){
     const [address,...names]=line.split("#")[0].trim().split(/\s+/);
-    if(names.includes(host)) return address;
+    if(/^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(address) && address.split(".").every(n=>Number(n)<=255) && names.includes(host)) return address;
   }
+  if(host==="status.ops.test") return "192.0.2.18";
 }
 function portalMatrix(fs:Sandbox) {
   const rows:string[]=[];
@@ -58,9 +59,15 @@ export function step(c:Contract,s:State,a:Action):State {
     case "check":{
       const errors=[];
       if(!s.seen.includes(c.evidence)) errors.push("Изучите исходное свидетельство: "+c.evidence);
+      if(c.id==="collector" && ["/proc-snapshot/ps.txt","/mail/change.txt"].some(p=>!s.seen.includes(p))) errors.push("Сопоставьте снимок процессов и заявку CHG-48.");
       if(!verify(c,s)) errors.push("Рабочее состояние пока не подтверждено. "+c.goal);
       if(s.reason!==String(c.answer)) errors.push("Сверьте вывод с наблюдениями.");
       return result(errors.join("\n")||c.debrief,{done:!errors.length,failures:s.failures+Number(!!errors.length)});
+    }
+    case "matrix": {
+      if(c.id!=="portal") return s;
+      const m=portalMatrix(s.fs);
+      return result(m.text,{tested:m.ok});
     }
     case "command":{
       const input=a.value.trim().replace(/\s+/g," ");
@@ -73,17 +80,13 @@ export function step(c:Contract,s:State,a:Action):State {
           return result(ok?"HTTP/1.1 200 OK\r\nContent-Length: 42":addr?"curl: (7) Failed to connect":"curl: (6) Could not resolve host",{tested:ok});
         }
       }
-      if(input==="@matrix"&&c.id==="portal"){
-        const m=portalMatrix(s.fs);
-        return result(m.text,{tested:m.ok});
-      }
       if(input.startsWith("cat ") && Object.hasOwn(s.fs.files,input.slice(4))) return step(c,s,{kind:"read",value:input.slice(4)});
       const r=run(s.fs,input);
       if(Object.keys(c.files).some(p=>r.state.files[p]!==s.fs.files[p])) return result("Исходный файл защищён в этой модели. Для конфигурации используйте редактор.");
       if(Object.keys(r.state.files).length>64 || r.state.dirs.length>64) return result("Достигнут предел учебной файловой системы.");
       // Relative paths and alternate traversal through cd use the same evidence check.
-      const evidenceRead=input.startsWith("cat ") && r.text===s.fs.files[c.evidence];
-      return result(r.text,{fs:r.state,seen:evidenceRead?seen(c.evidence):s.seen});
+      const readFile=input.startsWith("cat ") ? Object.keys(c.files).find(path=>c.files[path]===r.text) : undefined;
+      return result(r.text,{fs:r.state,seen:readFile?seen(readFile):s.seen});
     }
   }
 }
@@ -91,5 +94,5 @@ export function replay(c:Contract,actions:Action[]=[]){return actions.reduce((s,
 export function validCampaign(value:unknown):value is Campaign {
   return !!value && typeof value==="object" && !Array.isArray(value) && Object.entries(value).every(([id,actions])=>
     contracts.some(c=>c.id===id) && Array.isArray(actions) && actions.length<=1000 && actions.every(a=>
-      a && ["read","edit","note","reason","hint","command","check"].includes(a.kind) && typeof a.value==="string" && a.value.length<=4096));
+      a && ["read","edit","note","reason","hint","command","check","matrix"].includes(a.kind) && typeof a.value==="string" && a.value.length<=4096));
 }

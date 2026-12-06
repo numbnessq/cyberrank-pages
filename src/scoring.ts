@@ -5,6 +5,8 @@ import { inputLabs } from "./inputLabs.ts";
 import { linuxLabs } from "./linuxLab.ts";
 import { policyLabs } from "./policyLabs.ts";
 import { reviewLabs } from "./reviewLabs.ts";
+import { contracts } from "./contracts/content.ts";
+import { replay } from "./contracts/engine.ts";
 import type { Profile } from "./model.ts";
 
 export const scoringLabs: { id: string; track: Track }[] = [
@@ -93,6 +95,7 @@ export function ratings(p: Profile) {
     practiceLeft: Math.max(0, Math.ceil(metrics.practice.total * practice / 100) - metrics.practice.done),
     retentionLeft: Math.max(0, Math.ceil(metrics.retention.total * retention / 100) - metrics.retention.done),
   })).find((gate) => gate.practiceLeft > 0 || gate.retentionLeft > 0);
-  const xp = p.completed.length * 50;
+  const closed = contracts.filter(c => p.campaign?.[c.id] && replay(c, p.campaign[c.id]).done);
+  const xp = (p.completed.length + closed.length) * 50;
   return { values, ovr: Math.min(weighted(metrics), limit?.cap ?? 99), metrics, limit, xp, level: 1 + Math.floor(xp / 100) };
 }

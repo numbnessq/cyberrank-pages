@@ -152,6 +152,7 @@ export function Dashboard({
       {!p.name && !p.orientation?.skipped && p.orientation?.run?.finishedAt === undefined &&
         <OrientationInvitation state={p.orientation} skip={skipOrientation} />}
       <h1>Центр подготовки</h1>
+      <a className="primary action-link" href="#contracts">Дежурная смена · контракты</a>
       <nav className="training-shortcuts" aria-label="Быстрые задания">
         <a className="primary action-link" href="#academy/rooms">Открыть учебные комнаты</a>
         <a className="action-link" href="#daily">Ежедневный вызов</a>

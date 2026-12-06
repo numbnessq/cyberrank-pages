@@ -1,3 +1,4 @@
+import { Operations } from "./contracts/Operations";
 import { AttackMatrix } from "./AttackMatrix";
 import { policyLabs } from "./policyLabs";
 import { careerCases, careerReady, careerRoutes } from "./careers";
@@ -291,6 +292,14 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
+          ) : page === "contracts" || page.startsWith("contracts/") ? (
+            <Operations campaign={p.campaign ?? {}} id={page.split("/")[1]} act={async (id, action) => {
+              await save(latest => {
+                const actions = latest.campaign?.[id] ?? [];
+                if (actions.length >= 1000) throw Error("Достигнут предел журнала контракта.");
+                return {...latest, campaign:{...latest.campaign,[id]:[...actions, action]}};
+              });
+            }}/>
           ) : page === "orientation" ? (
             <OrientationView state={p.orientation} skip={leaveOrientation} start={async () => {
               const seed = crypto.getRandomValues(new Uint32Array(1))[0];

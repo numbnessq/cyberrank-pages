@@ -1,0 +1,39 @@
+import { test, expect } from "@playwright/test";
+test("Дежурный закрывает три контракта, возвращается к журналу после перезагрузки",async({page})=>{
+  const errors:string[]=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  page.on("console",m=>{if(m.type()==="error") errors.push(m.text());});
+  await page.goto("/");
+  await page.getByRole("link",{name:/Дежурная смена · контракты/}).click();
+  for(const [index,title] of ["Потерянное соединение","Подозрительный процесс","Небезопасный портал"].entries()){
+    await page.getByRole("link").filter({has:page.getByRole("heading",{name:title})}).click();
+    const click=(name:string)=>page.getByRole("button",{name,exact:true}).click();
+    if(index===0){
+      await click("/mail/change.txt");
+      await page.getByLabel(/Редактор/).fill("127.0.0.1 localhost");
+      await click("Записать файл");
+      await expect(page.getByRole("status").last()).toContainText("сохранена");
+      await page.reload();
+      await expect(page.getByLabel(/Редактор/)).toHaveValue("127.0.0.1 localhost");
+      await click("curl -I http://status.ops.test/");
+    }else if(index===1){
+      for(const path of ["/mail/change.txt","/proc-snapshot/ps.txt","/var/log/collector.log"]) await click(path);
+      for(const line of ["mkdir evidence","cp /var/log/collector.log evidence","chmod 640 evidence/collector.log"]){
+        await page.getByRole("textbox",{name:"Команда",exact:true}).fill(line);
+        await click("Выполнить");
+      }
+    }else{
+      await click("/var/log/qa.log");
+      await page.getByLabel(/Редактор/).fill('{"export":["auditor"],"summary":["staff","auditor"]}');
+      await click("Записать файл");
+      await click("Проверить матрицу HTTP");
+    }
+    await page.getByRole("radio").nth(index).click();
+    await expect(page.getByRole("radio").nth(index)).toBeChecked();
+    await click("Сдать контракт");
+    await expect(page.getByRole("heading",{name:"Контракт закрыт"})).toBeVisible();
+    await page.getByRole("link",{name:"К следующим контрактам →"}).click();
+  }
+  await expect(page.getByText(/3 \/ 3 закрыто/)).toContainText("150 XP");
+  expect(errors).toEqual([]);
+});

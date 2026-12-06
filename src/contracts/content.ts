@@ -10,7 +10,7 @@ export const contracts: Contract[] = [
     dispatch: "После переноса status.ops.test оператор перестал получать сводку. Соседние сервисы работают. У вас консоль рабочей станции и письмо о переносе.",
     goal: "Восстановите доступ по имени, сохранив разрешение localhost. Проверьте ответ сервиса.",
     skill: "Разрешение имён и HTTP", prerequisite: "IPv4, имя узла и порт", lesson: "tcp", reference: "https://man7.org/linux/man-pages/man5/hosts.5.html",
-    files: {"/mail/change.txt":"Смена 06:00 UTC. status.ops.test перенесён с 192.0.2.9 на 192.0.2.18. TCP/80. Оба адреса в локальной сети. Старый узел отключён.", "/etc/hosts":"127.0.0.1 localhost\n192.0.2.9 status.ops.test", "/etc/nsswitch.conf":"hosts: files dns"},
+    files: {"/mail/change.txt":"Смена 06:00 UTC. status.ops.test перенесён с 192.0.2.9 на 192.0.2.18. TCP/80. Оба адреса в локальной сети. Старый узел отключён. Внутренний DNS уже обновлён.", "/etc/hosts":"127.0.0.1 localhost\n192.0.2.9 status.ops.test", "/etc/nsswitch.conf":"hosts: files dns", "/mail/dns.txt":"Снимок внутренней зоны: status.ops.test. 300 IN A 192.0.2.18"},
     editable: "/etc/hosts", evidence: "/mail/change.txt",
     theory: "Клиент сначала ищет имя в hosts. Совпадение здесь завершает поиск до обращения к DNS. Маска /24 помещает оба адреса в одну подсеть. HTTP требует работающего TCP-соединения. Модель содержит одну станцию и один HTTP-сервис.",
     hints:["Что изменилось во время переноса?","Сопоставьте адрес в письме с ответом getent.","Порядок источников имён задан в nsswitch.conf.","Запись 192.0.2.7 printer.test связывает имя принтера с его IPv4.","Исправьте адрес status.ops.test в hosts и снова проверьте HTTP."],
