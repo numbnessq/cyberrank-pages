@@ -22,7 +22,7 @@ const server = createServer(async (request, response) => {
     if (revision === 2 && file.endsWith(sep + "sw.js")) {
       bytes = bytes.toString("utf8").replace(/const version = "([a-f0-9]+)";/, 'const version = "$1-test";');
     }
-    response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store" }).end(bytes);
+    response.writeHead(200, { "Content-Type": types[extname(file)] ?? "application/octet-stream", "Cache-Control": "no-store", ...(url.pathname.includes("/assets/") && { Vary: "Origin" }) }).end(bytes);
   } catch { response.writeHead(404).end(); }
 });
 let browser;
@@ -43,6 +43,8 @@ try {
   assert.equal(await page.locator('meta[name="test-revision"]').getAttribute("content"), "1");
   await page.getByRole("link", { name: "Дерево навыков" }).click();
   await page.getByRole("region", { name: "Дополнительные направления" }).waitFor();
+  await page.getByRole("link", { name: "Игра", exact: true }).click();
+  await page.locator(".sf-title-stage canvas[data-render-ready]").waitFor();
   await context.setOffline(false);
   revision = 2;
   await page.evaluate(async () => {

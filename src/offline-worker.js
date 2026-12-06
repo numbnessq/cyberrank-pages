@@ -33,11 +33,13 @@ self.addEventListener("fetch", (event) => {
   }
   if (urls.has(url.href) || url.pathname.startsWith(scope.pathname + "assets/")) {
     event.respondWith(caches.open(name).then(async (cache) => {
-      const current = await cache.match(request);
+      // Precache fetches and module requests can send different Origin headers.
+      // These versioned, same-origin files serve identical bytes.
+      const current = await cache.match(request, { ignoreVary: true });
       if (current) return current;
       const older = (await caches.keys()).filter((key) => key.startsWith(prefix) && key !== name).reverse();
       for (const key of older) {
-        const found = await (await caches.open(key)).match(request);
+        const found = await (await caches.open(key)).match(request, { ignoreVary: true });
         if (found) return found;
       }
       return fetch(request);
