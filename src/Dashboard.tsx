@@ -10,6 +10,7 @@ import { baseLessons as core, tracks, upcoming, type Lesson } from "./course";
 import { directions, colors } from "./directions";
 import { ratings, available, type Profile } from "./model";
 import { ProfileCard } from "./ProfileCard";
+import { BroadcastInvite } from "./firstShift/BroadcastDesk";
 import { FirstWinBanner } from "./FirstWin";
 import { OrientationInvitation } from "./OrientationView";
 export function RadarChart({ p }: { p: Profile }) {
@@ -148,10 +149,11 @@ export function Dashboard({
     next = recommended[0];
   return (
     <>
+      <h1>Центр подготовки</h1>
+      <BroadcastInvite saved={p.broadcast}/>
       {!p.engagement?.firstWin && <FirstWinBanner />}
       {!p.name && !p.orientation?.skipped && p.orientation?.run?.finishedAt === undefined &&
         <OrientationInvitation state={p.orientation} skip={skipOrientation} />}
-      <h1>Центр подготовки</h1>
       <a className="primary action-link" href="#contracts">Дежурная смена · контракты</a>
       <nav className="training-shortcuts" aria-label="Быстрые задания">
         <a className="primary action-link" href="#academy/rooms">Открыть учебные комнаты</a>

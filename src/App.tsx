@@ -1,3 +1,5 @@
+import { BroadcastDesk } from "./firstShift/BroadcastDesk";
+import { episodes, record as recordBroadcast } from "./firstShift/story";
 import { recordAction, restartOpenContract } from "./contracts/progress";
 import { equip } from "./contracts/rewards";
 import { Operations } from "./contracts/Operations";
@@ -294,6 +296,9 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
+          ) : page === "first-shift" ? (
+            <BroadcastDesk saved={p.broadcast} act={async m=>{await save(latest=>({...latest,broadcast:recordBroadcast(latest.broadcast,m)}));}}
+              reset={async()=>{await save(latest=>({...latest,broadcast:undefined}));}}/>
           ) : page === "contracts" || page.startsWith("contracts/") ? (
             <Operations reset={async id=>{await save(latest=>restartOpenContract(latest,id));}} decor={p.decor} equip={async id => {
               await save(latest => ({...latest, decor:equip(latest.campaign ?? {}, latest.decor, id)}));
@@ -406,6 +411,7 @@ export function App() {
               <a className="back" href={roomBack ?? "#tree"}>
                 {roomLesson ? "← В комнату · " + roomLesson.room.title : "← К дереву навыков"}
               </a>
+              {episodes.some(e=>e.lesson===selected.id) && <p><a className="action-link" href="#first-shift">Разыграть основы за пультом радиостанции</a></p>}
               <Suspense fallback={<p role="status">Загрузка урока…</p>}>
                 <LessonView
                   key={route}

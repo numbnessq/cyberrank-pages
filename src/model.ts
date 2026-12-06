@@ -17,7 +17,9 @@ import { validPracticeJournal, type PracticeJournal } from "./practiceJournal.ts
 import { validQuickRoute, type QuickRoute } from "./quickRoute.ts";
 import { validCampaign, type Campaign } from "./contracts/engine.ts";
 import { validDecor, type Decor } from "./contracts/rewards.ts";
+import { validBroadcast, type Broadcast } from "./firstShift/story.ts";
 export type Profile = {
+  broadcast?: Broadcast;
   decor?: Decor;
   campaign?: Campaign;
   version: 1;
@@ -63,6 +65,10 @@ export function decode(raw: string, catalog = appLessons): Profile {
   )
     throw Error("Формат профиля не поддерживается.");
   let checked: Profile = { ...fresh(), name: p.name.trim() };
+  if (p.broadcast !== undefined) {
+    if (!validBroadcast(p.broadcast)) throw Error("Некорректный эфирный лист.");
+    checked.broadcast=p.broadcast;
+  }
   if (p.campaign !== undefined) {
     if (!validCampaign(p.campaign)) throw Error("Некорректный архив контрактов.");
     checked.campaign = p.campaign;

@@ -1,0 +1,117 @@
+.radio-invite,
+.radio-call {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+}
+.radio-invite,
+.broadcast header {
+  padding: clamp(1rem, 3vw, 2rem);
+  background: linear-gradient(115deg, #313c41, #1e2529 68%);
+  border-left: 4px solid #e1ad72;
+  border-radius: 4px;
+  margin: 0.7rem 0 1.3rem;
+}
+.radio-invite > svg,
+.radio-call > svg {
+  flex: none;
+  color: #edbd87;
+}
+.radio-invite small,
+.broadcast header small,
+.radio-call small {
+  color: #e6c19a;
+}
+.radio-invite h2,
+.broadcast h1 {
+  margin: 0.45rem 0;
+}
+.broadcast {
+  max-width: 900px;
+}
+.broadcast header small {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.broadcast header ol,
+.radio-bank {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.broadcast header ol {
+  list-style: none;
+  padding: 0;
+  margin: 1.2rem 0 0;
+}
+.broadcast header li {
+  border-bottom: 2px solid #687077;
+  padding: 0.35rem 0.5rem;
+}
+.broadcast header li[aria-current] {
+  color: #ffcf94;
+  border-color: currentColor;
+}
+.radio-call {
+  margin: 1rem 0;
+}
+.radio-call small {
+  display: block;
+}
+.radio-call p {
+  margin: 0.5rem 0;
+}
+.radio-desk {
+  min-width: 0;
+  background: #212a2e;
+  border: 1px solid #536268;
+  border-radius: 6px;
+  padding: 1rem;
+}
+.radio-desk legend {
+  padding: 0 0.5rem;
+}
+.radio-bank,
+.radio-desk form,
+.broadcast details {
+  margin-top: 1rem;
+}
+.radio-bank button,
+.radio-desk pre {
+  font-family: ui-monospace, monospace;
+}
+.radio-desk form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  align-items: end;
+}
+.radio-desk label {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.radio-desk input,
+.radio-desk select {
+  max-width: 100%;
+  padding: 0.55rem;
+  background: #12191d;
+  color: #eef2f3;
+}
+.radio-desk pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: #141a1d;
+  color: #d4e5e3;
+  padding: 1rem;
+}
+.radio-reply,
+.air-confirm {
+  padding: 0.75rem 1rem;
+  margin: 1rem 0;
+  border-left: 3px solid #9abbb9;
+}
+.broadcast details > summary {
+  cursor: pointer;
+}
