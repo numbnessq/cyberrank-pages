@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 export const pages = [
   ["home", "Центр подготовки", Compass],
+  ["contracts", "Контракты", Flag],
   ["character", "Мой персонаж", UserRound],
   ["tree", "Дерево навыков", Waypoints],
   ["academy", "Академия", BookOpen],

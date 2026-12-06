@@ -40,6 +40,15 @@ const gates = [
   { cap: 89, practice: 80, retention: 60 },
 ];
 
+// A transfer check supplies alternate evidence for the same practice slot.
+function hasPractice(p: Profile, id: string) {
+  if (p.labBadges?.includes(id)) return true;
+  if (!p.campaign) return false;
+  const contract = contracts.find(c => c.assessment === id);
+  const actions = contract && p.campaign?.[contract.id];
+  return !!(actions && contract && replay(contract, actions).confirmed);
+}
+
 function mastered(p: Profile, id: string) {
   return p.completed.includes(id) && (p.reviews?.[id]?.streak ?? 0) >= 2;
 }
@@ -47,14 +56,14 @@ function mastered(p: Profile, id: string) {
 export function knowledgeCredit(p: Profile, id: string) {
   if (!p.completed.includes(id)) return 0;
   const lab = practiceFor[id];
-  if (p.placement?.includes(id) && !p.examConfirmed?.includes(id) && !(lab && p.labBadges?.includes(lab))) return 0.5;
+  if (p.placement?.includes(id) && !p.examConfirmed?.includes(id) && !(lab && hasPractice(p, lab))) return 0.5;
   return 1;
 }
 
 export function evidence(p: Profile, id: string) {
   const confirmed = p.completed.includes(id);
   const lab = practiceFor[id];
-  const practice = lab && p.labBadges?.includes(lab) ? 99 : 0;
+  const practice = lab && hasPractice(p, lab) ? 99 : 0;
   const retention = confirmed ? Math.min(2, p.reviews?.[id]?.streak ?? 0) * 49.5 : 0;
   const knowledge = knowledgeCredit(p, id) * 99;
   const weight = lab ? 100 : 70;
@@ -72,7 +81,7 @@ function coverage(p: Profile, track?: Track) {
   const labs = track ? scoringLabs.filter((lab) => lab.track === track) : scoringLabs;
   return {
     knowledge: { done: topics.reduce((sum, lesson) => sum + knowledgeCredit(p, lesson.id), 0), total: topics.length },
-    practice: { done: labs.filter((lab) => p.labBadges?.includes(lab.id)).length, total: labs.length },
+    practice: { done: labs.filter((lab) => hasPractice(p, lab.id)).length, total: labs.length },
     retention: { done: topics.filter((lesson) => mastered(p, lesson.id)).length, total: topics.length },
   };
 }

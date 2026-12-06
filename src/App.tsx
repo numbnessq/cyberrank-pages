@@ -1,3 +1,5 @@
+import { recordAction, restartOpenContract } from "./contracts/progress";
+import { equip } from "./contracts/rewards";
 import { Operations } from "./contracts/Operations";
 import { AttackMatrix } from "./AttackMatrix";
 import { policyLabs } from "./policyLabs";
@@ -293,12 +295,10 @@ export function App() {
               <p>Открываем профиль…</p>
             )
           ) : page === "contracts" || page.startsWith("contracts/") ? (
-            <Operations campaign={p.campaign ?? {}} id={page.split("/")[1]} act={async (id, action) => {
-              await save(latest => {
-                const actions = latest.campaign?.[id] ?? [];
-                if (actions.length >= 1000) throw Error("Достигнут предел журнала контракта.");
-                return {...latest, campaign:{...latest.campaign,[id]:[...actions, action]}};
-              });
+            <Operations reset={async id=>{await save(latest=>restartOpenContract(latest,id));}} decor={p.decor} equip={async id => {
+              await save(latest => ({...latest, decor:equip(latest.campaign ?? {}, latest.decor, id)}));
+            }} campaign={p.campaign ?? {}} id={page.split("/")[1]} act={async (id, action) => {
+              await save(latest => recordAction(latest,id,action));
             }}/>
           ) : page === "orientation" ? (
             <OrientationView state={p.orientation} skip={leaveOrientation} start={async () => {

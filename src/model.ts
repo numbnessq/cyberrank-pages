@@ -16,7 +16,9 @@ import { validOrientation, type Orientation } from "./orientation.ts";
 import { validPracticeJournal, type PracticeJournal } from "./practiceJournal.ts";
 import { validQuickRoute, type QuickRoute } from "./quickRoute.ts";
 import { validCampaign, type Campaign } from "./contracts/engine.ts";
+import { validDecor, type Decor } from "./contracts/rewards.ts";
 export type Profile = {
+  decor?: Decor;
   campaign?: Campaign;
   version: 1;
   name: string;
@@ -64,6 +66,10 @@ export function decode(raw: string, catalog = appLessons): Profile {
   if (p.campaign !== undefined) {
     if (!validCampaign(p.campaign)) throw Error("Некорректный архив контрактов.");
     checked.campaign = p.campaign;
+  }
+  if (p.decor !== undefined) {
+    if (!validDecor(p.decor,checked.campaign ?? {})) throw Error("Некорректное оформление терминала.");
+    checked.decor = p.decor;
   }
   const placements: unknown = p.placement;
   if (
