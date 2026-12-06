@@ -18,7 +18,9 @@ import { validQuickRoute, type QuickRoute } from "./quickRoute.ts";
 import { validCampaign, type Campaign } from "./contracts/engine.ts";
 import { validDecor, type Decor } from "./contracts/rewards.ts";
 import { validBroadcast, type Broadcast } from "./firstShift/story.ts";
+import { validStories, type Stories } from "./secondFrequency/story.ts";
 export type Profile = {
+  stories?: Stories;
   broadcast?: Broadcast;
   decor?: Decor;
   campaign?: Campaign;
@@ -65,6 +67,10 @@ export function decode(raw: string, catalog = appLessons): Profile {
   )
     throw Error("Формат профиля не поддерживается.");
   let checked: Profile = { ...fresh(), name: p.name.trim() };
+  if (p.stories !== undefined) {
+    if (!validStories(p.stories)) throw Error("Некорректное сохранение «Второй частоты».");
+    checked.stories = p.stories;
+  }
   if (p.broadcast !== undefined) {
     if (!validBroadcast(p.broadcast)) throw Error("Некорректный эфирный лист.");
     checked.broadcast=p.broadcast;

@@ -1,3 +1,5 @@
+import { SecondFrequency } from "./secondFrequency/SecondFrequency";
+import { updateStories } from "./secondFrequency/story";
 import { BroadcastDesk } from "./firstShift/BroadcastDesk";
 import { episodes, record as recordBroadcast } from "./firstShift/story";
 import { recordAction, restartOpenContract } from "./contracts/progress";
@@ -296,6 +298,10 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
+          ) : page === "second-frequency" ? (
+            <SecondFrequency stories={p.stories} act={async action => !!(await save(latest => ({
+              ...latest, stories: updateStories(latest.stories, action),
+            })))}/>
           ) : page === "first-shift" ? (
             <BroadcastDesk saved={p.broadcast} act={async m=>{await save(latest=>({...latest,broadcast:recordBroadcast(latest.broadcast,m)}));}}
               reset={async()=>{await save(latest=>({...latest,broadcast:undefined}));}}/>

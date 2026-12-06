@@ -1,3 +1,4 @@
+import { StoryInvite } from "./secondFrequency/SecondFrequency";
 import { policyLabs } from "./policyLabs";
 import { careerCases } from "./careers";
 import { cases } from "./casework";
@@ -150,6 +151,7 @@ export function Dashboard({
   return (
     <>
       <h1>Центр подготовки</h1>
+      <StoryInvite stories={p.stories}/>
       <BroadcastInvite saved={p.broadcast}/>
       {!p.engagement?.firstWin && <FirstWinBanner />}
       {!p.name && !p.orientation?.skipped && p.orientation?.run?.finishedAt === undefined &&

@@ -1,0 +1,491 @@
+import {
+  distance,
+  locations,
+  nearRadius,
+  startPoint,
+  walkable,
+  type Place,
+  type Point,
+} from "./district.ts";
+import {
+  dutySheet,
+  fetchIssue,
+  initialEast,
+  initialNorth,
+  localFile,
+  originalHosts,
+  panelAddress,
+  route,
+  service,
+  verifyPanels,
+  type Panel,
+} from "./network.ts";
+import { identity, origins, type Origin } from "./origins.ts";
+
+export const clues = {
+  gate: {
+    name: "Северное табло и решётка",
+    debrief:
+      "На снимке обещание открытого входа и опущенная решётка. Мелкая строка связывает текст с выпуском 214.",
+  },
+  east: {
+    name: "Восточное табло",
+    debrief:
+      "На восточном табло время и номер выпуска отличаются. Сверь, куда обе панели обращаются за одним документом.",
+  },
+  receipt: {
+    name: "Сервисная наклейка",
+    debrief:
+      "Да, снимаю версию. Хорошо, что ты туда дошёл. Северный профиль временный. Сверь локальные записи с ведомостью.",
+  },
+  clock: {
+    name: "Фотография зелёных часов",
+    debrief:
+      "Часы в кадре подтверждают показание циферблата. Для привязки к точному времени нужна сверка с другим источником.",
+  },
+  roster: {
+    name: "Действующая ведомость",
+    debrief:
+      "Штатное имя одно. Сравни эффективные адреса клиентов и адрес в ведомости.",
+  },
+  dnsNorth: {
+    name: "Разрешение имени · Север",
+    debrief:
+      "Локальная запись может получить приоритет перед штатным DNS. Сопоставь этот адрес с адресом Востока.",
+  },
+  dnsEast: {
+    name: "Разрешение имени · Восток",
+    debrief:
+      "Этот вывод фиксирует эффективный адрес восточной панели в момент проверки.",
+  },
+  httpNorth: {
+    name: "HTTP-ответ · Север",
+    debrief:
+      "200 OK подтверждает, что сервер вернул документ. Свежесть проверяют по X-Edition, X-Published и самому объявлению.",
+  },
+  httpEast: {
+    name: "HTTP-ответ · Восток",
+    debrief:
+      "Сравни номер выпуска с другим ответом на тот же путь. Код HTTP может совпадать при разном содержимом.",
+  },
+  noCache: {
+    name: "Повторный запрос без кэша",
+    debrief:
+      "Запрос напрямую к прежнему адресу снова вернул 214. Этот выпуск хранится на резервной стороне.",
+  },
+  hosts: {
+    name: "Локальный файл /etc/hosts",
+    debrief:
+      "Проверь, какое имя перекрывает штатный DNS. Соседние строки обслуживают другие функции панели.",
+  },
+  repair: {
+    name: "Контроль после исправления",
+    debrief:
+      "Обе панели получают 218 по штатному имени. Диагностика локальных записей проходит.",
+  },
+} as const;
+export type Clue = keyof typeof clues;
+
+type Route = "escort" | "call" | "investigate";
+type Hint = { request: string; reply: string };
+export type Chapter = {
+  response: "translation" | "joke";
+  position: Point;
+  evidence: Partial<Record<Clue, string>>;
+  route?: Route;
+  patient: boolean;
+  redirected: boolean;
+  steps: number;
+  hosts: string;
+  manual: boolean;
+  fixed: boolean;
+  seenStreet: boolean;
+  interview?: "rehearsal" | "during";
+  finished: boolean;
+  hypothesis?: "override" | "cache" | "operator";
+  output: string;
+  messages: Hint[];
+  sent: Clue[];
+};
+export type Persona = { name: string; nick: string; chapter?: Chapter };
+export type Stories = Partial<Record<Origin, Persona>>;
+const begin = (response: Chapter["response"]): Chapter => ({
+  response,
+  position: startPoint,
+  evidence: {},
+  patient: false,
+  redirected: false,
+  steps: 0,
+  hosts: originalHosts,
+  manual: false,
+  fixed: false,
+  seenStreet: false,
+  finished: false,
+  output: "",
+  messages: [],
+  sent: [],
+});
+
+export type ConsoleAction =
+  | "service"
+  | "roster"
+  | "hosts"
+  | "dnsNorth"
+  | "dnsEast"
+  | "httpNorth"
+  | "httpEast"
+  | "noCache"
+  | "manual"
+  | "apply"
+  | "verify";
+export type StoryAction =
+  | { kind: "identity"; origin: Origin; name: string; nick: string }
+  | { kind: "begin"; name: string; nick: string; response: Chapter["response"] }
+  | { kind: "move"; point: Point; place?: Place }
+  | { kind: "visit"; place: Place }
+  | { kind: "choose"; route: Route }
+  | { kind: "redirect" | "patient" | "interview" | "finish" }
+  | { kind: "console"; action: ConsoleAction; value?: string }
+  | { kind: "hypothesis"; value: NonNullable<Chapter["hypothesis"]> }
+  | { kind: "hint"; level: "where" | "attach" | "stuck"; clue?: Clue };
+
+export const closingReceipt =
+  "23:58  F2 / Северное кольцо\nПолучено подтверждение доставки выпуска 219.";
+const receipt =
+  "Контроллер С-8 · 22:10\nСевер — временный профиль до замены контроллера.";
+const closeTo = (s: Chapter, place: Place) =>
+  distance(s.position, locations[place]) <= nearRadius;
+function collect(s: Chapter, clue: Clue, text: string) {
+  return s.evidence[clue]
+    ? s
+    : {
+        ...s,
+        evidence: { ...s.evidence, [clue]: text },
+        steps: s.steps + 1,
+      };
+}
+function investigation(s: Chapter): Chapter {
+  return s.route ? s : { ...s, route: "investigate", patient: true };
+}
+export function displayedIssue(s: Chapter, panel: Panel) {
+  return panel === "east" || s.manual
+    ? initialEast
+    : fetchIssue(panelAddress("north", s.hosts)).issue;
+}
+function consoleStep(
+  s: Chapter,
+  action: ConsoleAction,
+  value?: string,
+): Chapter {
+  if (!closeTo(s, "booth")) return s;
+  if (s.fixed && (action === "manual" || action === "apply")) return s;
+  const output = (text: string, clue?: Clue) => ({
+    ...(clue ? collect(s, clue, text) : s),
+    output: text,
+  });
+  switch (action) {
+    case "service":
+      return output(`Север: ${service}${route}\nВосток: ${service}${route}`);
+    case "roster":
+      return output(dutySheet, "roster");
+    case "hosts":
+      return output(localFile(s.hosts), "hosts");
+    case "dnsNorth":
+    case "dnsEast":
+      return output(
+        `$ getent hosts ${service}\n${panelAddress(action === "dnsNorth" ? "north" : "east", s.hosts) ?? "Имя не разрешено"}  ${service}`,
+        action,
+      );
+    case "httpNorth":
+    case "httpEast": {
+      const result = fetchIssue(
+        panelAddress(action === "httpNorth" ? "north" : "east", s.hosts),
+      );
+      const next = output(result.text, result.issue ? action : undefined);
+      return { ...next, manual: action === "httpNorth" ? false : s.manual };
+    }
+    case "noCache": {
+      const result = fetchIssue(panelAddress("north", originalHosts), true);
+      return output(result.text, "noCache");
+    }
+    case "manual":
+      return {
+        ...s,
+        manual: true,
+        output:
+          "Текст подменён до следующего штатного запроса северной панели.",
+      };
+    case "apply":
+      if (!s.evidence.httpNorth || !s.evidence.httpEast)
+        return output(
+          "Сначала сними исходные HTTP-ответы обеих панелей для журнала инцидента.",
+        );
+      if (value === undefined || value.length > 2000) return s;
+      return {
+        ...s,
+        hosts: value,
+        manual: false,
+        output:
+          "Файл сохранён. Проверь выпуск по штатному имени и остальные локальные записи.",
+      };
+    case "verify": {
+      const baseline =
+        s.evidence.httpNorth &&
+        s.evidence.httpEast &&
+        s.evidence.dnsNorth &&
+        s.evidence.dnsEast;
+      const verified = verifyPanels(s.hosts);
+      const text = verified
+        ? "Север: 218 · Восток: 218\nШтатное разрешение имени: OK\nОстальные локальные записи: OK"
+        : "Контроль не пройден. Очисти маршрут к резервной машине и сверь все остальные локальные записи с ведомостью.";
+      if (!verified || !baseline || s.hypothesis !== "override") {
+        return {
+          ...s,
+          manual: false,
+          output: verified
+            ? text +
+              "\nСохрани ответы и разрешение имени обеих панелей, затем укажи причину в пульте."
+            : text,
+        };
+      }
+      return { ...output(text, "repair"), fixed: true, manual: false };
+    }
+  }
+}
+
+function privateHint(
+  s: Chapter,
+  action: Extract<StoryAction, { kind: "hint" }>,
+): Hint {
+  if (action.level === "attach") {
+    const clue = action.clue;
+    return clue && s.evidence[clue]
+      ? {
+          request: "Вот что я нашёл · " + clues[clue].name,
+          reply: clues[clue].debrief,
+        }
+      : {
+          request: "Вот что я нашёл",
+          reply: "К сообщению пока ничего не прикреплено.",
+        };
+  }
+  const sent = (clue: Clue) => s.sent.includes(clue);
+  const knownOverride = sent("hosts") && (sent("dnsEast") || sent("roster"));
+  const request =
+    action.level === "where" ? "Дань, куда смотреть?" : "Я совсем застрял";
+  if (action.level === "where") {
+    const reply = knownOverride
+      ? "Сопоставь временную строку с ведомостью и сделай контрольный запрос по имени."
+      : sent("httpNorth") || sent("httpEast")
+        ? "Есть ответ сервера. Приложи ответ второй панели и сравни номера."
+        : sent("receipt")
+          ? "Сними данные обеих панелей. Посмотри, какое обращение уходит с каждой."
+          : "Я бы предположил, что соседние панели подключены одинаково. Я начну со снимка экрана целиком и мелкой строки внизу.";
+    return { request, reply };
+  }
+  const reply = knownOverride
+    ? "На пульте удали только локальную запись signs.severin.test. Остальные строки нужны службам панели. Запусти контроль."
+    : sent("httpNorth") && sent("httpEast")
+      ? "Сними вывод getent для обеих панелей. Адрес покажет, откуда пришёл каждый ответ."
+      : sent("gate") && sent("east")
+        ? "Открой пульт в будке и запроси /current.json отдельно с каждой панели. Так сравнишь источники выпусков."
+        : sent("gate")
+          ? "Сходи к восточному табло и перепиши номер выпуска. Одинаковый корпус ещё ничего не говорит об источнике."
+          : "Сфотографируй северное табло целиком. Мне пригодится строка с номером выпуска.";
+  return { request, reply };
+}
+
+function chapterStep(s: Chapter, action: StoryAction): Chapter {
+  switch (action.kind) {
+    case "move": {
+      if (!walkable(action.point)) return s;
+      const moved = { ...s, position: action.point };
+      return action.place
+        ? chapterStep(moved, { kind: "visit", place: action.place })
+        : moved;
+    }
+    case "visit": {
+      if (!closeTo(s, action.place)) return s;
+      switch (action.place) {
+        case "north": {
+          if (s.fixed) return { ...s, seenStreet: true };
+          const issue = displayedIssue(s, "north");
+          return issue?.number === 214
+            ? collect(
+                investigation(s),
+                "gate",
+                `${initialNorth.text}\nВыпуск 214 · 22:10\nРешётка опущена.`,
+              )
+            : s;
+        }
+        case "east":
+          return collect(
+            investigation(s),
+            "east",
+            initialEast.text + "\nВыпуск 218 · 23:42",
+          );
+        case "clock":
+          return collect(
+            s,
+            "clock",
+            "На фото 23:50. Служебный телефон в тот же момент показывает 23:54.",
+          );
+        case "booth":
+          return collect(investigation(s), "receipt", receipt);
+        case "kiosk":
+          return s.fixed ? { ...s, seenStreet: true } : s;
+        default:
+          return s;
+      }
+    }
+    case "choose":
+      return !s.route && (closeTo(s, "guest") || closeTo(s, "clinic"))
+        ? { ...s, route: action.route, patient: action.route !== "escort" }
+        : s;
+    case "patient":
+      return closeTo(s, "clinic")
+        ? { ...s, patient: true, route: s.route ?? "escort" }
+        : s;
+    case "redirect":
+      return closeTo(s, "guard")
+        ? collect({ ...s, redirected: true }, "receipt", receipt)
+        : s;
+    case "console":
+      return consoleStep(s, action.action, action.value);
+    case "hypothesis":
+      return closeTo(s, "booth") && !s.fixed
+        ? { ...s, hypothesis: action.value }
+        : s;
+    case "hint": {
+      const message = privateHint(s, action);
+      const attached =
+        action.level === "attach" && action.clue && s.evidence[action.clue]
+          ? action.clue
+          : undefined;
+      const sent =
+        attached && !s.sent.includes(attached) ? [...s.sent, attached] : s.sent;
+      return { ...s, sent, messages: [...s.messages, message].slice(-60) };
+    }
+    case "interview":
+      return closeTo(s, "clinic") && s.fixed && s.seenStreet && !s.interview
+        ? { ...s, interview: s.steps >= 11 ? "during" : "rehearsal" }
+        : s;
+    case "finish":
+      return closeTo(s, "clinic") && s.interview ? { ...s, finished: true } : s;
+    default:
+      return s;
+  }
+}
+export function updateStories(
+  stories: Stories | undefined,
+  action: StoryAction,
+): Stories {
+  const saved = stories ?? {};
+  if (action.kind === "identity" || action.kind === "begin") {
+    const origin = action.kind === "identity" ? action.origin : "metro";
+    const name = identity(action.name);
+    const nick = identity(action.nick);
+    if (!name || !nick || (action.kind === "begin" && saved.metro?.chapter))
+      return saved;
+    const chapter =
+      action.kind === "begin" ? begin(action.response) : saved[origin]?.chapter;
+    return { ...saved, [origin]: { name, nick, ...(chapter && { chapter }) } };
+  }
+  const current = saved.metro;
+  if (!current?.chapter) return saved;
+  const chapter = chapterStep(current.chapter, action);
+  return chapter === current.chapter
+    ? saved
+    : { ...saved, metro: { ...current, chapter } };
+}
+
+export const storyCompetencies = {
+  "dns-local-resolution": "DNS · локальный приоритет имён",
+  "http-edition-evidence": "HTTP · проверка актуальности ответа",
+} as const;
+export type StoryCompetency = keyof typeof storyCompetencies;
+export function confirmedStorySkills(stories?: Stories): Set<StoryCompetency> {
+  const confirmed = new Set<StoryCompetency>();
+  // Each chapter contributes canonical competency IDs, independent of the persona.
+  const metro = stories?.metro?.chapter;
+  if (metro?.fixed && verifyPanels(metro.hosts)) {
+    confirmed.add("dns-local-resolution");
+    confirmed.add("http-edition-evidence");
+  }
+  return confirmed;
+}
+
+const object = (v: unknown): v is Record<string, unknown> =>
+  !!v && typeof v === "object" && !Array.isArray(v);
+const text = (v: unknown, limit: number): v is string =>
+  typeof v === "string" && v.length <= limit;
+function validChapter(s: unknown): s is Chapter {
+  return (
+    object(s) &&
+    (s.response === "translation" || s.response === "joke") &&
+    object(s.position) &&
+    typeof s.position.x === "number" &&
+    typeof s.position.y === "number" &&
+    walkable({ x: s.position.x, y: s.position.y }) &&
+    object(s.evidence) &&
+    Object.entries(s.evidence).every(
+      ([key, value]) => Object.hasOwn(clues, key) && text(value, 2500),
+    ) &&
+    (s.route === undefined ||
+      s.route === "escort" ||
+      s.route === "call" ||
+      s.route === "investigate") &&
+    (s.hypothesis === undefined ||
+      s.hypothesis === "override" ||
+      s.hypothesis === "cache" ||
+      s.hypothesis === "operator") &&
+    (s.interview === undefined ||
+      s.interview === "rehearsal" ||
+      s.interview === "during") &&
+    [
+      "patient",
+      "redirected",
+      "manual",
+      "fixed",
+      "seenStreet",
+      "finished",
+    ].every((key) => typeof s[key] === "boolean") &&
+    s.steps === Object.keys(s.evidence).length &&
+    text(s.hosts, 2000) &&
+    text(s.output, 3000) &&
+    Array.isArray(s.sent) &&
+    new Set(s.sent).size === s.sent.length &&
+    s.sent.every(
+      (id) =>
+        typeof id === "string" &&
+        Object.hasOwn(clues, id) &&
+        Object.hasOwn(s.evidence as object, id),
+    ) &&
+    Array.isArray(s.messages) &&
+    s.messages.length <= 60 &&
+    s.messages.every(
+      (m) => object(m) && text(m.request, 140) && text(m.reply, 500),
+    ) &&
+    s.fixed === !!s.evidence.repair &&
+    (!s.fixed || verifyPanels(s.hosts)) &&
+    (!s.seenStreet || !!s.fixed) &&
+    (!s.interview || !!s.seenStreet) &&
+    (!s.finished || !!s.interview)
+  );
+}
+export function validStories(value: unknown): value is Stories {
+  return (
+    object(value) &&
+    Object.entries(value).every(
+      ([origin, persona]) =>
+        Object.hasOwn(origins, origin) &&
+        object(persona) &&
+        text(persona.name, 24) &&
+        !!persona.name.trim() &&
+        text(persona.nick, 24) &&
+        !!persona.nick.trim() &&
+        (persona.chapter === undefined ||
+          (origin === "metro" && validChapter(persona.chapter))),
+    )
+  );
+}

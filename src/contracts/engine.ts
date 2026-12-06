@@ -1,3 +1,4 @@
+import { resolveLocalName } from "./resolver.ts";
 import { initialFs, run, type Sandbox } from "../linuxLab.ts";
 import { contracts, type Contract } from "./content.ts";
 
@@ -39,16 +40,7 @@ export function start(c: Contract) {
 }
 type State = ReturnType<typeof start>;
 function resolve(fs: Sandbox, host: string) {
-  for (const line of fs.files["/etc/hosts"].split("\n")) {
-    const [address, ...names] = line.split("#")[0].trim().split(/\s+/);
-    if (
-      /^([0-9]{1,3}\.){3}[0-9]{1,3}$/.test(address) &&
-      address.split(".").every((n) => Number(n) <= 255) &&
-      names.includes(host)
-    )
-      return address;
-  }
-  if (host === "status.ops.test") return "192.0.2.18";
+  return resolveLocalName(fs.files["/etc/hosts"], host, { "status.ops.test": "192.0.2.18" });
 }
 function portalMatrix(fs: Sandbox) {
   const rows: string[] = [];

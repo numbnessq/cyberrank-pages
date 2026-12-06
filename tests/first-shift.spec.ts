@@ -15,6 +15,7 @@ test("Гость выпускает утренний эфир и продолж�
   await click("192.0.2.41");
   await click("Открыть ведомость служб");
   await click("TCP 8001");
+  await expect(page.getByRole("heading", { name: "Забрать выпуск" })).toBeVisible();
   await page.reload();
   await expect(
     page.getByRole("heading", { name: "Забрать выпуск" }),

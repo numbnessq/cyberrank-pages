@@ -1,3 +1,4 @@
+import { confirmedStorySkills, storyCompetencies } from "./secondFrequency/story";
 import { activeTitle, rank } from "./specialties";
 import { useRef, useState, type CSSProperties } from "react";
 import { Download, Pencil } from "lucide-react";
@@ -21,6 +22,7 @@ function EvidenceSummary({ p }: { p: Profile }) {
   const tasks = Object.values(p.ctf ?? {}).flatMap((run) => Object.entries(run?.tasks ?? {}));
   const distinct = (predicate: (task: (typeof tasks)[number][1]) => boolean) =>
     new Set(tasks.filter(([, task]) => predicate(task)).map(([id]) => id)).size;
+  const storySkills = [...confirmedStorySkills(p.stories)];
   return <details className="score-breakdown">
     <summary>Учебные результаты</summary>
     <dl>
@@ -28,6 +30,7 @@ function EvidenceSummary({ p }: { p: Profile }) {
       <div><dt>В том числе с ручным вводом</dt><dd>{exams.filter((rounds) => rounds.some(({ question }) => question.input)).length}</dd></div>
       <div><dt>Темы, подтверждённые диагностикой</dt><dd>{catalog.filter(({ id }) => knowledgeCredit(p, id) === 0.5).length}</dd></div>
       <div><dt>Зачтённые практикумы в браузере</dt><dd>{p.labBadges?.length ?? 0}</dd></div>
+      {storySkills.length > 0 && <div><dt>Навыки «Второй частоты»</dt><dd>{storySkills.map(id => storyCompetencies[id]).join(" / ")}</dd></div>}
       <div><dt>Решённые задачи CTF</dt><dd>{distinct((task) => task.solvedAt !== undefined)}</dd></div>
       <div><dt>Задачи CTF с сохранённым разбором</dt><dd>{distinct((task) => !!task.writeup && Object.values(task.writeup).some((text) => text.trim()))}</dd></div>
     </dl>
