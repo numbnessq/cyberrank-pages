@@ -15,7 +15,13 @@ import { validEngagement, type Engagement } from "./engagement.ts";
 import { validOrientation, type Orientation } from "./orientation.ts";
 import { validPracticeJournal, type PracticeJournal } from "./practiceJournal.ts";
 import { validQuickRoute, type QuickRoute } from "./quickRoute.ts";
+import { validCampaign, type Campaign } from "./contracts/engine.ts";
+import { validDecor, type Decor } from "./contracts/rewards.ts";
+import { validBroadcast, type Broadcast } from "./firstShift/story.ts";
 export type Profile = {
+  broadcast?: Broadcast;
+  decor?: Decor;
+  campaign?: Campaign;
   version: 1;
   name: string;
   completed: string[];
@@ -59,6 +65,18 @@ export function decode(raw: string, catalog = appLessons): Profile {
   )
     throw Error("Формат профиля не поддерживается.");
   let checked: Profile = { ...fresh(), name: p.name.trim() };
+  if (p.broadcast !== undefined) {
+    if (!validBroadcast(p.broadcast)) throw Error("Некорректный эфирный лист.");
+    checked.broadcast=p.broadcast;
+  }
+  if (p.campaign !== undefined) {
+    if (!validCampaign(p.campaign)) throw Error("Некорректный архив контрактов.");
+    checked.campaign = p.campaign;
+  }
+  if (p.decor !== undefined) {
+    if (!validDecor(p.decor,checked.campaign ?? {})) throw Error("Некорректное оформление терминала.");
+    checked.decor = p.decor;
+  }
   const placements: unknown = p.placement;
   if (
     placements !== undefined &&

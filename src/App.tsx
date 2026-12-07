@@ -1,3 +1,8 @@
+import { BroadcastDesk } from "./firstShift/BroadcastDesk";
+import { episodes, record as recordBroadcast } from "./firstShift/story";
+import { recordAction, restartOpenContract } from "./contracts/progress";
+import { equip } from "./contracts/rewards";
+import { Operations } from "./contracts/Operations";
 import { AttackMatrix } from "./AttackMatrix";
 import { policyLabs } from "./policyLabs";
 import { careerCases, careerReady, careerRoutes } from "./careers";
@@ -291,6 +296,15 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
+          ) : page === "first-shift" ? (
+            <BroadcastDesk saved={p.broadcast} act={async m=>{await save(latest=>({...latest,broadcast:recordBroadcast(latest.broadcast,m)}));}}
+              reset={async()=>{await save(latest=>({...latest,broadcast:undefined}));}}/>
+          ) : page === "contracts" || page.startsWith("contracts/") ? (
+            <Operations reset={async id=>{await save(latest=>restartOpenContract(latest,id));}} decor={p.decor} equip={async id => {
+              await save(latest => ({...latest, decor:equip(latest.campaign ?? {}, latest.decor, id)}));
+            }} campaign={p.campaign ?? {}} id={page.split("/")[1]} act={async (id, action) => {
+              await save(latest => recordAction(latest,id,action));
+            }}/>
           ) : page === "orientation" ? (
             <OrientationView state={p.orientation} skip={leaveOrientation} start={async () => {
               const seed = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -397,6 +411,7 @@ export function App() {
               <a className="back" href={roomBack ?? "#tree"}>
                 {roomLesson ? "← В комнату · " + roomLesson.room.title : "← К дереву навыков"}
               </a>
+              {episodes.some(e=>e.lesson===selected.id) && <p><a className="action-link" href="#first-shift">Разыграть основы за пультом радиостанции</a></p>}
               <Suspense fallback={<p role="status">Загрузка урока…</p>}>
                 <LessonView
                   key={route}
