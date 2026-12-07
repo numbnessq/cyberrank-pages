@@ -392,8 +392,8 @@ function prop(g: Ink, a: Atlas, index: number, p: Point) {
   const q = project(p);
   g.drawImage(a.props, index * 64, 0, 64, 48, q.x - 32, q.y - 37, 64, 48);
 }
-function city(g: Ink, w: number, h: number, offset: number) {
-  rect(g, "#1b2439", 0, 0, w, h);
+function city(g: Ink, w: number, h: number, offset: number, morning = false) {
+  rect(g, morning ? "#627b92" : "#1b2439", 0, 0, w, h);
   for (let y = 0; y < h; y += 14)
     rect(g, `rgba(119,111,137,${Math.max(0, 0.15 - y / 2800)})`, 0, y, w, 14);
   for (let i = -2; i < w / 23 + 4; i++) {
@@ -401,7 +401,14 @@ function city(g: Ink, w: number, h: number, offset: number) {
     const x = i * 26 - ((offset * 0.16) % 26);
     const k = seed(j, 10);
     const top = 30 + (k % 109);
-    rect(g, j % 2 ? "#303950" : "#354057", x, top, 21, 195 - top);
+    rect(
+      g,
+      morning ? (j % 2 ? "#526577" : "#616d7f") : j % 2 ? "#303950" : "#354057",
+      x,
+      top,
+      21,
+      195 - top,
+    );
     for (let y = top + 7; y < 184; y += 9)
       for (let p = 3; p < 18; p += 6) {
         if (seed(p + j, y) % 3 === 0)
@@ -459,6 +466,7 @@ export type Actor = {
   row: number;
   direction: number;
   frame: number;
+  seated?: boolean;
 };
 type Item = { key: number; draw: (g: Ink) => void; solid?: Solid };
 type Scene = {
@@ -524,14 +532,19 @@ export function makeScene(room: Room, a: Atlas) {
             ["desk", 34, "#766477"],
             ["cabinet", 62, "#728386"],
           ] as const)
-        : ([
-            ["exam", 30, "#6c8382"],
-            ["partitionTop", 57, "#a0a9a0"],
-            ["partitionBottom", 45, "#818d8d"],
-            ["counter", 35, "#87948c"],
-            ["bench", 15, "#896e6e"],
-            ["table", 27, "#967d76"],
-          ] as const);
+        : room === "dispatch"
+          ? ([
+              ["postTable", 35, "#537368"],
+              ["cabinetPost", 48, "#767e73"],
+            ] as const)
+          : ([
+              ["exam", 30, "#6c8382"],
+              ["partitionTop", 57, "#a0a9a0"],
+              ["partitionBottom", 45, "#818d8d"],
+              ["counter", 35, "#87948c"],
+              ["bench", 15, "#896e6e"],
+              ["table", 27, "#967d76"],
+            ] as const);
     list.forEach(([key, h, color]) => {
       const f = furniture[key];
       items.push({
@@ -544,6 +557,14 @@ export function makeScene(room: Room, a: Atlas) {
             rect(g, "#222839", p.x - 8, p.y - 21, 22, 17);
             rect(g, "#769f9b", p.x - 6, p.y - 19, 17, 12);
             rect(g, "#c0d0b1", p.x - 4, p.y - 16, 9, 1);
+          }
+          if (key === "postTable") {
+            glow(g, { x: p.x, y: p.y - 2 }, 40, "#9db46a");
+            rect(g, "#366450", p.x - 18, p.y - 21, 31, 9);
+            rect(g, "#a1bf71", p.x - 18, p.y - 13, 31, 2);
+            rect(g, "#385f52", p.x - 3, p.y - 12, 3, 14);
+            rect(g, "#eadccd", p.x + 14, p.y, 16, 8);
+            rect(g, "#b7bda0", p.x - 23, p.y - 2, 11, 6);
           }
           if (key === "table") {
             rect(g, "#e0c7ae", p.x, p.y - 6, 5, 7);
@@ -687,10 +708,11 @@ export type Frame = {
   gateHeld: boolean;
   title?: boolean;
   arrival?: number;
+  morning?: boolean;
 };
 export function paint(g: Ink, a: Atlas, f: Frame) {
   const { room, camera, width, height, time, actors, player } = f;
-  if (room === "street") city(g, width, height, camera.x);
+  if (room === "street") city(g, width, height, camera.x, f.morning);
   else rect(g, "#24283a", 0, 0, width, height);
   g.save();
   g.translate(
@@ -728,10 +750,20 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
           32,
           48,
           Math.round(p.x - 16),
-          Math.round(p.y - 44),
+          Math.round(p.y - (actor.seated ? 33 : 44)),
           32,
-          48,
+          actor.seated ? 37 : 48,
         );
+        if (actor.row === 7 && f.morning) {
+          const sweep = Math.round(Math.sin(time / 420) * 7);
+          polygon(g, "#ad9a79", [
+            { x: p.x + 9, y: p.y - 20 },
+            { x: p.x + 10, y: p.y - 20 },
+            { x: p.x + 15 + sweep, y: p.y },
+            { x: p.x + 13 + sweep, y: p.y },
+          ]);
+          rect(g, "#d1b497", p.x + 10 + sweep, p.y - 2, 9, 3);
+        }
         if (actor.row === 0 && f.arrival !== undefined && f.arrival < 0.73) {
           const y = p.y - 26 + Math.round(f.arrival * 11);
           rect(g, "#25324a", p.x + 7, y, 4, 7);
@@ -742,6 +774,29 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
   });
   if (room === "street") {
     moving.push({ key: 38, draw: (g) => archTop(g, player) });
+    if (f.morning) {
+      const door = locations.postDoor;
+      moving.push({
+        key: door.x + door.y,
+        draw: (g) => {
+          for (let i = 0; i < 6; i++)
+            groundQuad(
+              g,
+              i % 2 ? "#8898a0" : "#5f737d",
+              {
+                x: door.x - 0.56,
+                y: door.y + 0.16 + i * 0.18,
+                w: 1.04,
+                d: 0.24,
+              },
+              16 - i * 2.5,
+            );
+          const p = point(door.x, door.y, 27);
+          rect(g, "#46685b", p.x - 30, p.y - 10, 60, 14);
+          text(g, "ПОСТ ↑", p.x, p.y, 8, "#e1e9c5");
+        },
+      });
+    }
     for (const [x, y, label] of [
       [12.2, 15.6, "Восточный вход →"],
       [7.2, 20.1, "Служебная дверь"],
@@ -799,4 +854,5 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
     } else item.draw(g);
   }
   g.restore();
+  if (f.morning && room === "street") rect(g, "#bad2bb2b", 0, 0, width, height);
 }

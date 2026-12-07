@@ -1,5 +1,5 @@
 export type Point = { x: number; y: number };
-export type Room = "street" | "office" | "reception";
+export type Room = "street" | "office" | "reception" | "dispatch";
 type Fixture = {
   room: Room;
   name: string;
@@ -56,6 +56,34 @@ export const locations = {
     prompt: "Поговорить с дежурной",
     x: 25.65,
     y: 10.3,
+  },
+  morningFriend: {
+    room: "street",
+    name: "Лёха с чаем",
+    prompt: "Поговорить с Лёхой",
+    x: 25.04,
+    y: 21.48,
+  },
+  postDoor: {
+    room: "street",
+    name: "Лестница на диспетчерский пост",
+    prompt: "Подняться на пост",
+    x: 10.85,
+    y: 9.55,
+  },
+  postDesk: {
+    room: "dispatch",
+    name: "Стол реконструкции",
+    prompt: "Разложить свидетельства",
+    x: 4.2,
+    y: 4.5,
+  },
+  postExit: {
+    room: "dispatch",
+    name: "Выход с поста",
+    prompt: "Выйти на улицу",
+    x: 5.2,
+    y: 7.6,
   },
   boothDoor: {
     room: "street",
@@ -121,15 +149,18 @@ export const distance = (a: Point, b: Point) =>
 export const nearRadius = 0.94;
 export const walkingSpeed = 2.45;
 export const doorways = {
+  postDoor: { room: "dispatch", point: { x: 5.2, y: 7.24 } },
   boothDoor: { room: "office", point: { x: 5.2, y: 6.33 } },
   clinicDoor: { room: "reception", point: { x: 3.7, y: 7.23 } },
 } as const;
 export type Entrance = keyof typeof doorways;
 export const exitDoors = {
+  postExit: "postDoor",
   officeExit: "boothDoor",
   receptionExit: "clinicDoor",
 } as const;
 export const interiorExits = {
+  dispatch: "postExit",
   office: "officeExit",
   reception: "receptionExit",
 } as const;
@@ -149,10 +180,13 @@ export const buildings = {
 
 export const roomBounds: Record<Room, Footprint> = {
   street: { x: 2.3, y: 2.3, w: 32.2, d: 24 },
+  dispatch: { x: 1.15, y: 1.15, w: 8.6, d: 6.85 },
   office: { x: 1.15, y: 1.15, w: 6.7, d: 5.85 },
   reception: { x: 1.15, y: 1.15, w: 10.7, d: 6.85 },
 };
 export const furniture = {
+  postTable: { x: 2.6, y: 2.1, w: 4.65, d: 1.8 },
+  cabinetPost: { x: 8.2, y: 1.5, w: 1.15, d: 1.3 },
   desk: { x: 2.3, y: 2.15, w: 3.6, d: 1.23 },
   cabinet: { x: 6.4, y: 1.25, w: 1.13, d: 1.4 },
   bench: { x: 1.24, y: 2.1, w: 1.02, d: 3.8 },
@@ -164,6 +198,7 @@ export const furniture = {
 } satisfies Record<string, Footprint>;
 const obstacles: Record<Room, Footprint[]> = {
   street: Object.values(buildings),
+  dispatch: [furniture.postTable, furniture.cabinetPost],
   office: [furniture.desk, furniture.cabinet],
   reception: [
     furniture.bench,

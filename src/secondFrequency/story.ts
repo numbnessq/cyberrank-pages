@@ -1,4 +1,13 @@
 import {
+  collectMorning,
+  freshMorning,
+  proceed,
+  receiptText,
+  validMorning,
+  type Morning,
+  type MorningAction,
+} from "./morning.ts";
+import {
   distance,
   doorways,
   exitDoors,
@@ -96,11 +105,17 @@ type Route = "escort" | "call" | "investigate";
 type Hint = { request: string; reply: string };
 export type Chapter = {
   response: "translation" | "joke";
+  morning?: Morning;
   position: Point;
   mapVersion?: 2;
   room?: Room;
   entrance?: Entrance;
   heldDoor?: boolean;
+  askedDoor?: boolean;
+  receiptCompared?: boolean;
+  receiptSent?: boolean;
+  manualReverted?: boolean;
+  channels?: Partial<Record<Panel, { dns?: string; http?: string }>>;
   deskOpened?: boolean;
   boothLead?: boolean;
   evidence: Partial<Record<Clue, string>>;
@@ -155,17 +170,27 @@ export type ConsoleAction =
 export type StoryAction =
   | { kind: "identity"; origin: Origin; name: string; nick: string }
   | { kind: "begin"; name: string; nick: string; response: Chapter["response"] }
+  | { kind: "morningStart" }
+  | { kind: "morningAction"; action: MorningAction }
+  | { kind: "morningReceipt" }
   | { kind: "move"; point: Point; place?: Place }
   | { kind: "visit"; place: Place }
   | { kind: "door"; place: Place }
   | { kind: "choose"; route: Route }
-  | { kind: "redirect" | "patient" | "interview" | "finish" }
+  | {
+      kind:
+        | "redirect"
+        | "patient"
+        | "interview"
+        | "finish"
+        | "receiptCompare"
+        | "receiptSend";
+    }
   | { kind: "console"; action: ConsoleAction; value?: string }
   | { kind: "hypothesis"; value: NonNullable<Chapter["hypothesis"]> }
   | { kind: "hint"; level: "where" | "attach" | "stuck"; clue?: Clue };
 
-export const closingReceipt =
-  "23:58  F2 / Северное кольцо\nПолучено подтверждение доставки выпуска 219.";
+export const closingReceipt = receiptText;
 const receipt =
   "Контроллер С-8 · 22:10\nСевер — временный профиль до замены контроллера.";
 export function currentChapter(s: Chapter): Chapter {
@@ -211,6 +236,10 @@ export function displayedIssue(s: Chapter, panel: Panel) {
     ? initialEast
     : fetchIssue(panelAddress("north", s.hosts)).issue;
 }
+function resolveText(panel: Panel, hosts: string) {
+  const address = panelAddress(panel, hosts) ?? "Имя не разрешено";
+  return `$ getent hosts ${service}\n${address}  ${service}`;
+}
 function consoleStep(
   s: Chapter,
   action: ConsoleAction,
@@ -230,18 +259,33 @@ function consoleStep(
     case "hosts":
       return output(localFile(s.hosts), "hosts");
     case "dnsNorth":
-    case "dnsEast":
-      return output(
-        `$ getent hosts ${service}\n${panelAddress(action === "dnsNorth" ? "north" : "east", s.hosts) ?? "Имя не разрешено"}  ${service}`,
-        action,
-      );
+    case "dnsEast": {
+      const panel = action === "dnsNorth" ? "north" : "east";
+      const text = resolveText(panel, s.hosts);
+      return {
+        ...output(text, action),
+        channels: {
+          ...s.channels,
+          [panel]: { ...s.channels?.[panel], dns: text },
+        },
+      };
+    }
     case "httpNorth":
     case "httpEast": {
-      const result = fetchIssue(
-        panelAddress(action === "httpNorth" ? "north" : "east", s.hosts),
-      );
+      const panel = action === "httpNorth" ? "north" : "east";
+      const result = fetchIssue(panelAddress(panel, s.hosts));
       const next = output(result.text, result.issue ? action : undefined);
-      return { ...next, manual: action === "httpNorth" ? false : s.manual };
+      return {
+        ...next,
+        manual: panel === "north" ? false : s.manual,
+        manualReverted:
+          s.manualReverted ||
+          (panel === "north" && s.manual && result.issue?.number === 214),
+        channels: {
+          ...s.channels,
+          [panel]: { ...s.channels?.[panel], http: result.text },
+        },
+      };
     }
     case "noCache": {
       const result = fetchIssue(panelAddress("north", originalHosts), true);
@@ -287,7 +331,21 @@ function consoleStep(
             : text,
         };
       }
-      return { ...output(text, "repair"), fixed: true, manual: false };
+      return {
+        ...output(text, "repair"),
+        fixed: true,
+        manual: false,
+        channels: {
+          north: {
+            dns: resolveText("north", s.hosts),
+            http: fetchIssue(panelAddress("north", s.hosts)).text,
+          },
+          east: {
+            dns: resolveText("east", s.hosts),
+            http: fetchIssue(panelAddress("east", s.hosts)).text,
+          },
+        },
+      };
     }
   }
 }
@@ -317,17 +375,20 @@ function privateHint(
   const request =
     action.level === "where" ? "Дань, куда смотреть?" : "Я совсем застрял";
   if (action.level === "where") {
-    const reply = knownOverride
-      ? "Сопоставь временную строку с ведомостью и сделай контрольный запрос по имени."
-      : sent("gate") && !sent("east")
-        ? "На снимке вижу 214 и 22:10. Сфотографируй экран у открытого входа за чайным киоском — тогда будет с чем сравнить."
-        : sent("east") && !sent("gate")
-          ? "Восточное табло показывает 218. Посмотри, что обещает табло у закрытой северной решётки."
-          : sent("httpNorth") || sent("httpEast")
-            ? "Есть ответ сервера. Приложи ответ второй панели и сравни номера."
-            : sent("receipt")
-              ? "Сними данные обеих панелей. Посмотри, какое обращение уходит с каждой."
-              : "Ты видел закрытую решётку или прочитал, что вход закрыт? Я бы предположил, что панели подключены одинаково. Начни со снимка и номера выпуска.";
+    const reply =
+      s.manualReverted && !s.fixed
+        ? "Теперь мы знаем, что экран умеет показывать правильный текст. Что присылает ему старый?"
+        : knownOverride
+          ? "Сопоставь временную строку с ведомостью и сделай контрольный запрос по имени."
+          : sent("gate") && !sent("east")
+            ? "На снимке вижу 214 и 22:10. Сфотографируй экран у открытого входа за чайным киоском — тогда будет с чем сравнить."
+            : sent("east") && !sent("gate")
+              ? "Восточное табло показывает 218. Посмотри, что обещает табло у закрытой северной решётки."
+              : sent("httpNorth") || sent("httpEast")
+                ? "Есть ответ сервера. Приложи ответ второй панели и сравни номера."
+                : sent("receipt")
+                  ? "Сними данные обеих панелей. Посмотри, какое обращение уходит с каждой."
+                  : "Ты видел закрытую решётку или прочитал, что вход закрыт? Я бы предположил, что панели подключены одинаково. Начни со снимка и номера выпуска.";
     return { request, reply };
   }
   const reply = knownOverride
@@ -344,6 +405,29 @@ function privateHint(
 
 function chapterStep(s: Chapter, action: StoryAction): Chapter {
   switch (action.kind) {
+    case "morningStart":
+      return s.finished && !s.morning
+        ? {
+            ...s,
+            morning: freshMorning(),
+            position: startPoint,
+            room: "street",
+            entrance: undefined,
+          }
+        : s;
+    case "morningReceipt":
+      return s.morning
+        ? { ...s, morning: collectMorning(s.morning, "receipt") }
+        : s;
+    case "morningAction":
+      return s.morning &&
+        closeTo(s, "postDesk") &&
+        (action.action.kind !== "collect" ||
+          ["draft", "queued", "sent", "clockCheck"].includes(
+            action.action.clue,
+          ))
+        ? { ...s, morning: proceed(s.morning, action.action) }
+        : s;
     case "move": {
       if (!walkable(action.point, s.room)) return s;
       const moved = { ...s, position: action.point };
@@ -353,11 +437,19 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
     }
     case "door": {
       if (!closeTo(s, action.place)) return s;
-      if (action.place === "boothDoor" || action.place === "clinicDoor") {
+      if (
+        action.place === "boothDoor" ||
+        action.place === "clinicDoor" ||
+        (action.place === "postDoor" && s.morning)
+      ) {
         const { room, point } = doorways[action.place];
         return { ...s, room, position: point, entrance: action.place };
       }
-      if (action.place === "officeExit" || action.place === "receptionExit") {
+      if (
+        action.place === "officeExit" ||
+        action.place === "receptionExit" ||
+        action.place === "postExit"
+      ) {
         return {
           ...s,
           room: "street",
@@ -365,7 +457,7 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
           entrance: undefined,
         };
       }
-      if (action.place === "swing") {
+      if (action.place === "swing" && s.askedDoor && !s.heldDoor) {
         return {
           ...s,
           heldDoor: true,
@@ -378,6 +470,13 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
     }
     case "visit": {
       if (!closeTo(s, action.place)) return s;
+      if (s.morning) {
+        if (action.place === "guard")
+          return { ...s, morning: collectMorning(s.morning, "handoff") };
+        if (action.place === "morningFriend")
+          return { ...s, morning: collectMorning(s.morning, "photo") };
+        return s;
+      }
       switch (action.place) {
         case "north": {
           if (s.fixed) return { ...s, seenStreet: true };
@@ -416,9 +515,13 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
             ? { ...s, boothLead: true }
             : s;
         case "clinic":
-          return s.heldDoor && s.evidence.gate && s.evidence.east
-            ? { ...s, boothLead: true }
-            : s;
+          return {
+            ...s,
+            askedDoor: true,
+            boothLead:
+              s.boothLead ||
+              !!(s.heldDoor && s.evidence.gate && s.evidence.east),
+          };
         default:
           return s;
       }
@@ -459,9 +562,19 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
         !s.interview
         ? { ...s, interview: s.steps >= 11 ? "during" : "rehearsal" }
         : s;
+    case "receiptCompare":
+    case "receiptSend":
+      return s.finished
+        ? {
+            ...s,
+            [action.kind === "receiptCompare"
+              ? "receiptCompared"
+              : "receiptSent"]: true,
+          }
+        : s;
     case "finish":
       return closeTo(s, "kitchen") && s.interview
-        ? { ...s, finished: true }
+        ? { ...s, finished: true, receiptSent: s.receiptSent ?? false }
         : s;
     default:
       return s;
@@ -527,15 +640,36 @@ function validChapter(s: unknown): s is Chapter {
       : s.mapVersion === 2 &&
         (s.room === "street" ||
           s.room === "office" ||
-          s.room === "reception") &&
+          s.room === "reception" ||
+          s.room === "dispatch") &&
         walkable({ x: s.position.x, y: s.position.y }, s.room) &&
         (s.room === "street"
           ? s.entrance === undefined
-          : (s.entrance === "boothDoor" || s.entrance === "clinicDoor") &&
+          : (s.entrance === "boothDoor" ||
+              s.entrance === "clinicDoor" ||
+              s.entrance === "postDoor") &&
             doorways[s.entrance].room === s.room) &&
         (s.heldDoor === undefined || typeof s.heldDoor === "boolean")) &&
+    (s.morning === undefined ||
+      (s.finished === true && validMorning(s.morning))) &&
+    (s.room !== "dispatch" || s.morning !== undefined) &&
     (s.boothLead === undefined || typeof s.boothLead === "boolean") &&
     (s.deskOpened === undefined || typeof s.deskOpened === "boolean") &&
+    ["askedDoor", "receiptCompared", "receiptSent", "manualReverted"].every(
+      (key) => s[key] === undefined || typeof s[key] === "boolean",
+    ) &&
+    (s.channels === undefined ||
+      (object(s.channels) &&
+        Object.entries(s.channels).every(
+          ([key, channel]) =>
+            (key === "north" || key === "east") &&
+            object(channel) &&
+            [channel.dns, channel.http].every(
+              (value) =>
+                value === undefined ||
+                (typeof value === "string" && value.length <= 2000),
+            ),
+        ))) &&
     object(s.evidence) &&
     Object.entries(s.evidence).every(
       ([key, value]) => Object.hasOwn(clues, key) && text(value, 2500),

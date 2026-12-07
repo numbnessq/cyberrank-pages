@@ -52,8 +52,22 @@ function visible(room: Room, s?: Chapter) {
   return entries.filter(
     ([id, p]) =>
       p.room === room &&
+      (s?.morning
+        ? [
+            "guard",
+            "kiosk",
+            "morningFriend",
+            "postDoor",
+            "postDesk",
+            "postExit",
+            "officeExit",
+            "receptionExit",
+          ].includes(id)
+        : !["morningFriend", "postDoor", "postDesk", "postExit"].includes(
+            id,
+          )) &&
       (id !== "guest" || !s?.route) &&
-      (id !== "swing" || !s?.heldDoor) &&
+      (id !== "swing" || (!!s?.askedDoor && !s.heldDoor)) &&
       (id !== "kitchen" ||
         (!!s?.fixed && !!s.seenStreet && (!!s.heldDoor || !!s.interview))),
   );
@@ -75,6 +89,8 @@ function actors(
   time: number,
   s: Chapter | undefined,
   movement: boolean,
+  doorProgress: number,
+  approach: number,
 ): Actor[] {
   const make = (
     x: number,
@@ -84,14 +100,29 @@ function actors(
     frame = 0,
   ): Actor => ({ point: { x, y }, row, direction, frame });
   const idle = movement ? Math.floor(time / 1600) % 3 : 0;
-  if (room === "office") return [hero];
-  if (room === "reception") {
-    const visitor = s?.route || s?.patient ? [make(3.2, 5.25, 1, 1, idle)] : [];
+  if (room === "office" || room === "dispatch") return [hero];
+  if (s?.morning && room === "street")
     return [
       hero,
-      make(s?.heldDoor ? 4.7 : 5.4, 5.24, 2, 1, s?.heldDoor ? 0 : 3),
-      ...visitor,
+      make(25.95, 10.15, 5, 1),
+      make(13.45, 13.88, 7, 0),
+      make(25.04, 21.48, 2, 1, idle),
     ];
+  if (room === "reception") {
+    const visitor =
+      s?.route || s?.patient
+        ? [{ ...make(3.2, 5.25, 1, 1, idle), seated: !!s.heldDoor }]
+        : [];
+    const friend = s?.heldDoor
+      ? make(
+          5.4 + doorProgress * 2.35,
+          5.24 + doorProgress * 0.36,
+          2,
+          0,
+          doorProgress < 1 ? Math.floor(time / 135) % 4 : 0,
+        )
+      : make(5.95 - approach * 0.55, 4.4 + approach * 0.84, 2, 1, 3);
+    return [hero, friend, ...visitor];
   }
   const moving = movement ? (time / 1800) % 4 : 1;
   const passengers = s?.fixed
@@ -278,6 +309,10 @@ export function DistrictMap(props: Props) {
       lastSave = 0;
     let focusId: Place | undefined;
     let enteredAt: number | undefined;
+    let lastRoom: Room | undefined,
+      arrived = 0,
+      passing = 0,
+      lastHeld = false;
     const keys = held.current;
     const pressed = (e: KeyboardEvent) => {
       if (
@@ -321,6 +356,22 @@ export function DistrictMap(props: Props) {
           const state = live.current;
           const where = room.current;
           enteredAt ??= time;
+          const heldDoor = !!state.chapter?.heldDoor;
+          if (where !== lastRoom) {
+            lastRoom = where;
+            arrived = time;
+            lastHeld = heldDoor;
+            passing = 0;
+          }
+          if (!lastHeld && heldDoor) passing = time;
+          lastHeld = heldDoor;
+          const doorProgress =
+            state.reduced || !passing
+              ? 1
+              : Math.min(1, (time - passing) / 1400);
+          const approach = state.reduced
+            ? 1
+            : Math.min(1, (time - arrived) / 830);
           const dt = last ? Math.min((time - last) / 1000, 0.065) : 0;
           last = time;
           const walk = target.current;
@@ -430,7 +481,16 @@ export function DistrictMap(props: Props) {
               ? displayedIssue(state.chapter, "north")?.number
               : 214,
             player: hero.point,
-            actors: actors(where, hero, t, state.chapter, !state.reduced),
+            actors: actors(
+              where,
+              hero,
+              t,
+              state.chapter,
+              !state.reduced,
+              doorProgress,
+              approach,
+            ),
+            morning: !!state.chapter?.morning,
             gateHeld: !!state.chapter?.heldDoor,
             title,
             arrival:
@@ -498,6 +558,8 @@ export function DistrictMap(props: Props) {
         const tall =
           id === "boothDoor" ||
           id === "clinicDoor" ||
+          id === "postDoor" ||
+          id === "postExit" ||
           id === "officeExit" ||
           id === "receptionExit" ||
           id === "north" ||

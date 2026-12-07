@@ -57,18 +57,20 @@ async function repair(
     if (touch) expect(area.y + area.height).toBeLessThanOrEqual(panel.y + 1);
     else expect(area.x + area.width).toBeLessThanOrEqual(panel.x + 1);
   }).toPass();
-  for (const name of [
-    "Разрешить имя · Север",
-    "Разрешить имя · Восток",
-    "GET · Север",
-    "GET · Восток",
-  ]) {
+  for (const panel of ["Север", "Восток"]) {
+    await dialog(page)
+      .getByRole("region", { name: panel, exact: true })
+      .getByRole("button", { name: "Узнать адрес сервиса" })
+      .click();
+  }
+  for (const name of ["GET · Север", "GET · Восток"]) {
     await button(page, name).click();
     if (name.startsWith("GET"))
       await expect(dialog(page).getByRole("status")).toContainText(
         /200 OK[\s\S]*X-Edition: (214|218)/,
       );
   }
+  await dialog(page).getByText("Ящик инструментов", { exact: true }).click();
   if (extended) {
     await button(page, "Ведомость").click();
     await expect(dialog(page).getByRole("status")).toContainText(
@@ -200,6 +202,8 @@ test("Восток сначала · пульт, перезагрузка вну
   await expect(dialog(page).getByText(/выпуск 218/)).toBeVisible();
   await close(page);
   await room(page, "Дверь ветклиники", "reception");
+  await walk(page, "Лёха");
+  await close(page);
   await holdDoor(page);
   await finish(page, /собеседование уже идёт/);
   expect(errors).toEqual([]);
@@ -240,7 +244,7 @@ test.describe("Мобильная версия", () => {
     await room(page, "Дверь ветклиники", "reception", true);
     await walk(page, "Лёха", true);
     await expect(
-      dialog(page).getByText(/Марк, придержи внутреннюю дверь/),
+      dialog(page).getByText(/Марк,.*подержи, пожалуйста/),
     ).toBeVisible();
     await close(page);
     await holdDoor(page, true);

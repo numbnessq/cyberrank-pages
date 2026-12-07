@@ -141,3 +141,23 @@ for i,(sky,shadow,light) in enumerate(tones):
             d.rectangle((x-2,22,x+2,29),fill="#8eaa95")
     scenes.paste(im,(i*128,0))
 scenes.save(out/"origins.png")
+
+# A small in-world snapshot taken at the green station clock.
+photo = Image.new("RGB", (192,112), "#313649")
+d = ImageDraw.Draw(photo)
+d.polygon([(0,71),(135,40),(192,62),(192,112),(0,112)],fill="#494951")
+for x in range(-65,211,28):
+    d.line([(x,112),(x+111,54)],fill="#5d5c6a")
+for x in range(10,187,19):
+    h = 16+(x*19)%28
+    d.rectangle((x,38-h,x+14,38),fill="#404a65")
+    for j in range(38-h+4,32,8):
+        d.point((x+4,j),fill="#c9aa87")
+d.line((109,71,109,32),fill="#6b8f82",width=4)
+d.ellipse((91,13,127,49),fill="#344c42",outline="#8ec9a6",width=3)
+for p in [(109,17),(123,31),(109,44),(95,31)]:
+    d.point(p, fill="#d2e8b3")
+d.line([(109,31),(99,25)],fill="#d2e8b3",width=2)
+d.line([(109,31),(106,24)],fill="#d2e8b3",width=2)
+d.rectangle((6,6,185,105),outline="#636475")
+photo.save(out/"clock-photo.png")

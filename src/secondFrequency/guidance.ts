@@ -8,10 +8,19 @@ export const boothDirection =
   "Обе панели обслуживают из низкой будки у северного входа. Служебная дверь со двора.";
 
 export function investigationObjective(s: Chapter): string {
+  if (s.morning) {
+    const m = s.morning;
+    if (m.accepted) return "Четыре минуты · сводка подписана";
+    if (!m.found.length)
+      return "Четыре минуты · поговорить с Верой или изучить квитанцию";
+    if (s.room !== "dispatch")
+      return "Проверить записи на посту у синей восьмёрки";
+    return "Связать записи, сверить часы и проверить доставку";
+  }
   if (s.finished) return "Глава пройдена";
   if (s.interview) return "Проверить рабочий телефон";
   if (s.room === "reception" && !s.heldDoor)
-    return "Лёха попросил придержать дверь";
+    return s.askedDoor ? "Лёха попросил придержать дверь" : "Подойти к Лёхе";
   if (s.fixed)
     return s.seenStreet ? "Лёха ждёт на кухне" : "Взглянуть на табло с улицы";
   if (s.route === "escort" && !s.patient)

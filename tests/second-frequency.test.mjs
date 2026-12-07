@@ -82,7 +82,7 @@ test("Цели следуют за уликами в обоих порядках
     route: "escort",
   });
   assert.match(goal(chapter(help)), /красной таксе/);
-  help = door(door(help, "clinicDoor"), "swing");
+  help = door(travel(door(help, "clinicDoor"), "clinic"), "swing");
   assert.match(goal(chapter(help)), /за чайным киоском/);
   for (const before of [
     travel(north, "east"),
@@ -233,10 +233,18 @@ test("200 OK совместим с 214; ручной экран и испорч�
     fetchIssue(reserveAddress, true).issue.number,
     initialNorth.number,
   );
+  assert.match(chapter(s).channels.north.dns, /192.0.2.14/);
+  assert.match(chapter(s).channels.east.dns, /192.0.2.18/);
   s = consoleAction(s, "manual");
   assert.equal(displayedIssue(chapter(s), "north").number, 218);
   s = consoleAction(s, "httpNorth");
   assert.equal(displayedIssue(chapter(s), "north").number, 214);
+  assert.equal(chapter(s).manualReverted, true);
+  const hint = updateStories(s, { kind: "hint", level: "where" });
+  assert.match(
+    chapter(hint).messages.at(-1).reply,
+    /умеет показывать правильный текст/,
+  );
   s = consoleAction(s, "apply", "127.0.0.1 localhost");
   assert.equal(displayedIssue(chapter(s), "north").number, 218);
   s = consoleAction(s, "verify");
@@ -323,4 +331,36 @@ test("Видимые корпуса нельзя пересечь, входы и
     pathTo(locations.officeExit, { x: 4, y: 3 }, "office").length,
     0,
   );
+});
+
+test("Старое завершение после квитанции открывает утро без повторной ночной главы", () => {
+  let s = solve(diagnose(start()));
+  s = travel(travel(s, "kiosk"), "clinic");
+  s = travel(door(s, "swing"), "kitchen");
+  s = updateStories(updateStories(s, { kind: "interview" }), {
+    kind: "finish",
+  });
+  for (const actions of [
+    ["receiptCompare", "receiptSend"],
+    ["receiptSend", "receiptCompare"],
+  ]) {
+    const pending = updateStories(s, { kind: actions[0] });
+    assert.equal(
+      Boolean(chapter(pending).receiptSent),
+      actions[0] === "receiptSend",
+    );
+    const both = updateStories(pending, { kind: actions[1] });
+    assert.equal(chapter(both).receiptCompared, true);
+    assert.equal(chapter(both).receiptSent, true);
+  }
+  const old = chapter(s);
+  delete old.receiptSent;
+  const profile = restore(
+    backup({ profile: { ...fresh(), stories: s }, modules: [] }),
+  ).profile;
+  const morning = updateStories(profile.stories, { kind: "morningStart" });
+  assert.equal(chapter(morning).room, "street");
+  assert.ok(chapter(morning).morning);
+  assert.equal(chapter(morning).fixed, true);
+  assert.equal(validStories(morning), true);
 });

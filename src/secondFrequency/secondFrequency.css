@@ -637,3 +637,74 @@
   border-radius: 4px;
   padding: 0.3rem 0.5rem;
 }
+
+.sf-channels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0.6rem 0;
+}
+.sf-channel {
+  padding: 0.65rem;
+  min-width: 0;
+  border: 1px solid #637899;
+  border-radius: 7px;
+  background: #172238;
+}
+.sf-channel h3 {
+  margin: 0 0 0.45rem;
+  color: #f0d7b1;
+}
+.sf-channel p {
+  margin: 0.4rem 0;
+}
+.sf-channel button {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.sf-evidence-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  gap: 0.55rem;
+  margin: 0.6rem 0;
+}
+.sf-dialog .sf-evidence-card {
+  display: grid;
+  gap: 0.3rem;
+  text-align: left;
+  background: #192c40;
+}
+.sf-dialog .sf-evidence-card[aria-pressed="true"] {
+  border-color: #ffce91;
+  background: #354054;
+}
+.sf-evidence-card span {
+  font-size: 0.83rem;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+.sf-recon-controls {
+  margin: 0.75rem 0;
+}
+.sf-recon-controls label {
+  display: grid;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+}
+.sf-recon-links {
+  padding-left: 1.2rem;
+}
+.sf-clock-photo {
+  margin: 0.6rem 0;
+  display: grid;
+  gap: 0.45rem;
+}
+.sf-clock-photo img {
+  width: min(100%, 24rem);
+  image-rendering: pixelated;
+  border: 1px solid #8195aa;
+}
+.sf-clock-photo figcaption {
+  color: #e7e0d0;
+  font-size: 0.86rem;
+}

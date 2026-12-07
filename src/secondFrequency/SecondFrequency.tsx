@@ -6,6 +6,8 @@ import {
   type ReactNode,
 } from "react";
 import { Desk } from "./Desk";
+import { Reconstruction, SignedReport } from "./Reconstruction";
+import { card } from "./morning";
 import {
   boothDirection,
   eastDirection,
@@ -350,6 +352,55 @@ function PlaceScene({
   act: Act;
 }) {
   const { name, nick } = persona;
+  if (s.morning) {
+    if (place === "postDesk")
+      return (
+        <Reconstruction
+          m={s.morning}
+          act={(action) => void act({ kind: "morningAction", action })}
+        />
+      );
+    if (place === "guard")
+      return (
+        <>
+          <p>
+            <b>Вера</b> Меня просят объяснить, почему 219 прошёл после смены. Я
+            помню, что набрала его раньше. В 23:54 я уже передала пост.
+          </p>
+          <p>{card("handoff", false).text}</p>
+          <p>
+            Пост за боковой лестницей у синей восьмёрки. Акт передачи у тебя,
+            сравни его с журналом.
+          </p>
+        </>
+      );
+    if (place === "morningFriend")
+      return (
+        <>
+          <p>
+            <b>Лёха</b> Попросили второе интервью. Получается, мой английский
+            официально требует повторного обследования.
+          </p>
+          <p>
+            Лёха протягивает чай и вчерашний снимок, где за его спиной видны
+            зелёные часы.
+          </p>
+          <figure className="sf-clock-photo">
+            <img
+              src={import.meta.env.BASE_URL + "severin/clock-photo.png"}
+              alt="Вечерний снимок зелёных часов на площади. Стрелки показывают 23:50."
+            />
+            <figcaption>{card("photo", false).text}</figcaption>
+          </figure>
+        </>
+      );
+    return (
+      <p>
+        Киоск открывается. Продавщица сгребает мокрый снег. При дневном свете
+        видно боковую лестницу на пост.
+      </p>
+    );
+  }
   if (place === "north" || place === "east") {
     const issue = displayedIssue(s, place);
     return (
@@ -510,13 +561,17 @@ function PlaceScene({
               : s.route === "call"
                 ? `${name}, хорошо, что сразу позвонил.`
                 : `${name}, я забрал её, пока ты смотрел табло.`
-            : `${name}, придержи внутреннюю дверь. У меня переноска в руках.`}
+            : s.route === "escort"
+              ? `${name}, поставьте сумку у стены. А ты подержи, пожалуйста. Только дверь. Кота я как-нибудь сам.`
+              : `${name}, подержи, пожалуйста. Только дверь. Кота я как-нибудь сам.`}
         </p>
         {s.heldDoor &&
           (s.fixed ? (
             <p>
               <b>Лёха</b> Пока ты шёл, у решётки наконец разошлась очередь.
-              Давай сюда, у меня до звонка в Миннесоту три минуты.
+              {s.interview
+                ? "Пойдём на кухню, поговорим."
+                : "Загляни на кухню, когда освободишься."}
             </p>
           ) : s.evidence.gate && s.evidence.east ? (
             <p>
@@ -581,36 +636,70 @@ function PlaceScene({
           Перед уходом проверить рабочий телефон
         </button>
       )}
-      {s.finished && <Receipt name={name} />}
+      {s.finished && <Receipt s={s} name={name} act={act} />}
     </>
   );
 }
 
-function Receipt({ name }: { name: string }) {
-  const [dialogue, setDialogue] = useState(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDialogue(true), 1400);
-    return () => window.clearTimeout(timer);
-  }, []);
+function Receipt({ s, name, act }: { s: Chapter; name: string; act: Act }) {
   return (
-    <section className="sf-finale" aria-label="Конец первой главы">
+    <section className="sf-finale" aria-label="Квитанция выпуска 219">
       <p className="sf-kicker">Рабочий телефон · Входящая квитанция</p>
       <pre>{closingReceipt}</pre>
-      {dialogue && (
+      <div className="sf-row">
+        <button onClick={() => void act({ kind: "receiptCompare" })}>
+          Сравнить с вечерним выпуском
+        </button>
+        <button onClick={() => void act({ kind: "receiptSend" })}>
+          Переслать Дане
+        </button>
+      </div>
+      {s.receiptCompared && (
+        <p>
+          Контрольная проверка · Север 218 · Восток 218. В квитанции указан 219.
+        </p>
+      )}
+      {s.receiptSent && (
         <>
           <p>
-            <b>Даня</b> Ты ещё на станции?
+            <b>{name}</b> Смотри, пришла квитанция. 23:58 — время чего именно?
           </p>
           <p>
-            <b>{name}</b> Уже ухожу. А что?
+            <b>Даня</b> Хороший вопрос. Квитанция сама по себе не говорит, кто
+            был за терминалом. Давай проверим утром.
           </p>
-          <p>
-            <b>Даня</b> Тогда просто запомни время. Завтра объясню.
-          </p>
-          <strong>Конец первой главы</strong>
         </>
       )}
+      <strong>Конец первой главы</strong>
+      {(s.receiptCompared || s.receiptSent || s.receiptSent === undefined) && (
+        <button
+          className="sf-main-button"
+          onClick={() => void act({ kind: "morningStart" })}
+        >
+          Следующее утро · Четыре минуты
+        </button>
+      )}
     </section>
+  );
+}
+function MorningPhone({ s, act }: { s: Chapter; act: Act }) {
+  const m = s.morning!;
+  if (m.accepted) return <SignedReport />;
+  return (
+    <>
+      <p>
+        <b>Даня</b> В утренней сводке я написал «Вера опубликовала после смены».
+        Руководитель ждёт. Проверь, пожалуйста, прежде чем я её подпишу.
+      </p>
+      <button onClick={() => void act({ kind: "morningReceipt" })}>
+        Изучить квитанцию 219
+      </button>
+      {m.found.includes("receipt") && <pre>{closingReceipt}</pre>}
+      <p>
+        У Веры акт передачи смены. Журналы на старом посту, лестница у синей
+        восьмёрки.
+      </p>
+    </>
   );
 }
 type Options = { sound: boolean; reduced: boolean; overview: boolean };
@@ -765,6 +854,7 @@ export function SecondFrequency({
   };
   async function save(action: StoryAction) {
     const result = await act(action);
+    if (result && action.kind === "morningStart") setScreen("phone");
     setFailed(!result);
     return result;
   }
@@ -798,6 +888,8 @@ export function SecondFrequency({
         "boothDoor",
         "officeExit",
         "receptionExit",
+        "postDoor",
+        "postExit",
         "swing",
       ].includes(place)
     ) {
@@ -879,7 +971,7 @@ export function SecondFrequency({
     : "";
   const objective = investigationObjective(s);
   const dock =
-    screen === "booth" || screen === "phone"
+    screen === "booth" || screen === "postDesk" || screen === "phone"
       ? "tools"
       : screen && screen !== "pause" && screen !== "settings"
         ? "talk"
@@ -926,12 +1018,18 @@ export function SecondFrequency({
             <p role="alert">Сохранение не завершилось. Повтори действие.</p>
           )}
           {screen === "phone" ? (
-            <GamePhone
-              s={s}
-              persona={persona}
-              act={save}
-              sound={options.sound}
-            />
+            s.morning ? (
+              <MorningPhone s={s} act={save} />
+            ) : s.finished ? (
+              <Receipt s={s} name={persona.name} act={save} />
+            ) : (
+              <GamePhone
+                s={s}
+                persona={persona}
+                act={save}
+                sound={options.sound}
+              />
+            )
           ) : screen === "settings" ? (
             <Settings options={options} change={choice} />
           ) : screen === "pause" ? (
