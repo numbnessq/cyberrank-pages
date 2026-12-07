@@ -157,7 +157,7 @@ d.line((109,71,109,32),fill="#6b8f82",width=4)
 d.ellipse((91,13,127,49),fill="#344c42",outline="#8ec9a6",width=3)
 for p in [(109,17),(123,31),(109,44),(95,31)]:
     d.point(p, fill="#d2e8b3")
-d.line([(109,31),(99,25)],fill="#d2e8b3",width=2)
+d.line([(109,31),(96,28)],fill="#d2e8b3",width=2)
 d.line([(109,31),(106,24)],fill="#d2e8b3",width=2)
 d.rectangle((6,6,185,105),outline="#636475")
 photo.save(out/"clock-photo.png")

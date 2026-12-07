@@ -1,11 +1,14 @@
 import {
+  clinicReference,
   collectMorning,
   freshMorning,
   proceed,
   receiptText,
+  squareClock,
   validMorning,
   type Morning,
   type MorningAction,
+  type Resolution,
 } from "./morning.ts";
 import {
   distance,
@@ -173,6 +176,7 @@ export type StoryAction =
   | { kind: "morningStart" }
   | { kind: "morningAction"; action: MorningAction }
   | { kind: "morningReceipt" }
+  | { kind: "morningResolution"; action: Resolution }
   | { kind: "move"; point: Point; place?: Place }
   | { kind: "visit"; place: Place }
   | { kind: "door"; place: Place }
@@ -193,23 +197,36 @@ export type StoryAction =
 export const closingReceipt = receiptText;
 const receipt =
   "Контроллер С-8 · 22:10\nСевер — временный профиль до замены контроллера.";
+const legacyClock =
+  "На фото 23:50. Служебный телефон в тот же момент показывает 23:54.";
+const clockEvidence = `На фото ${squareClock}. Телефон по часам клиники в тот же момент показывает ${clinicReference}.`;
 export function currentChapter(s: Chapter): Chapter {
-  return s.mapVersion === 2
-    ? s
-    : {
-        ...s,
-        mapVersion: 2,
-        room: "street",
-        position: migratePosition(s.position),
-      };
+  let chapter =
+    s.mapVersion === 2
+      ? s
+      : {
+          ...s,
+          mapVersion: 2 as const,
+          room: "street" as const,
+          position: migratePosition(s.position),
+        };
+  if (chapter.evidence.clock === legacyClock)
+    chapter = {
+      ...chapter,
+      evidence: { ...chapter.evidence, clock: clockEvidence },
+    };
+  const morning = chapter.morning;
+  if (morning?.found.includes("queued") && !morning.found.includes("nearby"))
+    chapter = { ...chapter, morning: collectMorning(morning, "nearby") };
+  return chapter;
 }
 export function migrateStories(stories: Stories): Stories {
   const metro = stories.metro;
-  if (!metro?.chapter || metro.chapter.mapVersion === 2) return stories;
-  return {
-    ...stories,
-    metro: { ...metro, chapter: currentChapter(metro.chapter) },
-  };
+  if (!metro?.chapter) return stories;
+  const chapter = currentChapter(metro.chapter);
+  return chapter === metro.chapter
+    ? stories
+    : { ...stories, metro: { ...metro, chapter } };
 }
 const closeTo = (s: Chapter, place: Place) => {
   const target = locations[place];
@@ -409,7 +426,7 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
       return s.finished && !s.morning
         ? {
             ...s,
-            morning: freshMorning(),
+            morning: collectMorning(freshMorning(), "receipt"),
             position: startPoint,
             room: "street",
             entrance: undefined,
@@ -419,6 +436,29 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
       return s.morning
         ? { ...s, morning: collectMorning(s.morning, "receipt") }
         : s;
+    case "morningResolution": {
+      const morning = s.morning;
+      if (!morning?.accepted || morning.closed) return s;
+      const atVera = closeTo(s, "guard");
+      switch (action.action) {
+        case "visit":
+          return morning.method
+            ? s
+            : { ...s, morning: { ...morning, method: "visit" } };
+        case "call":
+          return morning.method
+            ? s
+            : { ...s, morning: { ...morning, method: "call", told: true } };
+        case "tell":
+          return morning.method === "visit" && atVera
+            ? { ...s, morning: { ...morning, told: true } }
+            : s;
+        case "close":
+          return morning.told && (morning.method === "call" || atVera)
+            ? { ...s, morning: { ...morning, closed: true } }
+            : s;
+      }
+    }
     case "morningAction":
       return s.morning &&
         closeTo(s, "postDesk") &&
@@ -496,11 +536,7 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
             initialEast.text + "\nВыпуск 218 · 23:42",
           );
         case "clock":
-          return collect(
-            s,
-            "clock",
-            "На фото 23:50. Служебный телефон в тот же момент показывает 23:54.",
-          );
+          return collect(s, "clock", clockEvidence);
         case "booth":
           return collect(
             { ...investigation(s), deskOpened: true },

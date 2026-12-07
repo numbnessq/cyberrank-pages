@@ -10,12 +10,20 @@ export const boothDirection =
 export function investigationObjective(s: Chapter): string {
   if (s.morning) {
     const m = s.morning;
-    if (m.accepted) return "Четыре минуты · сводка подписана";
-    if (!m.found.length)
-      return "Четыре минуты · поговорить с Верой или изучить квитанцию";
+    if (m.closed) return "Четыре минуты · дело закрыто";
+    if (m.accepted)
+      return m.method === "visit"
+        ? "Отнести исправление Вере у восточного входа"
+        : m.method === "call"
+          ? "Дослушать разговор с Верой"
+          : "Сообщить Вере об исправлении";
+    if (m.lead && m.lead !== "event" && !m.found.includes("handoff"))
+      return "Взять акт передачи смены у Веры";
     if (s.room !== "dispatch")
-      return "Проверить записи на посту у синей восьмёрки";
-    return "Связать записи, сверить часы и проверить доставку";
+      return "Поговорить с Верой или зайти на пост у синей восьмёрки";
+    return m.lead
+      ? "Проверить выбранную версию по документам"
+      : "Прочитать черновик Дани на столе";
   }
   if (s.finished) return "Глава пройдена";
   if (s.interview) return "Проверить рабочий телефон";

@@ -668,20 +668,104 @@
   gap: 0.55rem;
   margin: 0.6rem 0;
 }
-.sf-dialog .sf-evidence-card {
-  display: grid;
-  gap: 0.3rem;
-  text-align: left;
+.sf-evidence-card {
+  padding: 0.65rem;
+  border: 1px solid #576d87;
+  border-radius: 7px;
   background: #192c40;
+  min-width: 0;
 }
-.sf-dialog .sf-evidence-card[aria-pressed="true"] {
+.sf-evidence-card p {
+  margin: 0.4rem 0;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+.sf-evidence-card small {
+  display: block;
+}
+.sf-draft {
+  font-size: 1.1rem;
+  line-height: 1.8;
+}
+.sf-dialog .sf-draft button,
+.sf-dialog .sf-evidence-card button {
+  text-align: left;
+  border-color: #70849e;
+}
+.sf-dialog .sf-draft button[aria-pressed="true"],
+.sf-dialog .sf-evidence-card button[aria-pressed="true"] {
   border-color: #ffce91;
   background: #354054;
+  color: #ffe0ad;
 }
-.sf-evidence-card span {
-  font-size: 0.83rem;
-  font-weight: 400;
+.sf-reconstruction > .sf-board {
+  margin-block: 0.7rem;
+}
+.sf-replay {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-block: 0.65rem;
+}
+.sf-replay > div {
+  padding: 0.45rem;
+  border: 1px solid #61768e;
+  border-radius: 5px;
+  background: #192c40;
   overflow-wrap: anywhere;
+}
+.sf-replay span {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.84rem;
+}
+.sf-replay[data-received="true"] > :nth-child(3) {
+  border-color: #a4caad;
+  color: #c5f1ce;
+  animation: sf-receiver 420ms ease-out;
+}
+.sf-replay .sf-replay-packet {
+  position: absolute;
+  bottom: -0.3rem;
+  left: 50%;
+  width: 0.65rem;
+  height: 0.35rem;
+  border-radius: 2px;
+  background: #d3efaa;
+  pointer-events: none;
+  animation: sf-packet 480ms ease-in forwards;
+}
+@keyframes sf-packet {
+  85% {
+    opacity: 1;
+  }
+  to {
+    left: 83.3%;
+    opacity: 0;
+  }
+}
+@keyframes sf-receiver {
+  from {
+    background: #456951;
+  }
+  to {
+    background: #192c40;
+  }
+}
+.sf-play[data-reduced="true"] .sf-replay .sf-replay-packet {
+  display: none;
+}
+.sf-play[data-reduced="true"] .sf-replay[data-received="true"] > :nth-child(3) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sf-replay .sf-replay-packet {
+    display: none;
+  }
+  .sf-replay[data-received="true"] > :nth-child(3) {
+    animation: none;
+  }
 }
 .sf-recon-controls {
   margin: 0.75rem 0;

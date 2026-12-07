@@ -7,7 +7,13 @@ import {
 } from "react";
 import { Desk } from "./Desk";
 import { Reconstruction, SignedReport } from "./Reconstruction";
-import { card } from "./morning";
+import {
+  card,
+  clinicReference,
+  draftLine,
+  squareClock,
+  type Resolution,
+} from "./morning";
 import {
   boothDirection,
   eastDirection,
@@ -353,13 +359,18 @@ function PlaceScene({
 }) {
   const { name, nick } = persona;
   if (s.morning) {
+    const resolve = (action: Resolution) =>
+      void act({ kind: "morningResolution", action });
     if (place === "postDesk")
       return (
         <Reconstruction
           m={s.morning}
           act={(action) => void act({ kind: "morningAction", action })}
+          resolve={resolve}
         />
       );
+    if (place === "guard" && s.morning.accepted)
+      return <SignedReport m={s.morning} resolve={resolve} atVera />;
     if (place === "guard")
       return (
         <>
@@ -388,10 +399,14 @@ function PlaceScene({
           <figure className="sf-clock-photo">
             <img
               src={import.meta.env.BASE_URL + "severin/clock-photo.png"}
-              alt="Вечерний снимок зелёных часов на площади. Стрелки показывают 23:50."
+              alt={`Вечерний снимок зелёных часов на площади. Стрелки показывают ${squareClock}.`}
             />
             <figcaption>{card("photo", false).text}</figcaption>
           </figure>
+          <p>
+            <b>Лёха.</b> Я тебе площадь сфотографировал. Компьютер в кадр не
+            влез.
+          </p>
         </>
       );
     return (
@@ -516,8 +531,8 @@ function PlaceScene({
   if (place === "clock")
     return (
       <p>
-        Зелёные часы показывают 23:50. Рабочий телефон в ту же секунду
-        показывает 23:54. Оба показания записаны в журнал.
+        Зелёные часы показывают {squareClock}. Телефон по часам клиники в ту же
+        секунду показывает {clinicReference}. Оба показания записаны в журнал.
       </p>
     );
   if (place === "arch")
@@ -684,17 +699,26 @@ function Receipt({ s, name, act }: { s: Chapter; name: string; act: Act }) {
 }
 function MorningPhone({ s, act }: { s: Chapter; act: Act }) {
   const m = s.morning!;
-  if (m.accepted) return <SignedReport />;
+  if (m.accepted)
+    return (
+      <SignedReport
+        m={m}
+        resolve={(action) => void act({ kind: "morningResolution", action })}
+      />
+    );
   return (
     <>
       <p>
-        <b>Даня</b> В утренней сводке я написал «Вера опубликовала после смены».
-        Руководитель ждёт. Проверь, пожалуйста, прежде чем я её подпишу.
+        <b>Даня</b> В утренней сводке у меня «{draftLine}» Руководитель ждёт.
+        Отметь на столе, что мне ещё надо проверить.
       </p>
-      <button onClick={() => void act({ kind: "morningReceipt" })}>
-        Изучить квитанцию 219
-      </button>
-      {m.found.includes("receipt") && <pre>{closingReceipt}</pre>}
+      {m.found.includes("receipt") ? (
+        <pre>{closingReceipt}</pre>
+      ) : (
+        <button onClick={() => void act({ kind: "morningReceipt" })}>
+          Изучить квитанцию 219
+        </button>
+      )}
       <p>
         У Веры акт передачи смены. Журналы на старом посту, лестница у синей
         восьмёрки.
@@ -855,6 +879,10 @@ export function SecondFrequency({
   async function save(action: StoryAction) {
     const result = await act(action);
     if (result && action.kind === "morningStart") setScreen("phone");
+    if (result && action.kind === "morningResolution") {
+      if (action.action === "call") setScreen("phone");
+      if (action.action === "visit" && screen !== "guard") setScreen(undefined);
+    }
     setFailed(!result);
     return result;
   }
@@ -977,7 +1005,11 @@ export function SecondFrequency({
         ? "talk"
         : undefined;
   return (
-    <div className="sf-shell sf-play" data-panel={dock}>
+    <div
+      className="sf-shell sf-play"
+      data-panel={dock}
+      data-reduced={options.reduced}
+    >
       <div className="sf-world">
         <DistrictMap
           chapter={s}
