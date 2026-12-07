@@ -1,4 +1,3 @@
-import { StoryInvite } from "./secondFrequency/SecondFrequency";
 import { policyLabs } from "./policyLabs";
 import { careerCases } from "./careers";
 import { cases } from "./casework";
@@ -11,8 +10,6 @@ import { baseLessons as core, tracks, upcoming, type Lesson } from "./course";
 import { directions, colors } from "./directions";
 import { ratings, available, type Profile } from "./model";
 import { ProfileCard } from "./ProfileCard";
-import { BroadcastInvite } from "./firstShift/BroadcastDesk";
-import { FirstWinBanner } from "./FirstWin";
 import { OrientationInvitation } from "./OrientationView";
 export function RadarChart({ p }: { p: Profile }) {
   const r = ratings(p),
@@ -151,9 +148,6 @@ export function Dashboard({
   return (
     <>
       <h1>Центр подготовки</h1>
-      <StoryInvite stories={p.stories}/>
-      <BroadcastInvite saved={p.broadcast}/>
-      {!p.engagement?.firstWin && <FirstWinBanner />}
       {!p.name && !p.orientation?.skipped && p.orientation?.run?.finishedAt === undefined &&
         <OrientationInvitation state={p.orientation} skip={skipOrientation} />}
       <a className="primary action-link" href="#contracts">Дежурная смена · контракты</a>

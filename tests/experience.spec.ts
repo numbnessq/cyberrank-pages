@@ -27,13 +27,11 @@ test("На мобильной карте видны ветки, практику
   expect(Buffer.concat(chunks).toString()).toContain("> Сверил два байта.");
 });
 
-test("После первой победы короткий тест можно пропустить до настроек", async ({ page }) => {
-  await page.goto("/#first-win");
-  await page.getByRole("textbox", { name: "Ответ" }).fill("FLAG{BRONZE}");
-  await page.getByRole("button", { name: "Проверить ответ" }).click();
-  await page.getByRole("link", { name: "Подобрать уровень за 2–3 минуты" }).press("Enter");
+test("Короткий тест можно пропустить до настроек", async ({ page }) => {
+  await page.goto("/#quick-level");
   await expect(page.getByText("Вопрос 1 из 10", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Пока не знаю" }).click();
+  await expect(page.getByText("Вопрос 2 из 10", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("Вопрос 2 из 10", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Пропустить" }).click();

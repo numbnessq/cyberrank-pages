@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Clock3, Map, Snowflake } from "lucide-react";
 import { dailyProgress, dailyPuzzle, freezeDaily, finishDaily, localDay, missionTitle, nextMidnight, readDailyGuest, writeDailyGuest } from "./dailyModel";
 import type { Engagement } from "./engagement";
-import { PuzzleForm } from "./FirstWin";
+import { PuzzleForm } from "./PuzzleForm";
 import { PracticeDebrief } from "./PracticeDebrief";
 import type { PracticeJournal } from "./practiceJournal";
 

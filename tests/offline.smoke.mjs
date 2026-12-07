@@ -43,8 +43,6 @@ try {
   assert.equal(await page.locator('meta[name="test-revision"]').getAttribute("content"), "1");
   await page.getByRole("link", { name: "Дерево навыков" }).click();
   await page.getByRole("region", { name: "Дополнительные направления" }).waitFor();
-  await page.getByRole("link", { name: "Игра", exact: true }).click();
-  await page.locator(".sf-title-stage canvas[data-render-ready]").waitFor();
   await context.setOffline(false);
   revision = 2;
   await page.evaluate(async () => {

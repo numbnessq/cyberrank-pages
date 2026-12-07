@@ -1,37 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { localDay, puzzleForDay } from "../src/dailyModel";
 
-test("Первая победа доступна гостю и сохраняется только после его выбора", async ({ page }, info) => {
-  await page.clock.install();
-  await page.goto("/");
-  for (const width of [390, 1440]) {
-    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-    await page.screenshot({ path: info.outputPath(`training-home-${width}.png`) });
+test("Старые адреса мини-игр открывают центр подготовки", async ({ page }) => {
+  for (const id of ["second-frequency", "first-shift", "first-win"]) {
+    await page.goto("/#" + id);
+    await expect(page.getByRole("heading", { name: "Центр подготовки" })).toBeVisible();
+    await expect(page.locator('a[href="#second-frequency"], a[href="#first-shift"], a[href="#first-win"]')).toHaveCount(0);
   }
-  await page.getByRole("link", { name: "Взломать за 60 секунд" }).press("Enter");
-  await expect(page.getByRole("heading", { name: "Первый взлом за 60 секунд" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  const answer = page.getByRole("textbox", { name: "Ответ" });
-  await answer.fill("403");
-  await answer.press("Enter");
-  await expect(page.getByText(/Ответ не совпал/)).toBeVisible();
-  await page.clock.fastForward(30000);
-  await expect(page.getByText(/Нужна последняя строка/)).toBeVisible();
-  for (const width of [390, 1280, 1440, 1920]) {
-    await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: info.outputPath(`first-mission-${width}.png`) });
-  }
-  await answer.fill("FLAG{BRONZE}");
-  await answer.press("Enter");
-  await expect(page.getByRole("heading", { name: "Доступ получен" })).toBeFocused();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.getByRole("button", { name: "Сохранить первую победу" }).click();
-  await page.getByLabel("Позывной").fill("Кедр");
-  await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await expect(page.getByText("Первая победа сохранена в профиле.")).toBeVisible();
-  await page.reload();
-  await expect(page.getByText("Первая победа сохранена в профиле.")).toBeVisible();
 });
 
 test("Пульт проверяет карту доступа, показывает три подсказки и журнал", async ({ page }, info) => {
@@ -78,13 +53,10 @@ test("Ежедневный вызов хранится у гостя, перен
   await expect(page.getByText("Серия · 1 дн.")).toBeVisible();
   await page.reload();
   await expect(page.getByRole("heading", { name: "Ответ принят" })).toBeVisible();
-  await page.goto("/#first-win");
-  await answer.fill("FLAG{BRONZE}");
-  await answer.press("Enter");
-  await page.getByRole("button", { name: "Сохранить первую победу" }).click();
+  await page.goto("/#character");
+  await page.getByRole("button", { name: "Позывной" }).click();
   await page.getByLabel("Позывной").fill("Кедр");
   await page.getByRole("button", { name: "Сохранить", exact: true }).click();
-  await expect(page.getByText("Первая победа сохранена в профиле.")).toBeVisible();
   await page.goto("/#daily");
   await expect(page.getByRole("heading", { name: "Ответ принят" })).toBeVisible();
   const later = new Date(2026, 11, 6, 12);

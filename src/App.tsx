@@ -1,7 +1,3 @@
-import { SecondFrequency } from "./secondFrequency/SecondFrequency";
-import { updateStories } from "./secondFrequency/story";
-import { BroadcastDesk } from "./firstShift/BroadcastDesk";
-import { episodes, record as recordBroadcast } from "./firstShift/story";
 import { recordAction, restartOpenContract } from "./contracts/progress";
 import { equip } from "./contracts/rewards";
 import { Operations } from "./contracts/Operations";
@@ -41,7 +37,6 @@ const SkillTree = lazy(() =>
 );
 import { ProfileCard } from "./ProfileCard";
 import { Dashboard, Records } from "./Dashboard";
-import { FirstWin } from "./FirstWin";
 import { PolicyStudio } from "./PolicyStudio";
 import { DailyChallenge } from "./DailyChallenge";
 import { OrientationView } from "./OrientationView";
@@ -58,7 +53,7 @@ import { ElectiveMap, ElectivePracticeView, Notes } from "./ElectiveView";
 import { electivePractice } from "./electivePractice";
 import { writePractice } from "./practiceJournal";
 import { QuickRouteView } from "./QuickRouteView";
-import { nextQuickAnswer, quickQuestions } from "./quickRoute";
+import { nextQuickAnswer } from "./quickRoute";
 import { Glossary } from "./Glossary";
 import { About, ReminderSettings, ShareAchievement } from "./ExperienceExtras";
 import { remindAboutDaily } from "./pwa";
@@ -106,7 +101,6 @@ export function App() {
   const [resetNotice, setResetNotice] = useState("");
   const progressResetId = library?.progressResetId;
   const placementAfterEnrol = useRef<string[]>([]);
-  const firstWinAfterEnrol = useRef(false);
   const roomPage = resolveRoomPage(route);
   const academyMode = route === "academy/rooms" ? "rooms" : academySelection;
   const focusedAcademy = academyMode === "pentest";
@@ -202,9 +196,8 @@ export function App() {
       setResetBusy(false);
     }
   }
-  function edit(id = "", placementIds: string[] = [], firstWin = false) {
+  function edit(id = "", placementIds: string[] = []) {
     placementAfterEnrol.current = placementIds;
-    firstWinAfterEnrol.current = firstWin;
     setPending(id);
     setDraft(p.name);
     dialog.current?.showModal();
@@ -218,8 +211,7 @@ export function App() {
     if (!draft.trim()) return;
     const guest = readDailyGuest();
     const saved = await save((latest, catalog) => {
-      const merged = mergeDailyGuest(latest.engagement, guest);
-      const engagement = firstWinAfterEnrol.current ? { ...merged, firstWin: true as const } : merged;
+      const engagement = mergeDailyGuest(latest.engagement, guest);
       return startPlacement({ ...latest, name: draft.trim(), ...(engagement ? { engagement } : {}) },
         catalog, placementAfterEnrol.current, crypto.randomUUID());
     });
@@ -266,7 +258,6 @@ export function App() {
   const labTitle = (id: string) => electivePractice.find((item) => item.id === id)?.title ??
     (id === accessRoomId ? "Комната 1. Чей это объект?" : undefined) ??
     (id === "policy-studio" ? "Пульт доступа к архиву" : undefined) ??
-    (id === "first-win" ? "Первый взлом за 60 секунд" : undefined) ??
     (id.startsWith("daily-puzzle-") ? "Ежедневный вызов · задание " + id.slice(13) : undefined) ??
     [...linuxLabs, ...inputLabs, ...reviewLabs, ...cases, ...careerCases, ...policyLabs].find((item) => item.id === id)?.title ?? id;
   const savePractice = async (id: string, note?: string) => !!await save((latest) => ({
@@ -275,13 +266,6 @@ export function App() {
   const routeLessons = pentestRoute.map((id) => core.find((lesson) => lesson.id === id)!);
   const routeNext = routeLessons.find((lesson) =>
     !p.completed.includes(lesson.id) && available(lesson.requires, p));
-  if (page === "second-frequency" && library) {
-    return <main className="sf-game-host">
-      <SecondFrequency stories={p.stories} act={async action => !!(await save(latest => ({
-        ...latest, stories: updateStories(latest.stories, action),
-      })))}/>
-    </main>;
-  }
   return (
     <Catalog.Provider value={lessons}>
       <div className="shell">
@@ -305,9 +289,6 @@ export function App() {
             ) : (
               <p>Открываем профиль…</p>
             )
-          ) : page === "first-shift" ? (
-            <BroadcastDesk saved={p.broadcast} act={async m=>{await save(latest=>({...latest,broadcast:recordBroadcast(latest.broadcast,m)}));}}
-              reset={async()=>{await save(latest=>({...latest,broadcast:undefined}));}}/>
           ) : page === "contracts" || page.startsWith("contracts/") ? (
             <Operations reset={async id=>{await save(latest=>restartOpenContract(latest,id));}} decor={p.decor} equip={async id => {
               await save(latest => ({...latest, decor:equip(latest.campaign ?? {}, latest.decor, id)}));
@@ -343,13 +324,6 @@ export function App() {
             }} skip={async () => {
               if (await save((latest) => ({ ...latest, quickRoute: { ...latest.quickRoute, version: 1,
                 answers: latest.quickRoute?.answers ?? [], skipped: true } }))) location.hash = "tree";
-            }} />
-          ) : page === "first-win" ? (
-            <FirstWin saved={!!p.engagement?.firstWin} offerQuick={!p.quickRoute?.skipped && (p.quickRoute?.answers.length ?? 0) < quickQuestions.length}
-              entry={p.practiceJournal?.entries["first-win"]} saveNote={(value) => savePractice("first-win", value)} save={async () => {
-              if (!p.name) edit("first-win", [], true);
-              else await save((latest) => latest.name
-                ? { ...latest, engagement: { ...latest.engagement, firstWin: true } } : latest);
             }} />
           ) : page === "exams" || page === "route-exams" ? (
             <Placement
@@ -420,7 +394,6 @@ export function App() {
               <a className="back" href={roomBack ?? "#tree"}>
                 {roomLesson ? "← В комнату · " + roomLesson.room.title : "← К дереву навыков"}
               </a>
-              {episodes.some(e=>e.lesson===selected.id) && <p><a className="action-link" href="#first-shift">Разыграть основы за пультом радиостанции</a></p>}
               <Suspense fallback={<p role="status">Загрузка урока…</p>}>
                 <LessonView
                   key={route}

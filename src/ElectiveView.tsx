@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { electiveLessons, electivePaths } from "./electives";
 import { electivePractice } from "./electivePractice";
-import { PuzzleForm } from "./FirstWin";
+import { PuzzleForm } from "./PuzzleForm";
 import { PracticeDebrief } from "./PracticeDebrief";
 import { available, type Profile } from "./model";
 import { exportPracticeNotes, type PracticeEntry, type PracticeJournal } from "./practiceJournal";
