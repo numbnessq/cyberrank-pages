@@ -645,6 +645,7 @@ export type Frame = {
   player: Point;
   gateHeld: boolean;
   title?: boolean;
+  arrival?: number;
 };
 export function paint(g: Ink, a: Atlas, f: Frame) {
   const { room, camera, width, height, time, actors, player } = f;
@@ -663,6 +664,16 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
     if (train > 7 && train < 18)
       glow(g, point(train + 2, 12.15), 105, "#cbb789");
   } else backWalls(g, room);
+  if (f.arrival !== undefined && f.arrival < 1) {
+    const p = project(player);
+    g.save();
+    g.globalAlpha = 1 - f.arrival;
+    g.strokeStyle = "#ffeba6";
+    g.beginPath();
+    g.ellipse(p.x, p.y - 2, 14, 6, 0, 0, Math.PI * 2);
+    g.stroke();
+    g.restore();
+  }
   const moving: Item[] = actors.map((actor) => {
     const { x, y } = actor.point;
     let key = x + y;
@@ -695,11 +706,32 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
           32,
           48,
         );
+        if (actor.row === 0 && f.arrival !== undefined && f.arrival < 0.73) {
+          const y = p.y - 26 + Math.round(f.arrival * 11);
+          rect(g, "#25324a", p.x + 7, y, 4, 7);
+          rect(g, "#bddaff", p.x + 8, y + 1, 2, 4);
+        }
       },
     };
   });
   if (room === "street") {
     moving.push({ key: 38, draw: (g) => archTop(g, player) });
+    for (const [x, y, label] of [
+      [12.2, 15.6, "Восточный вход →"],
+      [7.2, 20.1, "Служебная дверь"],
+    ] as const) {
+      const p = point(x, y);
+      moving.push({
+        key: x + y,
+        draw: (g) => {
+          rect(g, "#6a7685", p.x - 1, p.y - 21, 2, 21);
+          rect(g, "#273b50", p.x - 37, p.y - 36, 74, 15);
+          rect(g, "#7b9dae", p.x - 37, p.y - 36, 74, 1);
+          text(g, label, p.x, p.y - 26, 7, "#f5f0d7");
+        },
+      });
+    }
+
     moving.push({ key: 27.5, draw: (g) => board(g, "north", f.edition) });
     moving.push({ key: 37.5, draw: (g) => board(g, "east", 218) });
     const p = point(13.45, 13.63, 39);

@@ -1,4 +1,5 @@
 import test from "node:test";
+import { investigationObjective as goal } from "../src/secondFrequency/guidance.ts";
 import assert from "node:assert/strict";
 import { fresh, decode } from "../src/model.ts";
 import { backup, restore } from "../src/library.ts";
@@ -32,6 +33,54 @@ const start = () =>
     nick: " sh1zuka ",
     response: "translation",
   });
+
+test("Цели следуют за уликами в обоих порядках и переживают загрузку", () => {
+  const opening = start();
+  const north = travel(opening, "north");
+  const east = travel(opening, "east");
+  assert.match(goal(chapter(opening)), /северном табло/);
+  assert.match(goal(chapter(north)), /восточного входа/);
+  assert.match(goal(chapter(east)), /северной решётки/);
+  let help = updateStories(travel(opening, "guest"), {
+    kind: "choose",
+    route: "escort",
+  });
+  assert.match(goal(chapter(help)), /красной таксе/);
+  help = door(door(help, "clinicDoor"), "swing");
+  assert.match(goal(chapter(help)), /за чайным киоском/);
+  for (const before of [
+    travel(north, "east"),
+    travel(east, "north"),
+    travel(travel(help, "east"), "north"),
+  ]) {
+    const expected = "Узнать, откуда северная панель получает выпуск 214";
+    assert.equal(goal(chapter(before)), expected);
+    const restored = restore(
+      backup({ profile: { ...fresh(), stories: before }, modules: [] }),
+    ).profile.stories;
+    assert.equal(goal(chapter(restored)), expected);
+    const lead = travel(before, "guard");
+    assert.match(goal(chapter(lead)), /Осмотреть пульт в будке/);
+    assert.match(
+      goal(chapter(travel(lead, "booth"))),
+      /Возвращается ли один адрес/,
+    );
+  }
+  const hint = { kind: "hint", level: "where" };
+  assert.doesNotMatch(
+    chapter(updateStories(north, hint)).messages.at(-1).reply,
+    /вижу 214/,
+  );
+  const attached = updateStories(north, {
+    kind: "hint",
+    level: "attach",
+    clue: "gate",
+  });
+  assert.match(
+    chapter(updateStories(attached, hint)).messages.at(-1).reply,
+    /вижу 214 и 22:10/,
+  );
+});
 function chapter(stories) {
   return stories.metro.chapter;
 }

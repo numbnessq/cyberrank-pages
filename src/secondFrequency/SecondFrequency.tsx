@@ -6,6 +6,13 @@ import {
   type ReactNode,
 } from "react";
 import { Desk } from "./Desk";
+import {
+  boothDirection,
+  eastDirection,
+  eastNote,
+  northNote,
+  investigationObjective,
+} from "./guidance";
 import { DistrictMap } from "./DistrictMap";
 import { locations, type Place, type Point } from "./district";
 import { homeland, portrait } from "./paint";
@@ -354,17 +361,33 @@ function PlaceScene({
             </small>
           )}
         </div>
-        {place === "north" && (
+        {s.fixed ? (
           <p>
-            {s.fixed
-              ? "Толпа перед решёткой рассасывается. Пассажиры поворачивают к свету восточного вестибюля."
-              : "Решётка опущена. Из-за неё тянет сквозняком."}
+            Пассажиры поворачивают к свету восточного вестибюля. У решётки
+            свободно.
           </p>
-        )}
-        {place === "east" && (
+        ) : s.evidence.gate && s.evidence.east ? (
+          <>
+            <div className="sf-edition-notes">
+              <span>{northNote}</span>
+              <span>{eastNote}</span>
+            </div>
+            <p>
+              <b>{name}</b> На севере остался старый выпуск. Откуда панель его
+              берёт?
+            </p>
+          </>
+        ) : place === "north" ? (
+          <>
+            <p>Решётка опущена. Из-за неё тянет сквозняком.</p>
+            <p>
+              <b>Дежурная, из-под эстакады</b> {eastDirection}
+            </p>
+          </>
+        ) : (
           <p>
-            Дежурная подняла створку и придерживает дверь пассажирам. Корпус
-            табло такой же, как с северной стороны.
+            <b>Дежурная</b> Странно, что на севере всё ещё стоят. У них решётка
+            давно закрыта.
           </p>
         )}
       </>
@@ -375,8 +398,8 @@ function PlaceScene({
       <>
         <p>Женщина перехватывает переноску. Внутри тихо царапают дверцу.</p>
         <p>
-          <b>Женщина</b> Лёха сказал ждать у открытого входа. На табло же
-          написано, что здесь открыто.
+          <b>Женщина</b> Молодой человек, я правильно читаю? Тут же написано,
+          что открыто.
         </p>
         {!s.route && (
           <div className="sf-row">
@@ -421,6 +444,11 @@ function PlaceScene({
           <b>Дежурная</b> Север закрыли по ведомости в 23:42. Я стою у
           восточного. Пока объяснишь одному, подходят трое.
         </p>
+        {s.evidence.gate && s.evidence.east && !s.fixed && (
+          <p>
+            <b>Дежурная</b> {boothDirection}
+          </p>
+        )}
         {s.redirected ? (
           <p>
             Пассажиры сворачивают на восток. Дежурная показывает фото сервисной
@@ -454,7 +482,9 @@ function PlaceScene({
         <b>Продавщица</b>{" "}
         {s.fixed
           ? "Наконец-то. А то я за вечер раз сорок объяснила. Смотри, уже пошли куда надо."
-          : "Я поставила бумажку у чайника. Говорю людям идти на восток, а они кивают на табло."}
+          : s.evidence.gate && s.evidence.east
+            ? "Техник каждый вечер берёт чай. Будка у северного входа, дверь со двора."
+            : "К открытому входу прямо мимо моего окна, дальше под эстакадой. Смотрите на указатель."}
       </p>
     );
   if (place === "booth")
@@ -481,17 +511,29 @@ function PlaceScene({
                 : `${name}, я забрал её, пока ты смотрел табло.`
             : `${name}, придержи внутреннюю дверь. У меня переноска в руках.`}
         </p>
-        {s.heldDoor && (
-          <p>
-            <b>Лёха</b> По-английски кот уже заведует отделением. А у меня всё
-            ещё пробное собеседование.
-          </p>
-        )}
-        {s.fixed && s.seenStreet && (
-          <p>
-            <b>Лёха</b> Пойдём на кухню, если у тебя есть минута.
-          </p>
-        )}
+        {s.heldDoor &&
+          (s.fixed ? (
+            <p>
+              <b>Лёха</b> Пока ты шёл, у решётки наконец разошлась очередь.
+              Давай сюда, у меня до звонка в Миннесоту три минуты.
+            </p>
+          ) : s.evidence.gate && s.evidence.east ? (
+            <p>
+              <b>Лёха</b> У одной станции два разных объявления? Тут по вечерам
+              техник чай берёт. {boothDirection}
+            </p>
+          ) : (
+            <>
+              <p>
+                <b>Женщина</b> Спасибо. Сестра зашла с восточной стороны.
+                Говорит, там прямо на экране написано, куда идти.
+              </p>
+              <p>
+                <b>Лёха</b> Восточный вход за чайным киоском. Я пока с ней
+                побуду. Увидимся здесь после смены?
+              </p>
+            </>
+          ))}
       </>
     );
   return (
@@ -710,6 +752,12 @@ export function SecondFrequency({
       return next;
     });
   }
+  const [note, setNote] = useState("");
+  useEffect(() => {
+    if (!note || screen) return;
+    const timer = window.setTimeout(() => setNote(""), 5200);
+    return () => window.clearTimeout(timer);
+  }, [note, screen]);
   const close = () => {
     setScreen(undefined);
     setFailed(false);
@@ -722,6 +770,28 @@ export function SecondFrequency({
   async function stop(point: Point, place?: Place) {
     if (!(await save({ kind: "move", point, place })) || !place) return;
     if (
+      place === "north" &&
+      !persona?.chapter?.fixed &&
+      !persona?.chapter?.evidence.gate
+    ) {
+      setNote(
+        persona?.chapter?.evidence.east
+          ? `${northNote} / ${eastNote}`
+          : northNote,
+      );
+    }
+    if (
+      place === "east" &&
+      !persona?.chapter?.fixed &&
+      !persona?.chapter?.evidence.east
+    ) {
+      setNote(
+        persona?.chapter?.evidence.gate
+          ? `${northNote} / ${eastNote}`
+          : eastNote,
+      );
+    }
+    if (
       [
         "clinicDoor",
         "boothDoor",
@@ -730,7 +800,8 @@ export function SecondFrequency({
         "swing",
       ].includes(place)
     ) {
-      await save({ kind: "door", place });
+      if ((await save({ kind: "door", place })) && place === "swing")
+        setScreen("clinic");
       return;
     }
     setScreen(place);
@@ -805,21 +876,7 @@ export function SecondFrequency({
       ? names[screen]
       : locations[screen].name
     : "";
-  const objective = s.finished
-    ? "Глава пройдена"
-    : s.interview
-      ? "Проверить рабочий телефон"
-      : s.room === "reception" && !s.heldDoor
-        ? "Лёха попросил придержать дверь"
-        : s.fixed
-          ? s.seenStreet
-            ? "Лёха ждёт на кухне"
-            : "Взглянуть на табло с улицы"
-          : s.route === "escort" && !s.patient
-            ? "Проводить женщину к красной таксе"
-            : s.route
-              ? "Сверить объявления и источник"
-              : "Почему люди ждут у решётки?";
+  const objective = investigationObjective(s);
   return (
     <div className="sf-shell sf-play">
       <DistrictMap
@@ -830,18 +887,25 @@ export function SecondFrequency({
         checkpoint={checkpoint}
       />
       <div className="sf-hud">
-        <span>{objective}</span>
+        <span aria-live="polite" data-testid="sf-objective">
+          {objective}
+        </span>
         <div className="sf-row">
           <button
             aria-pressed={options.overview}
             onClick={() => choice("overview")}
           >
-            {options.overview ? "Ближе" : "Обзор"}
+            {options.overview ? "Приблизить" : "Отдалить"}
           </button>
           <button onClick={() => void panel("phone")}>Телефон</button>
           <button onClick={() => void panel("pause")}>Пауза</button>
         </div>
       </div>
+      {note && !screen && (
+        <div className="sf-field-note" role="status">
+          В блокноте: {note}
+        </div>
+      )}
       {failed && !screen && (
         <p className="sf-map-error" role="alert">
           Сохранение не завершилось. Повтори действие.

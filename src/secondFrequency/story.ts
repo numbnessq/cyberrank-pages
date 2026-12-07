@@ -101,6 +101,8 @@ export type Chapter = {
   room?: Room;
   entrance?: Entrance;
   heldDoor?: boolean;
+  deskOpened?: boolean;
+  boothLead?: boolean;
   evidence: Partial<Record<Clue, string>>;
   route?: Route;
   patient: boolean;
@@ -317,11 +319,15 @@ function privateHint(
   if (action.level === "where") {
     const reply = knownOverride
       ? "Сопоставь временную строку с ведомостью и сделай контрольный запрос по имени."
-      : sent("httpNorth") || sent("httpEast")
-        ? "Есть ответ сервера. Приложи ответ второй панели и сравни номера."
-        : sent("receipt")
-          ? "Сними данные обеих панелей. Посмотри, какое обращение уходит с каждой."
-          : "Ты видел закрытую решётку или прочитал, что вход закрыт? Я бы предположил, что панели подключены одинаково. Начни со снимка и номера выпуска.";
+      : sent("gate") && !sent("east")
+        ? "На снимке вижу 214 и 22:10. Сфотографируй экран у открытого входа за чайным киоском — тогда будет с чем сравнить."
+        : sent("east") && !sent("gate")
+          ? "Восточное табло показывает 218. Посмотри, что обещает табло у закрытой северной решётки."
+          : sent("httpNorth") || sent("httpEast")
+            ? "Есть ответ сервера. Приложи ответ второй панели и сравни номера."
+            : sent("receipt")
+              ? "Сними данные обеих панелей. Посмотри, какое обращение уходит с каждой."
+              : "Ты видел закрытую решётку или прочитал, что вход закрыт? Я бы предположил, что панели подключены одинаково. Начни со снимка и номера выпуска.";
     return { request, reply };
   }
   const reply = knownOverride
@@ -363,6 +369,7 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
         return {
           ...s,
           heldDoor: true,
+          boothLead: s.boothLead || !!(s.evidence.gate && s.evidence.east),
           patient: true,
           route: s.route ?? "escort",
         };
@@ -396,9 +403,22 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
             "На фото 23:50. Служебный телефон в тот же момент показывает 23:54.",
           );
         case "booth":
-          return collect(investigation(s), "receipt", receipt);
+          return collect(
+            { ...investigation(s), deskOpened: true },
+            "receipt",
+            receipt,
+          );
+        case "guard":
         case "kiosk":
-          return s.fixed ? { ...s, seenStreet: true } : s;
+          if (action.place === "kiosk" && s.fixed)
+            return { ...s, seenStreet: true };
+          return s.evidence.gate && s.evidence.east
+            ? { ...s, boothLead: true }
+            : s;
+        case "clinic":
+          return s.heldDoor && s.evidence.gate && s.evidence.east
+            ? { ...s, boothLead: true }
+            : s;
         default:
           return s;
       }
@@ -514,6 +534,8 @@ function validChapter(s: unknown): s is Chapter {
           : (s.entrance === "boothDoor" || s.entrance === "clinicDoor") &&
             doorways[s.entrance].room === s.room) &&
         (s.heldDoor === undefined || typeof s.heldDoor === "boolean")) &&
+    (s.boothLead === undefined || typeof s.boothLead === "boolean") &&
+    (s.deskOpened === undefined || typeof s.deskOpened === "boolean") &&
     object(s.evidence) &&
     Object.entries(s.evidence).every(
       ([key, value]) => Object.hasOwn(clues, key) && text(value, 2500),

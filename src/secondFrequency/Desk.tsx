@@ -1,3 +1,4 @@
+import { eastNote, northNote } from "./guidance";
 import { useState } from "react";
 import type { Chapter, ConsoleAction, StoryAction } from "./story";
 
@@ -18,6 +19,12 @@ const hypotheses = [
   ["override", "Локальная запись ведёт северную панель к резервной машине"],
 ] as const;
 
+const resolverTools = new Set(["dnsNorth", "dnsEast"]);
+const orderedTools = [
+  ...tools.filter(([id]) => resolverTools.has(id)),
+  ...tools.filter(([id]) => !resolverTools.has(id)),
+];
+
 export function Desk({
   chapter: s,
   nick,
@@ -33,8 +40,14 @@ export function Desk({
   return (
     <div className="sf-desk">
       <p className="sf-kicker">{nick} · Локальный учебный пульт</p>
+      {s.evidence.gate && s.evidence.east && !s.fixed && (
+        <p className="sf-edition-notes">
+          <span>{northNote}</span>
+          <span>{eastNote}</span>
+        </p>
+      )}
       <div className="sf-desk-tools">
-        {tools.map(([id, label]) => (
+        {orderedTools.map(([id, label]) => (
           <button key={id} onClick={() => tool(id)}>
             {label}
           </button>
@@ -46,7 +59,8 @@ export function Desk({
         tabIndex={0}
         role="status"
       >
-        {s.output || "Снимите конфигурацию и ответы по имени с обеих панелей."}
+        {s.output ||
+          "Обе панели запрашивают одно имя. Начни с адресов, которые получит каждая панель."}
       </pre>
       {!s.fixed && (
         <>

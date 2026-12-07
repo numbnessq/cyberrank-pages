@@ -90,10 +90,14 @@ async function repair(
 }
 async function holdDoor(page: Page, touch = false) {
   await mark(page, "Внутренняя дверь клиники", touch);
+  await expect(
+    dialog(page).getByRole("heading", { name: "Лёха", exact: true }),
+  ).toBeVisible({ timeout: 15000 });
   await expect(page.getByText("Лёха попросил придержать дверь")).toHaveCount(
     0,
     { timeout: 15000 },
   );
+  await close(page);
 }
 async function finish(page: Page, expected: RegExp, touch = false) {
   await walk(page, "Кухня персонала", touch);
@@ -135,7 +139,18 @@ test("Восток сначала · пульт, перезагрузка вну
   await page.keyboard.up("ArrowRight");
   await walk(page, "Восточное табло");
   await expect(dialog(page).getByText(/выпуск 218/)).toBeVisible();
+  await expect(
+    dialog(page).getByText(/На севере остался старый выпуск/),
+  ).toBeVisible();
   await close(page);
+  await expect(page.getByTestId("sf-objective")).toHaveText(
+    "Узнать, откуда северная панель получает выпуск 214",
+  );
+  await page.reload();
+  await button(page, "Продолжить — Северин, Восьмое кольцо").click();
+  await expect(page.getByTestId("sf-objective")).toHaveText(
+    "Узнать, откуда северная панель получает выпуск 214",
+  );
   await walk(page, "Дежурная по станции");
   await button(page, "Помочь перенаправить пассажиров").click();
   await close(page);
@@ -203,9 +218,9 @@ test.describe("Мобильная версия", () => {
     await page.getByLabel("Имя персонажа").fill("Марк");
     await page.getByLabel("Никнейм").fill("sh1zuka");
     await button(page, "Выйти на платформу").tap();
-    await button(page, "Обзор").tap();
-    await expect(button(page, "Ближе")).toBeVisible();
-    await button(page, "Ближе").tap();
+    await button(page, "Отдалить").tap();
+    await expect(button(page, "Приблизить")).toBeVisible();
+    await button(page, "Приблизить").tap();
     await walk(page, "Женщина с переноской", true);
     await button(page, "Провожу вас к клинике").tap();
     await close(page);

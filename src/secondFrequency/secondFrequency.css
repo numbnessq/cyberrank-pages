@@ -541,3 +541,42 @@
   bottom: -0.13rem;
   left: 0.28rem;
 }
+
+.sf-street-line,
+.sf-field-note {
+  position: absolute;
+  z-index: 1;
+  background: #192437f1;
+  border: 1px solid #a48f78;
+  border-radius: 6px;
+  color: #f0eee6;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.83rem;
+  pointer-events: none;
+}
+.sf-street-line {
+  width: min(15rem, 55vw);
+  transform: translate(-50%, -100%);
+  margin: 0;
+}
+.sf-street-line b {
+  display: block;
+  color: #f5d6a7;
+}
+.sf-field-note {
+  bottom: 5rem;
+  left: 1rem;
+  max-width: calc(100vw - 2rem);
+}
+.sf-edition-notes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.85rem;
+  margin-bottom: 0.6rem;
+  color: #f6d5aa;
+}
+.sf-edition-notes span {
+  background: #263650;
+  border-radius: 4px;
+  padding: 0.3rem 0.5rem;
+}

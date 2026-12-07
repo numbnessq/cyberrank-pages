@@ -152,6 +152,7 @@ function anchor(p: Point, room: Room, width: number, height: number): Point {
 }
 export function DistrictMap(props: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const streetLine = useRef<HTMLParagraphElement>(null);
   const target = useRef<Walk | undefined>(undefined);
   const camera = useRef<Point>(project(startPoint));
   const live = useRef(props);
@@ -275,6 +276,7 @@ export function DistrictMap(props: Props) {
       step = 0,
       lastSave = 0;
     let focusId: Place | undefined;
+    let enteredAt: number | undefined;
     const keys = held.current;
     const pressed = (e: KeyboardEvent) => {
       if (
@@ -317,6 +319,7 @@ export function DistrictMap(props: Props) {
         const draw = (time: number) => {
           const state = live.current;
           const where = room.current;
+          enteredAt ??= time;
           const dt = last ? Math.min((time - last) / 1000, 0.065) : 0;
           last = time;
           const walk = target.current;
@@ -429,7 +432,31 @@ export function DistrictMap(props: Props) {
             actors: actors(where, hero, t, state.chapter, !state.reduced),
             gateHeld: !!state.chapter?.heldDoor,
             title,
+            arrival:
+              !title &&
+              where === "street" &&
+              !state.chapter?.route &&
+              !state.reduced
+                ? (time - enteredAt) / 1100
+                : undefined,
           });
+          const line = streetLine.current;
+          if (line) {
+            const guest = project(locations.guest);
+            const nearGuest =
+              state.active &&
+              where === "street" &&
+              !state.chapter?.route &&
+              distance(current.current, locations.guest) < 3.2;
+            line.hidden = !nearGuest;
+            if (nearGuest) {
+              const x = (guest.x - camera.current.x + width / 2) / width;
+              const y =
+                (guest.y - 42 - camera.current.y + height * 0.57) / height;
+              line.style.left = `${Math.max(0.18, Math.min(0.82, x)) * 100}%`;
+              line.style.top = `${Math.max(0.23, y) * 100}%`;
+            }
+          }
           if (!surface.hasAttribute("data-render-ready"))
             surface.setAttribute("data-render-ready", "true");
           frame = requestAnimationFrame(draw);
@@ -497,6 +524,12 @@ export function DistrictMap(props: Props) {
         data-room={props.chapter?.room ?? "street"}
         onPointerDown={pointer}
       />
+      {!title && !props.chapter?.route && (
+        <p className="sf-street-line" ref={streetLine} hidden>
+          <b>Женщина</b> Молодой человек, я правильно читаю? Тут же написано,
+          что открыто.
+        </p>
+      )}
       {assetError && (
         <button
           className="sf-map-error"
@@ -523,7 +556,7 @@ export function DistrictMap(props: Props) {
         <details className="sf-map-list">
           <summary>Места</summary>
           <nav aria-label="Места квартала">
-            {visible(room.current, props.chapter).map(([id, p]) => (
+            {visible(props.chapter?.room ?? "street", props.chapter).map(([id, p]) => (
               <button
                 type="button"
                 key={id}
