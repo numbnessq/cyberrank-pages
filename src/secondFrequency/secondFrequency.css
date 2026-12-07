@@ -1,6 +1,10 @@
 .sf-game-host {
   height: 100dvh;
   overflow: hidden;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 0;
   background: #222738;
 }
 .sf-shell,
@@ -86,6 +90,20 @@
   position: relative;
   overflow: hidden;
   isolation: isolate;
+}
+.sf-play {
+  --sf-dock-width: clamp(19rem, 42vw, 35rem);
+  --sf-dock-height: 38dvh;
+}
+.sf-play[data-panel="tools"] {
+  --sf-dock-height: 53dvh;
+}
+.sf-world {
+  position: absolute;
+  inset: 0;
+}
+.sf-play[data-panel] .sf-world {
+  right: var(--sf-dock-width);
 }
 .sf-map-stage,
 .sf-map-stage canvas {
@@ -288,11 +306,29 @@
   pointer-events: auto;
   background: #161f31e8;
 }
-.sf-map-list {
+.sf-map-actions {
   position: absolute;
   bottom: 0.8rem;
   right: 0.85rem;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.45rem;
+}
+.sf-map-list {
   max-width: min(18rem, 88vw);
+}
+.sf-shell .sf-exit-control {
+  background: #234340;
+  border-color: #8ab59d;
+  color: #e2f0db;
+  align-self: flex-end;
+  white-space: nowrap;
+}
+.sf-map-stage:has(.sf-exit-control) .sf-context {
+  bottom: 4.7rem;
+}
+.sf-map-stage:has(.sf-exit-control) .sf-destination {
+  bottom: 8.15rem;
 }
 .sf-map-list summary {
   cursor: pointer;
@@ -348,13 +384,23 @@
   border-radius: 9px;
   box-shadow: 0 12px 50px #090f1ad6;
 }
-.sf-dialog-wide {
+.sf-dialog[data-dock] {
+  position: fixed;
+  inset: auto 0.7rem 0.7rem auto;
+  margin: 0;
   max-width: none;
-  width: min(56rem, calc(100vw - 1.4rem));
-  max-height: 72dvh;
+  width: calc(var(--sf-dock-width) - 1.05rem);
+  max-height: calc(100dvh - 1.4rem);
+  overflow: auto;
+}
+.sf-dialog[data-dock="tools"] {
+  height: calc(100dvh - 1.4rem);
 }
 .sf-dialog::backdrop {
   background: #090e1a20;
+}
+.sf-dialog[data-dock]::backdrop {
+  background: transparent;
 }
 .sf-dialog > header {
   position: sticky;
@@ -521,8 +567,19 @@
   .sf-dialog {
     max-height: 58dvh;
   }
-  .sf-dialog-wide {
-    max-height: 78dvh;
+  .sf-play[data-panel] .sf-world {
+    right: 0;
+    bottom: var(--sf-dock-height);
+  }
+  .sf-dialog[data-dock] {
+    left: max(0.45rem, env(safe-area-inset-left));
+    right: max(0.45rem, env(safe-area-inset-right));
+    bottom: max(0.45rem, env(safe-area-inset-bottom));
+    width: auto;
+    height: calc(
+      var(--sf-dock-height) - max(0.45rem, env(safe-area-inset-bottom))
+    );
+    max-height: none;
   }
   .sf-attach label {
     width: 100%;

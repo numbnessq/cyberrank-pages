@@ -5,10 +5,18 @@ import { fresh, decode } from "../src/model.ts";
 import { backup, restore } from "../src/library.ts";
 import { ratings } from "../src/scoring.ts";
 import {
+  furniture,
+  interiorExits,
   locations,
   pathTo,
   walkable,
 } from "../src/secondFrequency/district.ts";
+import {
+  actorDepth,
+  inFrontOf,
+  solidDepth,
+  spriteOverlaps,
+} from "../src/secondFrequency/depth.ts";
 import {
   fetchIssue,
   initialNorth,
@@ -33,6 +41,34 @@ const start = () =>
     nick: " sh1zuka ",
     response: "translation",
   });
+
+test("Персонаж перед мебелью рисуется поверх неё, перекрытие с обратной стороны обнаруживается", () => {
+  const examples = [
+    [furniture.desk, 34, locations.booth, "office"],
+    [furniture.cabinet, 62, { x: 6.4, y: 2.8 }, "office"],
+    [furniture.exam, 30, { x: 3.3, y: 3.8 }, "reception"],
+    [furniture.counter, 35, { x: 8.4, y: 2.8 }, "reception"],
+    [furniture.table, 27, { x: 8.7, y: 7.2 }, "reception"],
+  ];
+  for (const [footprint, height, feet, room] of examples) {
+    const solid = { ...footprint, height };
+    assert.ok(walkable(feet, room));
+    assert.ok(spriteOverlaps(feet, solid));
+    assert.ok(
+      feet.x + feet.y < solidDepth(solid),
+      "Старая отрисовка ставила мебель перед героем",
+    );
+    assert.ok(actorDepth(feet, [solid]) > solidDepth(solid));
+  }
+  const desk = { ...furniture.desk, height: 34 };
+  const behind = { x: 1.6, y: 1.6 };
+  assert.ok(spriteOverlaps(behind, desk) && !inFrontOf(behind, desk));
+  assert.ok(actorDepth(behind, [desk]) < solidDepth(desk));
+  assert.equal(spriteOverlaps(locations.officeExit, desk), false);
+  for (const [room, id] of Object.entries(interiorExits)) {
+    assert.ok(walkable(locations[id], room));
+  }
+});
 
 test("Цели следуют за уликами в обоих порядках и переживают загрузку", () => {
   const opening = start();

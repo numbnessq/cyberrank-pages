@@ -49,6 +49,14 @@ async function repair(
   await room(page, "Дверь служебной будки", "office", touch);
   await walk(page, "Служебная будка", touch);
   await expect(dialog(page).getByText(new RegExp(nick))).toBeVisible();
+  await expect(async () => {
+    const area = await map(page).boundingBox();
+    const panel = await dialog(page).boundingBox();
+    expect(area && panel).toBeTruthy();
+    if (!area || !panel) return;
+    if (touch) expect(area.y + area.height).toBeLessThanOrEqual(panel.y + 1);
+    else expect(area.x + area.width).toBeLessThanOrEqual(panel.x + 1);
+  }).toPass();
   for (const name of [
     "Разрешить имя · Север",
     "Разрешить имя · Восток",
@@ -184,7 +192,10 @@ test("Восток сначала · пульт, перезагрузка вну
   await page.getByRole("link", { name: "Игра", exact: true }).click();
   await button(page, "Продолжить — Северин, Восьмое кольцо").click();
   await expect(map(page)).toHaveAttribute("data-room", "office");
-  await room(page, "Выход из будки", "street");
+  await button(page, "К выходу").click();
+  await expect(map(page)).toHaveAttribute("data-room", "street", {
+    timeout: 20000,
+  });
   await walk(page, "Северное табло");
   await expect(dialog(page).getByText(/выпуск 218/)).toBeVisible();
   await close(page);
@@ -238,7 +249,10 @@ test.describe("Мобильная версия", () => {
       dialog(page).getByText(/Марк, спасибо, что довёл/),
     ).toBeVisible();
     await close(page);
-    await room(page, "Выход из клиники", "street", true);
+    await button(page, "К выходу").tap();
+    await expect(map(page)).toHaveAttribute("data-room", "street", {
+      timeout: 20000,
+    });
     await repair(page, "sh1zuka", false, true);
     await room(page, "Выход из будки", "street", true);
     await walk(page, "Киоск с чаем", true);

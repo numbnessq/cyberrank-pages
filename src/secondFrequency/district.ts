@@ -129,6 +129,10 @@ export const exitDoors = {
   officeExit: "boothDoor",
   receptionExit: "clinicDoor",
 } as const;
+export const interiorExits = {
+  office: "officeExit",
+  reception: "receptionExit",
+} as const;
 
 export type Footprint = { x: number; y: number; w: number; d: number };
 export const buildings = {

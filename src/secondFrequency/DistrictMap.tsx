@@ -7,6 +7,7 @@ import {
 } from "react";
 import {
   distance,
+  interiorExits,
   lineClear,
   locations,
   nearRadius,
@@ -497,6 +498,8 @@ export function DistrictMap(props: Props) {
         const tall =
           id === "boothDoor" ||
           id === "clinicDoor" ||
+          id === "officeExit" ||
+          id === "receptionExit" ||
           id === "north" ||
           id === "east";
         const dx = Math.abs(screen.x - o.x),
@@ -513,6 +516,8 @@ export function DistrictMap(props: Props) {
     if (matches[0]) go(matches[0].p, matches[0].id);
     else go(unproject(screen));
   }
+  const activeRoom = props.chapter?.room ?? "street";
+  const exit = activeRoom === "street" ? undefined : interiorExits[activeRoom];
   return (
     <div className={"sf-map-stage" + (title ? " sf-title-stage" : "")}>
       <canvas
@@ -521,7 +526,7 @@ export function DistrictMap(props: Props) {
         role={title ? undefined : "region"}
         aria-label={title ? undefined : "Карта Восьмого кольца"}
         aria-hidden={title || undefined}
-        data-room={props.chapter?.room ?? "street"}
+        data-room={activeRoom}
         onPointerDown={pointer}
       />
       {!title && !props.chapter?.route && (
@@ -553,23 +558,34 @@ export function DistrictMap(props: Props) {
         </output>
       )}
       {props.active && (
-        <details className="sf-map-list">
-          <summary>Места</summary>
-          <nav aria-label="Места квартала">
-            {visible(props.chapter?.room ?? "street", props.chapter).map(([id, p]) => (
-              <button
-                type="button"
-                key={id}
-                onClick={() => {
-                  go(p, id);
-                  canvas.current?.focus({ preventScroll: true });
-                }}
-              >
-                {p.name}
-              </button>
-            ))}
-          </nav>
-        </details>
+        <div className="sf-map-actions">
+          {exit && (
+            <button
+              className="sf-exit-control"
+              type="button"
+              onClick={() => go(locations[exit], exit)}
+            >
+              К выходу
+            </button>
+          )}
+          <details className="sf-map-list">
+            <summary>Места</summary>
+            <nav aria-label="Места квартала">
+              {visible(activeRoom, props.chapter).map(([id, p]) => (
+                <button
+                  type="button"
+                  key={id}
+                  onClick={() => {
+                    go(p, id);
+                    canvas.current?.focus({ preventScroll: true });
+                  }}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </nav>
+          </details>
+        </div>
       )}
     </div>
   );

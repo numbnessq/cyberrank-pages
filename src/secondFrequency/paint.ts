@@ -1,6 +1,7 @@
 import {
   buildings,
   furniture,
+  interiorExits,
   locations,
   project,
   roomBounds,
@@ -8,6 +9,7 @@ import {
   type Point,
   type Room,
 } from "./district";
+import { actorDepth, solidDepth, spriteOverlaps, type Solid } from "./depth";
 
 type Ink = CanvasRenderingContext2D;
 type Atlas = {
@@ -458,8 +460,13 @@ export type Actor = {
   direction: number;
   frame: number;
 };
-type Item = { key: number; draw: (g: Ink) => void };
-type Scene = { floor: HTMLCanvasElement; origin: Point; items: Item[] };
+type Item = { key: number; draw: (g: Ink) => void; solid?: Solid };
+type Scene = {
+  floor: HTMLCanvasElement;
+  origin: Point;
+  items: Item[];
+  solids: Solid[];
+};
 const scenes = new Map<Room, Scene>();
 export function makeScene(room: Room, a: Atlas) {
   const hit = scenes.get(room);
@@ -474,11 +481,13 @@ export function makeScene(room: Room, a: Atlas) {
   if (g) {
     g.translate(-origin.x, -origin.y);
     drawFloor(g, a, room);
+    if (room !== "street") interiorExit(g, room);
   }
   const items: Item[] = [];
   if (room === "street")
     (Object.keys(buildings) as Building[]).forEach((key) => {
       const f = buildings[key];
+      const height = material[key][0];
       const sprite = document.createElement("canvas");
       sprite.width = Math.ceil(32 * (f.w + f.d) + 16);
       sprite.height = Math.ceil(16 * (f.w + f.d) + material[key][0] + 24);
@@ -491,7 +500,8 @@ export function makeScene(room: Room, a: Atlas) {
         building(ink, key);
       }
       items.push({
-        key: f.x + f.y + f.w + f.d,
+        key: solidDepth(f),
+        solid: { ...f, height },
         draw: (g) => g.drawImage(sprite, at.x, at.y),
       });
     });
@@ -525,7 +535,8 @@ export function makeScene(room: Room, a: Atlas) {
     list.forEach(([key, h, color]) => {
       const f = furniture[key];
       items.push({
-        key: f.x + f.y + f.w + f.d,
+        key: solidDepth(f),
+        solid: { ...f, height: h },
         draw: (g) => {
           furnishing(g, f, h, color);
           const p = point(f.x + f.w * 0.56, f.y + f.d * 0.62, h);
@@ -543,9 +554,39 @@ export function makeScene(room: Room, a: Atlas) {
       });
     });
   }
-  const scene = { floor, origin, items };
+  const scene = {
+    floor,
+    origin,
+    items,
+    solids: items.flatMap((item) => (item.solid ? [item.solid] : [])),
+  };
   scenes.set(room, scene);
   return scene;
+}
+function interiorExit(g: Ink, room: Exclude<Room, "street">) {
+  const { x, y } = locations[interiorExits[room]];
+  const threshold = roomBounds[room].y + roomBounds[room].d;
+  groundQuad(g, "#3d635d", {
+    x: x - 0.57,
+    y: y - 0.5,
+    w: 1.14,
+    d: threshold - y + 0.47,
+  });
+  groundQuad(g, "#85b8a0", {
+    x: x - 0.57,
+    y: threshold - 0.14,
+    w: 1.14,
+    d: 0.09,
+  });
+  wall(g, x - 0.56, threshold, "x", 1.12, 46, "#537d70", (w) => {
+    rect(g, "#202b37", 3, 5, w - 6, 39);
+    rect(g, "#6a9883", 5, 6, 8, 39);
+    rect(g, "#c0dbb3", 9, 27, 2, 4);
+    rect(g, "#98d2ae", 0, 0, w, 2);
+  });
+  const sign = point(x, threshold, 55);
+  rect(g, "#244d48", sign.x - 24, sign.y - 9, 48, 13);
+  text(g, "ВЫХОД", sign.x, sign.y + 1, 8, "#d5f5c5");
 }
 function backWalls(g: Ink, room: Room) {
   const b = roomBounds[room],
@@ -656,7 +697,7 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
     Math.round(width / 2 - camera.x),
     Math.round(height * 0.57 - camera.y),
   );
-  const { floor, origin, items } = makeScene(room, a);
+  const { floor, origin, items, solids } = makeScene(room, a);
   g.drawImage(floor, Math.round(origin.x), Math.round(origin.y));
   if (room === "street") {
     trainTrack(g, time);
@@ -674,25 +715,10 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
     g.stroke();
     g.restore();
   }
+  const playerDepth = actorDepth(player, solids);
   const moving: Item[] = actors.map((actor) => {
-    const { x, y } = actor.point;
-    let key = x + y;
-    if (room === "street")
-      for (const f of Object.values(buildings)) {
-        if (
-          (y >= f.y + f.d - 0.09 &&
-            y < f.y + f.d + 1.35 &&
-            x >= f.x - 0.32 &&
-            x <= f.x + f.w + 0.32) ||
-          (x >= f.x + f.w - 0.09 &&
-            x < f.x + f.w + 1.25 &&
-            y >= f.y - 0.32 &&
-            y <= f.y + f.d + 0.32)
-        )
-          key = Math.max(key, f.x + f.y + f.w + f.d + 0.05);
-      }
     return {
-      key,
+      key: actor.row === 0 ? playerDepth : actorDepth(actor.point, solids),
       draw: (g) => {
         const p = project(actor.point);
         g.drawImage(
@@ -759,7 +785,18 @@ export function paint(g: Ink, a: Atlas, f: Frame) {
       },
     });
   }
-  for (const item of [...items, ...moving].sort((a, b) => a.key - b.key))
-    item.draw(g);
+  for (const item of [...items, ...moving].sort((a, b) => a.key - b.key)) {
+    if (
+      !f.title &&
+      item.solid &&
+      item.key > playerDepth &&
+      spriteOverlaps(player, item.solid)
+    ) {
+      g.save();
+      g.globalAlpha = 0.38;
+      item.draw(g);
+      g.restore();
+    } else item.draw(g);
+  }
   g.restore();
 }

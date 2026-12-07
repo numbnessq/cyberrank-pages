@@ -39,12 +39,12 @@ function StoryDialog({
   title,
   children,
   close,
-  wide,
+  dock,
 }: {
   title: string;
   children: ReactNode;
   close: () => void;
-  wide?: boolean;
+  dock?: "talk" | "tools";
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -53,7 +53,8 @@ function StoryDialog({
   return (
     <dialog
       ref={dialog}
-      className={"sf-dialog" + (wide ? " sf-dialog-wide" : "")}
+      className="sf-dialog"
+      data-dock={dock}
       aria-labelledby="sf-dialog-title"
       onCancel={(event) => {
         event.preventDefault();
@@ -62,8 +63,8 @@ function StoryDialog({
     >
       <header>
         <h2 id="sf-dialog-title">{title}</h2>
-        <button aria-label="Закрыть" onClick={close}>
-          ✕
+        <button aria-label="Закрыть" onClick={close} title="Esc">
+          Закрыть
         </button>
       </header>
       <div className="sf-dialog-content">{children}</div>
@@ -877,47 +878,50 @@ export function SecondFrequency({
       : locations[screen].name
     : "";
   const objective = investigationObjective(s);
+  const dock =
+    screen === "booth" || screen === "phone"
+      ? "tools"
+      : screen && screen !== "pause" && screen !== "settings"
+        ? "talk"
+        : undefined;
   return (
-    <div className="sf-shell sf-play">
-      <DistrictMap
-        chapter={s}
-        active={!screen}
-        {...options}
-        onStop={stop}
-        checkpoint={checkpoint}
-      />
-      <div className="sf-hud">
-        <span aria-live="polite" data-testid="sf-objective">
-          {objective}
-        </span>
-        <div className="sf-row">
-          <button
-            aria-pressed={options.overview}
-            onClick={() => choice("overview")}
-          >
-            {options.overview ? "Приблизить" : "Отдалить"}
-          </button>
-          <button onClick={() => void panel("phone")}>Телефон</button>
-          <button onClick={() => void panel("pause")}>Пауза</button>
+    <div className="sf-shell sf-play" data-panel={dock}>
+      <div className="sf-world">
+        <DistrictMap
+          chapter={s}
+          active={!screen}
+          {...options}
+          onStop={stop}
+          checkpoint={checkpoint}
+        />
+        <div className="sf-hud">
+          <span aria-live="polite" data-testid="sf-objective">
+            {objective}
+          </span>
+          <div className="sf-row">
+            <button
+              aria-pressed={options.overview}
+              onClick={() => choice("overview")}
+            >
+              {options.overview ? "Приблизить" : "Отдалить"}
+            </button>
+            <button onClick={() => void panel("phone")}>Телефон</button>
+            <button onClick={() => void panel("pause")}>Пауза</button>
+          </div>
         </div>
+        {note && !screen && (
+          <div className="sf-field-note" role="status">
+            В блокноте: {note}
+          </div>
+        )}
+        {failed && !screen && (
+          <p className="sf-map-error" role="alert">
+            Сохранение не завершилось. Повтори действие.
+          </p>
+        )}
       </div>
-      {note && !screen && (
-        <div className="sf-field-note" role="status">
-          В блокноте: {note}
-        </div>
-      )}
-      {failed && !screen && (
-        <p className="sf-map-error" role="alert">
-          Сохранение не завершилось. Повтори действие.
-        </p>
-      )}
       {screen && (
-        <StoryDialog
-          key={screen}
-          title={title}
-          close={close}
-          wide={screen === "booth" || screen === "phone"}
-        >
+        <StoryDialog key={screen} title={title} close={close} dock={dock}>
           {failed && (
             <p role="alert">Сохранение не завершилось. Повтори действие.</p>
           )}
