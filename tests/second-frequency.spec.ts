@@ -58,6 +58,7 @@ async function repair(
     expect(Math.abs(panel.x + panel.width / 2 - viewport.width / 2)).toBeLessThan(12);
     expect(Math.abs(panel.y + panel.height / 2 - viewport.height / 2)).toBeLessThan(12);
     expect(area.width).toBeGreaterThan(panel.width);
+    if (!touch && viewport.width >= 1000) expect(panel.width).toBeGreaterThan(650);
   }).toPass();
   const command = dialog(page).getByLabel("Команда терминала");
   if (extended) {

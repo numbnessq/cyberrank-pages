@@ -378,6 +378,10 @@
   border-radius: 9px;
   box-shadow: 0 12px 50px #090f1ad6;
 }
+.sf-dialog[data-dock] {
+  max-width: none;
+  box-sizing: border-box;
+}
 .sf-dialog[data-dock="talk"] {
   position: fixed;
   inset: auto 0 max(0.75rem, env(safe-area-inset-bottom)) 0;
