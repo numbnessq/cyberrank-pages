@@ -80,6 +80,63 @@ function StoryDialog({
   );
 }
 
+function DialogueLine(props: { speaker: string; text: string }) {
+  return <TypedDialogue key={props.text} {...props}/>;
+}
+
+function TypedDialogue({ speaker, text }: { speaker: string; text: string }) {
+  const [shown, setShown] = useState(0);
+  const completed = shown >= text.length;
+  useEffect(() => {
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      document.querySelector('.sf-play[data-reduced="true"]')
+    ) {
+      setShown(text.length);
+      return;
+    }
+    let frame = 0;
+    const start = performance.now();
+    let skip = false;
+    const dialog = finish.current?.closest("dialog");
+    const stop = () => { skip = true; setShown(text.length); };
+    dialog?.addEventListener("sf-reveal", stop);
+    const tick = (now: number) => {
+      if (skip) return;
+      const count = Math.min(text.length, 1 + Math.floor((now - start) / 17));
+      setShown(count);
+      if (count < text.length) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => { cancelAnimationFrame(frame); dialog?.removeEventListener("sf-reveal", stop); };
+  }, [text]);
+  const finish = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (completed) return;
+    const reveal = () => { finish.current?.closest("dialog")?.dispatchEvent(new Event("sf-reveal")); setShown(text.length); };
+    const dialog = finish.current?.closest("dialog");
+    if (!dialog) return;
+    function key(event: KeyboardEvent) {
+      if (event.key === " " && !(event.target instanceof HTMLElement &&
+        event.target.closest("button, input, select, textarea"))) {
+        event.preventDefault();
+        reveal();
+      }
+    }
+    dialog.addEventListener("keydown", key);
+    return () => dialog.removeEventListener("keydown", key);
+  }, [completed, text]);
+  return <p ref={finish} className="sf-spoken-line">
+    <b>{speaker}</b>{" "}
+    {completed ? text : <>
+      <span className="sf-spoken-layout" aria-hidden="true">{text}</span>
+      <span className="sf-spoken-typing" aria-hidden="true">{text.slice(0, shown)}</span>
+      <span className="sf-spoken-accessible">{text}</span>
+      <button className="sf-skip-line" onClick={() => { finish.current?.closest("dialog")?.dispatchEvent(new Event("sf-reveal")); setShown(text.length); }}>Показать реплику</button>
+    </>}
+  </p>;
+}
+
 export function StoryInvite({ stories }: { stories?: Stories }) {
   return (
     <section className="sf-invite">
@@ -374,10 +431,7 @@ function PlaceScene({
     if (place === "guard")
       return (
         <>
-          <p>
-            <b>Вера</b> Меня просят объяснить, почему 219 прошёл после смены. Я
-            помню, что набрала его раньше. В 23:54 я уже передала пост.
-          </p>
+          <DialogueLine speaker="Вера" text="Спрашивают, почему я отправила 219-й после смены. Я набрала его ещё до ухода. Вот акт: в 23:54 я уже сдала пост."/>
           <p>{card("handoff", false).text}</p>
           <p>
             Пост за боковой лестницей у синей восьмёрки. Акт передачи у тебя,
@@ -388,10 +442,7 @@ function PlaceScene({
     if (place === "morningFriend")
       return (
         <>
-          <p>
-            <b>Лёха</b> Попросили второе интервью. Получается, мой английский
-            официально требует повторного обследования.
-          </p>
+          <DialogueLine speaker="Лёха" text="Позвали на второй разговор. Видимо, мой английский отправили на повторный осмотр."/>
           <p>
             Лёха протягивает чай и вчерашний снимок, где за его спиной видны
             зелёные часы.
@@ -447,15 +498,10 @@ function PlaceScene({
         ) : place === "north" ? (
           <>
             <p>Решётка опущена. Из-за неё тянет сквозняком.</p>
-            <p>
-              <b>Дежурная, из-под эстакады</b> {eastDirection}
-            </p>
+            <DialogueLine speaker="Дежурная, из-под эстакады" text={eastDirection}/>
           </>
         ) : (
-          <p>
-            <b>Дежурная</b> Странно, что на севере всё ещё стоят. У них решётка
-            давно закрыта.
-          </p>
+          <DialogueLine speaker="Дежурная" text="На севере ещё очередь? Я же видела, как опустили решётку."/>
         )}
       </>
     );
@@ -464,10 +510,7 @@ function PlaceScene({
     return (
       <>
         <p>Женщина перехватывает переноску. Внутри тихо царапают дверцу.</p>
-        <p>
-          <b>Женщина</b> Молодой человек, я правильно читаю? Тут же написано,
-          что открыто.
-        </p>
+        <DialogueLine speaker="Женщина" text="Извините, тут же написано «открыто». А почему тогда решётка опущена?"/>
         {!s.route && (
           <div className="sf-row">
             <button
@@ -492,10 +535,7 @@ function PlaceScene({
           </p>
         )}
         {s.route === "call" && (
-          <p>
-            <b>Лёха</b> Я уже вижу вас из окна. Выхожу через двор. Передай,
-            пусть пока держит переноску ровно.
-          </p>
+          <DialogueLine speaker="Лёха" text="Вижу вас. Сейчас выйду через двор. Скажи ей, пусть держит переноску ровно."/>
         )}
         {s.route === "investigate" && (
           <p>
@@ -507,14 +547,9 @@ function PlaceScene({
   if (place === "guard")
     return (
       <>
-        <p>
-          <b>Дежурная</b> Север закрыли по ведомости в 23:42. Я стою у
-          восточного. Пока объяснишь одному, подходят трое.
-        </p>
+        <DialogueLine speaker="Дежурная" text="Север закрыли в 23:42. Я всех отправляю на восток. Одному объяснишь — ещё трое подходят."/>
         {s.evidence.gate && s.evidence.east && !s.fixed && (
-          <p>
-            <b>Дежурная</b> {boothDirection}
-          </p>
+          <DialogueLine speaker="Дежурная" text={boothDirection}/>
         )}
         {s.redirected ? (
           <p>
@@ -568,41 +603,26 @@ function PlaceScene({
   if (place === "clinic")
     return (
       <>
-        <p>
-          <b>Лёха</b>{" "}
-          {s.heldDoor
+        <DialogueLine speaker="Лёха" text={s.heldDoor
             ? s.route === "escort"
               ? `${name}, спасибо, что довёл её. Она у решётки уже продрогла.`
               : s.route === "call"
                 ? `${name}, хорошо, что сразу позвонил.`
-                : `${name}, я забрал её, пока ты смотрел табло.`
+                : `${name}, я её встретил у решётки. Кот уже в тепле.`
             : s.route === "escort"
-              ? `${name}, поставьте сумку у стены. А ты подержи, пожалуйста. Только дверь. Кота я как-нибудь сам.`
-              : `${name}, подержи, пожалуйста. Только дверь. Кота я как-нибудь сам.`}
-        </p>
+              ? `${name}, подержи дверь. Только открывай пошире, а то мы с котом застрянем.`
+              : `${name}, подержи, пожалуйста. Только дверь. Кота я как-нибудь сам.`}/>
         {s.heldDoor &&
           (s.fixed ? (
-            <p>
-              <b>Лёха</b> Пока ты шёл, у решётки наконец разошлась очередь.
-              {s.interview
-                ? "Пойдём на кухню, поговорим."
-                : "Загляни на кухню, когда освободишься."}
-            </p>
+            <DialogueLine speaker="Лёха" text={s.interview
+              ? "У решётки наконец пусто. Пойдём на кухню, поговорим."
+              : "У решётки наконец пусто. Если освободился, загляни на кухню."}/>
           ) : s.evidence.gate && s.evidence.east ? (
-            <p>
-              <b>Лёха</b> У одной станции два разных объявления? Тут по вечерам
-              техник чай берёт. {boothDirection}
-            </p>
+            <DialogueLine speaker="Лёха" text="Погоди. На востоке одно, а у решётки другое? Спроси в будке у северного входа. Заходи со двора, там служебная дверь."/>
           ) : (
             <>
-              <p>
-                <b>Женщина</b> Спасибо. Сестра зашла с восточной стороны.
-                Говорит, там прямо на экране написано, куда идти.
-              </p>
-              <p>
-                <b>Лёха</b> Восточный вход за чайным киоском. Я пока с ней
-                побуду. Увидимся здесь после смены?
-              </p>
+              <DialogueLine speaker="Женщина" text="Спасибо вам. Сестра только что звонила. С востока она зашла без проблем. Там и на табло написано, куда идти."/>
+              <DialogueLine speaker="Лёха" text="Знаешь киоск с чаем? Вот за ним восточный вход. Я тут закончу и буду на кухне. Загляни после смены."/>
             </>
           ))}
       </>
@@ -624,10 +644,7 @@ function PlaceScene({
             первую фразу. Когда на экране появляется врач из Миннесоты, Лёха
             убирает листок.
           </p>
-          <p>
-            <b>Лёха</b> I usually work the night shift. It helps when someone is
-            scared and the room is quiet.
-          </p>
+          <DialogueLine speaker="Лёха" text="I usually work the night shift. It helps when someone is scared and the room is quiet."/>
         </>
       )}
       {s.interview === "during" && (
@@ -637,10 +654,7 @@ function PlaceScene({
             говорить. Ты ставишь телефон на перевёрнутую кружку и садишься
             рядом.
           </p>
-          <p>
-            <b>Лёха</b> At night, when owners are afraid, I ask them to tell me
-            what changed first.
-          </p>
+          <DialogueLine speaker="Лёха" text="At night, when owners are afraid, I ask them to tell me what changed first."/>
         </>
       )}
       {s.interview && !s.finished && (
@@ -1007,7 +1021,6 @@ export function SecondFrequency({
   return (
     <div
       className="sf-shell sf-play"
-      data-panel={dock}
       data-reduced={options.reduced}
     >
       <div className="sf-world">

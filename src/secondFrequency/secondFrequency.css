@@ -92,19 +92,13 @@
   isolation: isolate;
 }
 .sf-play {
-  --sf-dock-width: clamp(19rem, 42vw, 35rem);
-  --sf-dock-height: 38dvh;
 }
-.sf-play[data-panel="tools"] {
-  --sf-dock-height: 53dvh;
-}
+
 .sf-world {
   position: absolute;
   inset: 0;
 }
-.sf-play[data-panel] .sf-world {
-  right: var(--sf-dock-width);
-}
+
 .sf-map-stage,
 .sf-map-stage canvas {
   position: absolute;
@@ -384,24 +378,34 @@
   border-radius: 9px;
   box-shadow: 0 12px 50px #090f1ad6;
 }
-.sf-dialog[data-dock] {
+.sf-dialog[data-dock="talk"] {
   position: fixed;
-  inset: auto 0.7rem 0.7rem auto;
-  margin: 0;
-  max-width: none;
-  width: calc(var(--sf-dock-width) - 1.05rem);
-  max-height: calc(100dvh - 1.4rem);
+  inset: auto 0 max(0.75rem, env(safe-area-inset-bottom)) 0;
+  margin: 0 auto;
+  max-height: 55dvh;
   overflow: auto;
 }
 .sf-dialog[data-dock="tools"] {
-  height: calc(100dvh - 1.4rem);
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(52rem, calc(100vw - 1.6rem));
+  max-height: 88dvh;
+  overflow: auto;
+  border: 5px solid #495568;
+  background: #101927;
 }
-.sf-dialog::backdrop {
-  background: #090e1a20;
-}
-.sf-dialog[data-dock]::backdrop {
-  background: transparent;
-}
+.sf-dialog::backdrop { background: #090e1a55; }
+.sf-dialog[data-dock="tools"]::backdrop { background: #080d16bb; }
+.sf-spoken-line { position: relative; }
+.sf-spoken-layout { visibility: hidden; }
+.sf-spoken-line:has(.sf-spoken-typing) { display: grid; }
+.sf-spoken-typing { grid-area: 2 / 1; }
+.sf-spoken-line > b { display: block; }
+.sf-spoken-layout { grid-area: 2 / 1; }
+.sf-spoken-accessible { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.sf-dialog .sf-skip-line { justify-self: end; font-size: .75rem; }
+
 .sf-dialog > header {
   position: sticky;
   top: 0;
@@ -567,20 +571,7 @@
   .sf-dialog {
     max-height: 58dvh;
   }
-  .sf-play[data-panel] .sf-world {
-    right: 0;
-    bottom: var(--sf-dock-height);
-  }
-  .sf-dialog[data-dock] {
-    left: max(0.45rem, env(safe-area-inset-left));
-    right: max(0.45rem, env(safe-area-inset-right));
-    bottom: max(0.45rem, env(safe-area-inset-bottom));
-    width: auto;
-    height: calc(
-      var(--sf-dock-height) - max(0.45rem, env(safe-area-inset-bottom))
-    );
-    max-height: none;
-  }
+  .sf-dialog[data-dock="tools"] { width: calc(100vw - .9rem); }
   .sf-attach label {
     width: 100%;
   }

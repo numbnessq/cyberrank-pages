@@ -281,20 +281,26 @@ export function DistrictMap(props: Props) {
   function stepSound() {
     const a = audio.current;
     if (!live.current.sound || !a || a.state !== "running") return;
-    const oscillator = a.createOscillator(),
-      gain = a.createGain();
-    oscillator.type = "triangle";
-    oscillator.frequency.setValueAtTime(82, a.currentTime);
-    oscillator.frequency.exponentialRampToValueAtTime(
-      40,
-      a.currentTime + 0.065,
-    );
-    gain.gain.setValueAtTime(0.016, a.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, a.currentTime + 0.075);
-    oscillator.connect(gain);
-    gain.connect(a.destination);
-    oscillator.start();
-    oscillator.stop(a.currentTime + 0.08);
+    const outdoors = room.current === "street";
+    const length = Math.ceil(a.sampleRate * (outdoors ? 0.15 : 0.095));
+    const buffer = a.createBuffer(1, length, a.sampleRate);
+    const samples = buffer.getChannelData(0);
+    let impact = 0;
+    for (let i = 0; i < length; i++) {
+      const t = i / length;
+      const grain = Math.random() * 2 - 1;
+      impact = impact * 0.84 + grain * 0.16;
+      const heel = Math.min(t * 36, 1) * Math.exp(-t * 13);
+      const scuff = Math.max(0, Math.sin(Math.PI * t)) * Math.exp(-t * 4);
+      samples[i] = impact * heel + grain * scuff * (outdoors ? 0.30 : 0.10);
+    }
+    const source = a.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 0.94 + Math.random() * 0.12;
+    const gain = a.createGain();
+    gain.gain.value = outdoors ? 0.24 : 0.17;
+    source.connect(gain).connect(a.destination);
+    source.start();
   }
   useEffect(() => {
     const surface = canvas.current;

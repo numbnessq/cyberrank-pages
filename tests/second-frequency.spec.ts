@@ -54,8 +54,10 @@ async function repair(
     const panel = await dialog(page).boundingBox();
     expect(area && panel).toBeTruthy();
     if (!area || !panel) return;
-    if (touch) expect(area.y + area.height).toBeLessThanOrEqual(panel.y + 1);
-    else expect(area.x + area.width).toBeLessThanOrEqual(panel.x + 1);
+    const viewport = page.viewportSize()!;
+    expect(Math.abs(panel.x + panel.width / 2 - viewport.width / 2)).toBeLessThan(12);
+    expect(Math.abs(panel.y + panel.height / 2 - viewport.height / 2)).toBeLessThan(12);
+    expect(area.width).toBeGreaterThan(panel.width);
   }).toPass();
   const command = dialog(page).getByLabel("Команда терминала");
   if (extended) {
@@ -154,8 +156,13 @@ test("Восток сначала · пульт, перезагрузка вну
   await start(page, "Марк", "sh1zuka");
   await page.keyboard.press("e");
   await expect(dialog(page).getByText(/выпуск 214/)).toBeVisible();
+  const scene = await dialog(page).boundingBox();
+  const screen = page.viewportSize()!;
+  expect(Math.abs(scene!.x + scene!.width / 2 - screen.width / 2)).toBeLessThan(12);
+  expect(scene!.y + scene!.height).toBeGreaterThan(screen.height - 44);
   await close(page);
   await expect(map(page)).toBeFocused();
+
   await page.keyboard.down("ArrowRight");
   await page.waitForTimeout(500);
   await page.keyboard.up("ArrowRight");
@@ -256,7 +263,7 @@ test.describe("Мобильная версия", () => {
     await room(page, "Дверь ветклиники", "reception", true);
     await walk(page, "Лёха", true);
     await expect(
-      dialog(page).getByText(/Марк,.*подержи, пожалуйста/),
+      dialog(page).getByText(/Марк,.*подержи/),
     ).toBeVisible();
     await close(page);
     await holdDoor(page, true);
