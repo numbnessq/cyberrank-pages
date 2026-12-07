@@ -31,6 +31,7 @@ import {
   initialEast,
   initialNorth,
   localFile,
+  liveAddress,
   originalHosts,
   panelAddress,
   route,
@@ -326,7 +327,11 @@ function consoleStep(
         hosts: value,
         manual: false,
         output:
-          "Файл сохранён. Проверь выпуск по штатному имени и остальные локальные записи.",
+          verifyPanels(value)
+            ? "Файл сохранён. Имя службы теперь ведёт к штатному серверу. Объясни причину расхождения и запусти контроль."
+            : panelAddress("north", value) !== liveAddress
+              ? "Файл сохранён, но Север всё ещё не получает штатный адрес. Проверь строку signs.severin.test в редакторе."
+              : "Служба объявлений доступна. Сверь остальные строки с ведомостью под редактором: часы, телеметрия и localhost тоже должны работать.",
       };
     case "verify": {
       const baseline =
@@ -458,6 +463,7 @@ function chapterStep(s: Chapter, action: StoryAction): Chapter {
             ? { ...s, morning: { ...morning, closed: true } }
             : s;
       }
+      return s;
     }
     case "morningAction":
       return s.morning &&

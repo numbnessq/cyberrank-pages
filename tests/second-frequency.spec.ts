@@ -57,43 +57,55 @@ async function repair(
     if (touch) expect(area.y + area.height).toBeLessThanOrEqual(panel.y + 1);
     else expect(area.x + area.width).toBeLessThanOrEqual(panel.x + 1);
   }).toPass();
-  for (const panel of ["Север", "Восток"]) {
-    await dialog(page)
-      .getByRole("region", { name: panel, exact: true })
-      .getByRole("button", { name: "Узнать адрес сервиса" })
-      .click();
-  }
-  for (const name of ["GET · Север", "GET · Восток"]) {
-    await button(page, name).click();
-    if (name.startsWith("GET"))
-      await expect(dialog(page).getByRole("status")).toContainText(
-        /200 OK[\s\S]*X-Edition: (214|218)/,
-      );
-  }
-  await dialog(page).getByText("Ящик инструментов", { exact: true }).click();
+  const command = dialog(page).getByLabel("Команда терминала");
   if (extended) {
-    await button(page, "Ведомость").click();
+    await command.fill("unknown");
+    await command.press("Enter");
     await expect(dialog(page).getByRole("status")).toContainText(
-      "Активный выпуск: 218",
+      "не поддерживаются",
     );
-    await button(page, "Читать /etc/hosts").click();
-    await expect(dialog(page).getByRole("status")).toContainText("временно");
+    await button(page, "Спросить Даню").click();
+    await button(page, "Скажи, что сделать сейчас").click();
+    await button(page, "Подставить команду для этого шага").click();
+  }
+  for (const [text, output] of [
+    ["getent hosts signs.severin.test", "192.0.2.14"],
+    ["getent hosts signs.severin.test", "192.0.2.18"],
+    ["curl -i http://signs.severin.test/current.json", "X-Edition: 214"],
+    ["curl -i http://signs.severin.test/current.json", "X-Edition: 218"],
+    ["cat /etc/hosts", "до замены контроллера"],
+  ]) {
+    await expect(command).toHaveValue(text);
+    await button(page, "Выполнить").click();
+    await expect(dialog(page).getByRole("status")).toContainText(output);
+  }
+  if (extended) {
+    await button(page, "Спросить Даню").click();
+    await button(page, "Скажи, что сделать сейчас").click();
+    await expect(dialog(page).getByText(/Удали строку/)).toBeVisible();
+    await dialog(page)
+      .getByText("Дополнительные инструменты", { exact: true })
+      .click();
+    await button(page, "Поставить актуальный текст вручную").click();
+    await button(page, "Обновить из источника").click();
+    await expect(
+      dialog(page).getByText("После обновления вернулся выпуск 214."),
+    ).toBeVisible();
     await button(page, "Повторить запрос к прежнему адресу без кэша").click();
     await expect(dialog(page).getByRole("status")).toContainText(
       "X-Edition: 214",
     );
   }
   await dialog(page)
-    .getByText("Редактор северной панели", { exact: true })
-    .click();
-  await page.getByLabel("/etc/hosts", { exact: true }).fill(otherHosts);
+    .getByRole("textbox", { name: /Файл северной панели/ })
+    .fill(otherHosts);
   await button(page, "Сохранить /etc/hosts").click();
   await expect(dialog(page).getByRole("status")).toContainText("Файл сохранён");
   const cause = dialog(page).getByRole("radio", {
     name: /Локальная запись ведёт/,
   });
   await cause.click();
-  await expect(cause).toBeChecked();
+  await expect(button(page, "Проверить состояние обеих панелей")).toBeVisible();
   await button(page, "Проверить состояние обеих панелей").click();
   await expect(dialog(page).getByText(/Ремонт подтверждён/)).toBeVisible();
   await close(page);

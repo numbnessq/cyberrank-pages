@@ -1,3 +1,4 @@
+import { boothTask } from "./boothLesson.ts";
 import type { Chapter } from "./story.ts";
 
 export const northNote = "Север · 214 · 22:10";
@@ -36,11 +37,7 @@ export function investigationObjective(s: Chapter): string {
   if (s.deskOpened || s.evidence.dnsNorth || s.evidence.dnsEast) {
     if (s.room !== "office")
       return "Вернуться к пульту в будке у северного входа";
-    if (!s.evidence.dnsNorth || !s.evidence.dnsEast)
-      return "Обе панели запрашивают одно имя. Возвращается ли один адрес?";
-    if (!s.evidence.httpNorth || !s.evidence.httpEast)
-      return "Адреса разные. Какой выпуск отдаёт каждый узел?";
-    return "Проверить временную настройку северного табло и сверить результат";
+    return boothTask(s).title;
   }
   if (
     s.room === "office" ||

@@ -792,3 +792,9 @@
   color: #e7e0d0;
   font-size: 0.86rem;
 }
+
+.sf-desk-mentor { padding: .5rem 0; }
+.sf-desk-cli { display: grid; gap: .55rem; margin: .6rem 0; }
+.sf-desk-cli label { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.sf-desk-cli input { width: 100%; min-width: 0; box-sizing: border-box; background: #101927; color: #eef4fa; font: 1rem ui-monospace, monospace; padding: .65rem; border: 1px solid #8da6c3; }
+.sf-open-editor textarea { width: 100%; box-sizing: border-box; }

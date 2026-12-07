@@ -99,7 +99,7 @@ test("Цели следуют за уликами в обоих порядках
     assert.match(goal(chapter(lead)), /Осмотреть пульт в будке/);
     assert.match(
       goal(chapter(travel(lead, "booth"))),
-      /Возвращается ли один адрес/,
+      /Узнай, куда подключается Север/,
     );
   }
   const hint = { kind: "hint", level: "where" };
@@ -363,4 +363,13 @@ test("Старое завершение после квитанции откры
   assert.ok(chapter(morning).morning);
   assert.equal(chapter(morning).fixed, true);
   assert.equal(validStories(morning), true);
+});
+
+test("Терминал использует выбранную панель и принимает ввод только в учебной модели",async()=>{
+  const {parseBoothCommand,request,lookup,readFile}=await import("../src/secondFrequency/boothLesson.ts");
+  assert.equal(parseBoothCommand("  "+lookup.replace(" ","   "),"east"),"dnsEast");
+  assert.equal(parseBoothCommand(request,"north"),"httpNorth");
+  assert.equal(parseBoothCommand(readFile,"north"),"hosts");
+  assert.equal(parseBoothCommand(readFile,"east"),undefined);
+  assert.equal(parseBoothCommand("curl -i https://example.com","north"),undefined);
 });

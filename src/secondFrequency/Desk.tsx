@@ -1,25 +1,143 @@
-import { eastNote, northNote } from "./guidance";
 import { useState } from "react";
+import {
+  boothStage,
+  boothTask,
+  lookup,
+  parseBoothCommand,
+  readFile,
+  request,
+} from "./boothLesson";
+import { dutySheet, otherHosts, type Panel } from "./network";
 import type { Chapter, ConsoleAction, StoryAction } from "./story";
 import { displayedIssue } from "./story";
 
 type Act = (action: StoryAction) => Promise<boolean>;
-const tools: [ConsoleAction, string][] = [
-  ["service", "Имя и путь на панелях"],
-  ["roster", "Ведомость"],
-  ["hosts", "Читать /etc/hosts"],
-  ["noCache", "Повторить запрос к прежнему адресу без кэша"],
-];
+const examples = [lookup, request, readFile];
 const hypotheses = [
   ["cache", "Браузер повторно показывает закэшированный текст"],
   ["operator", "Дежурная опубликовала ложное объявление в штатном сервисе"],
   ["override", "Локальная запись ведёт северную панель к резервной машине"],
 ] as const;
 
-const receivers = [
-  ["north", "Север", "dnsNorth", "httpNorth"],
-  ["east", "Восток", "dnsEast", "httpEast"],
-] as const;
+function Mentor({ s }: { s: Chapter }) {
+  const [level, setLevel] = useState(0);
+  const task = boothTask(s);
+  return (
+    <section className="sf-desk-mentor" aria-label="Помощь на пульте">
+      <button aria-expanded={level > 0} onClick={() => setLevel(level ? 0 : 1)}>
+        {level ? "Скрыть подсказку" : "Спросить Даню"}
+      </button>
+      {level > 0 && (
+        <>
+          <p>
+            <b>Даня</b> {task.hint}
+          </p>
+          {level === 1 ? (
+            <button onClick={() => setLevel(2)}>
+              Скажи, что сделать сейчас
+            </button>
+          ) : (
+            <p>{task.exact}</p>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+function CommandLine({
+  s,
+  nick,
+  tool,
+  report,
+}: {
+  s: Chapter;
+  nick: string;
+  tool: (action: ConsoleAction) => Promise<boolean>;
+  report: (value: string) => void;
+}) {
+  const task = boothTask(s);
+  const [panel, setPanel] = useState<Panel>(task.panel ?? "north");
+  const [line, setLine] = useState(task.command ?? "");
+  const [busy, setBusy] = useState(false);
+  async function submit() {
+    if (busy) return;
+    const cmd = line.trim();
+    if (cmd === "help") {
+      report(
+        "Команды учебного пульта:\n" +
+          examples.join("\n") +
+          "\nЧтение файла доступно на Севере. Для правки используй редактор.",
+      );
+      return;
+    }
+    const action = parseBoothCommand(cmd, panel);
+    if (!action) {
+      report(
+        cmd === readFile && panel === "east"
+          ? "Файл ремонта находится на Севере. Переключи панель над строкой ввода."
+          : "Эта команда или её аргументы не поддерживаются в симуляции. Введи help для списка.",
+      );
+      return;
+    }
+    setBusy(true);
+    try {
+      report("");
+      await tool(action);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form
+      className="sf-desk-cli"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <label>
+        Терминал табло{" "}
+        <select
+          value={panel}
+          onChange={(e) => setPanel(e.target.value as Panel)}
+        >
+          <option value="north">Север</option>
+          <option value="east">Восток</option>
+        </select>
+      </label>
+      <label>
+        <code>
+          {nick}@{panel} $
+        </code>
+        <input
+          aria-label="Команда терминала"
+          autoCapitalize="none"
+          spellCheck={false}
+          autoComplete="off"
+          maxLength={240}
+          value={line}
+          onChange={(e) => setLine(e.target.value)}
+          placeholder="help"
+        />
+      </label>
+      <button className="sf-main-button" disabled={busy || !line.trim()}>
+        Выполнить
+      </button>
+      {task.command && (line !== task.command || panel !== task.panel) && (
+        <button
+          type="button"
+          onClick={() => {
+            setLine(task.command!);
+            setPanel(task.panel!);
+          }}
+        >
+          Подставить команду для этого шага
+        </button>
+      )}
+    </form>
+  );
+}
 
 export function Desk({
   chapter: s,
@@ -31,123 +149,60 @@ export function Desk({
   act: Act;
 }) {
   const [draft, setDraft] = useState(s.hosts);
-  const tool = (action: ConsoleAction, value?: string) =>
-    void act({ kind: "console", action, value });
+  const [localOutput, setLocalOutput] = useState("");
+  const stage = boothStage(s),
+    task = boothTask(s);
+  async function tool(action: ConsoleAction, value?: string) {
+    setLocalOutput("");
+    return act({ kind: "console", action, value });
+  }
   const issue = displayedIssue(s, "north");
+  const terminal = (
+    <CommandLine
+      key={stage}
+      s={s}
+      nick={nick}
+      tool={tool}
+      report={setLocalOutput}
+    />
+  );
   return (
     <div className="sf-desk">
-      <p className="sf-kicker">{nick} · Локальный учебный пульт</p>
-      {s.evidence.gate && s.evidence.east && !s.fixed && (
-        <p className="sf-edition-notes">
-          <span>{northNote}</span>
-          <span>{eastNote}</span>
-        </p>
-      )}
+      <small>Заявка Веры · локальная симуляция</small>
       <p>
-        Панели получают разный текст от одной машины или обращаются к разным
-        машинам?
+        У северного входа ждут пассажиры: табло показывает старое объявление.
+        Верни на Север тот же выпуск, что у открытого восточного входа.
       </p>
-      <div className="sf-channels">
-        {receivers.map(([panel, title, dnsAction, httpAction]) => {
-          const dns = s.channels?.[panel]?.dns ?? s.evidence[dnsAction];
-          const http = s.channels?.[panel]?.http ?? s.evidence[httpAction];
-          const address = dns
-            ?.split("\n")[1]
-            ?.match(/^\d+\.\d+\.\d+\.\d+/)?.[0];
-          const edition = http?.match(/X-Edition: (\d+)/)?.[1];
-          const time = http?.match(/X-Published: ([\d:]+)/)?.[1];
-          return (
-            <section className="sf-channel" aria-label={title} key={panel}>
-              <h3>{title}</h3>
-              <button onClick={() => tool(dnsAction)}>
-                Узнать адрес сервиса
-              </button>
-              {dns && (
-                <small>
-                  <code>{dns.split("\n")[0]}</code>
-                </small>
-              )}
-              <p>
-                Адрес:{" "}
-                <code>
-                  {address ?? (dns ? "имя не найдено" : "ещё не проверен")}
-                </code>
-              </p>
-              <button onClick={() => tool(httpAction)}>GET · {title}</button>
-              {http && (
-                <p>
-                  {edition
-                    ? `200 OK · выпуск ${edition} · ${time}`
-                    : "Узел недоступен"}
-                </p>
-              )}
-              {(dns || http) && (
-                <details>
-                  <summary>Команды и полный ответ</summary>
-                  {dns && <pre>{dns}</pre>}
-                  {http && <pre>{http}</pre>}
-                </details>
-              )}
-            </section>
-          );
-        })}
-      </div>
-      <section className="sf-board" aria-label="Предпросмотр северного табло">
-        <small>Северное табло · выпуск {issue?.number ?? "—"}</small>
-        <b>{issue?.text ?? "Связь с источником потеряна"}</b>
-        {s.manual && <p>Ручная подмена действует до обновления.</p>}
-        <button onClick={() => tool("httpNorth")}>Обновить из источника</button>
-        {s.manualReverted && !s.fixed && issue?.number === 214 && (
-          <p>После обновления вернулся выпуск 214.</p>
-        )}
-      </section>
-      <details className="sf-editor">
-        <summary>Ящик инструментов</summary>
-        <div className="sf-desk-tools">
-          {tools.map(([id, label]) => (
-            <button key={id} onClick={() => tool(id)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        {!s.fixed && (
-          <details className="sf-editor">
-            <summary>Редактор северной панели</summary>
-            <label htmlFor="sf-hosts">/etc/hosts</label>
-            <textarea
-              id="sf-hosts"
-              spellCheck={false}
-              rows={5}
-              maxLength={2000}
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-            />
-            <div className="sf-row">
-              <button onClick={() => tool("apply", draft)}>
-                Сохранить /etc/hosts
-              </button>
-              <button onClick={() => tool("manual")}>
-                Поставить актуальный текст вручную
-              </button>
-            </div>
-            {s.manual && (
-              <p>
-                Панель временно показывает верный текст. Запросите её источник
-                снова, чтобы увидеть результат следующего обновления.
-              </p>
-            )}
+      <h3>{task.title}</h3>
+      <p>{task.why}</p>
+      <Mentor key={"mentor-" + stage} s={s} />
+      {task.command && terminal}
+      {stage === "edit" && (
+        <section className="sf-editor sf-open-editor">
+          <label htmlFor="sf-hosts">Файл северной панели · /etc/hosts</label>
+          <textarea
+            id="sf-hosts"
+            spellCheck={false}
+            rows={6}
+            maxLength={2000}
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <button
+            className="sf-main-button"
+            onClick={() => void tool("apply", draft)}
+          >
+            Сохранить /etc/hosts
+          </button>
+          <details>
+            <summary>Свериться с ведомостью смены</summary>
+            <pre>{dutySheet}</pre>
+            <p>Записи для локальных служб</p>
+            <pre>{otherHosts}</pre>
           </details>
-        )}
-      </details>
-      <pre
-        className="sf-terminal"
-        aria-label="Вывод пульта"
-        tabIndex={0}
-        role="status"
-      >
-        {s.output || "Выбери действие на одном из каналов."}
-      </pre>
-      {!s.fixed && s.evidence.httpNorth && s.evidence.httpEast && (
+        </section>
+      )}
+      {stage === "cause" && (
         <fieldset className="sf-reason">
           <legend>Причина расхождения</legend>
           {hypotheses.map(([value, label]) => (
@@ -161,21 +216,82 @@ export function Desk({
               {label}
             </label>
           ))}
+          {s.hypothesis && s.hypothesis !== "override" && (
+            <p>
+              Эта версия не объясняет два разных адреса. Посмотри, что
+              определяло адрес Севера до правки.
+            </p>
+          )}
         </fieldset>
       )}
-      <button className="sf-main-button" onClick={() => tool("verify")}>
-        Проверить состояние обеих панелей
-      </button>
-      {s.fixed && (
-        <section aria-label="До и после ремонта">
-          <p>До · Север 214 · Восток 218</p>
-          <p>После · Север 218 · Восток 218</p>
-          <p className="sf-success">
-            Ремонт подтверждён. Выйди к северному табло или киоску и посмотри,
-            как изменился переход.
-          </p>
-        </section>
+      {stage === "verify" && (
+        <button className="sf-main-button" onClick={() => void tool("verify")}>
+          Проверить состояние обеих панелей
+        </button>
       )}
+      {s.output || localOutput ? (
+        <pre className="sf-terminal" aria-label="Вывод пульта" role="status">
+          {localOutput || s.output}
+        </pre>
+      ) : null}
+      {s.fixed && (
+        <p className="sf-success">
+          Ремонт подтверждён: до ремонта Север получал 214, после проверки обе
+          панели получают 218.
+        </p>
+      )}
+      {(s.evidence.dnsNorth || s.evidence.dnsEast) && (
+        <div className="sf-channels" aria-label="Последние наблюдения">
+          {(["north", "east"] as const).map((panel) => {
+            const dns =
+              s.channels?.[panel]?.dns ??
+              s.evidence[panel === "north" ? "dnsNorth" : "dnsEast"];
+            const http =
+              s.channels?.[panel]?.http ??
+              s.evidence[panel === "north" ? "httpNorth" : "httpEast"];
+            return (
+              <section className="sf-channel" key={panel}>
+                <h3>{panel === "north" ? "Север" : "Восток"}</h3>
+                <code>
+                  {dns?.split("\n")[1]?.split(/\s/)[0] || "Адрес не проверен"}
+                </code>
+                <p>
+                  {http
+                    ? "Выпуск " +
+                      (http.match(/X-Edition: (\d+)/)?.[1] ?? "не получен")
+                    : "Документ не запрошен"}
+                </p>
+              </section>
+            );
+          })}
+        </div>
+      )}
+      <details className="sf-editor">
+        <summary>Дополнительные инструменты</summary>
+        {!task.command && terminal}
+        <div className="sf-row">
+          <button onClick={() => void tool("roster")}>Ведомость</button>
+          <button onClick={() => void tool("noCache")}>
+            Повторить запрос к прежнему адресу без кэша
+          </button>
+        </div>
+        <section className="sf-board">
+          <small>Северное табло · выпуск {issue?.number ?? "—"}</small>
+          <p>{issue?.text}</p>
+          {!s.fixed && (
+            <button onClick={() => void tool("manual")}>
+              Поставить актуальный текст вручную
+            </button>
+          )}
+          <button onClick={() => void tool("httpNorth")}>
+            Обновить из источника
+          </button>
+          {s.manual && <p>Ручная подмена действует до обновления.</p>}
+          {s.manualReverted && !s.fixed && issue?.number === 214 && (
+            <p>После обновления вернулся выпуск 214.</p>
+          )}
+        </section>
+      </details>
     </div>
   );
 }
