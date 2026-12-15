@@ -147,7 +147,7 @@ test("Профиль → разбор DNS → практика → экзаме�
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => { Math.random = () => 0.999; });
-  await page.goto("/");
+  await page.goto("/#home");
   await page.getByRole("button", { name: "Начать занятие" }).click();
   await page.getByLabel("Позывной").fill("Атлас");
   await page.getByRole("button", { name: "Сохранить" }).click();
@@ -200,7 +200,7 @@ for (const [width, height] of [
 ])
   test("Экран " + width, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
-    await page.goto("/");
+    await page.goto("/#home");
     await expect(page.getByAltText("Белая маска кицунэ")).toBeVisible();
     await page.screenshot({
       path: info.outputPath("dashboard.png"),
@@ -230,7 +230,7 @@ test("Предпросмотр рамок и экспорт заработанн
   await page.goto("/#character");
   const mask = page.getByRole("img", { name: "Белая маска кицунэ" });
   await expect(mask).toBeVisible();
-  await expect(mask).toHaveJSProperty("naturalWidth", 1120);
+  await expect(mask).toHaveJSProperty("naturalWidth", 660);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: width < 500 ? 844 : 900 });
     await page.getByRole("article", { name: "Коллекционная карточка" }).screenshot({ path: info.outputPath(`kitsune-card-${width}.png`) });
@@ -290,7 +290,7 @@ for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [390, 844
   test(`Разбор DNS на экране ${width}`, async ({ page }, info) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
+    await page.goto("/#home");
     await page.getByRole("button", { name: "Начать занятие" }).click();
     await page.getByLabel("Позывной").fill("Атлас");
     await page.getByRole("button", { name: "Сохранить" }).click();

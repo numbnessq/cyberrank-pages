@@ -158,7 +158,7 @@ function Atlas({ p, start, target }: { p: Profile; start: (l: Lesson) => void; t
             ? id
             : title(id, topics),
         track: t,
-        color: colors[t] || "#dba973",
+        color: colors[t] || "#9b3753",
         state: state(id),
         detail,
         active: sel === id,
@@ -319,10 +319,10 @@ function Atlas({ p, start, target }: { p: Profile; start: (l: Lesson) => void; t
             }}
             proOptions={{ hideAttribution: false }}
           >
-            <Background gap={24} color="#45413c" />
+            <Background gap={24} color="#dbbcc3" />
             <MiniMap
               style={{ width: 128, height: 84 }}
-              maskColor="#10141666"
+              maskColor="#f6e1e480"
               pannable
               zoomable
               ariaLabel="Мини-карта"

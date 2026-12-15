@@ -184,7 +184,7 @@ for (const [w, h] of [
   });
 
 test("Первый запуск диагностики и отрицательный ответ", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/#home");
   await page.getByRole("link", { name: /Пройти входной тест/ }).click();
   await page
     .getByRole("button", { name: "Проверить только: Как работает DNS" })
@@ -280,7 +280,7 @@ test("Повреждённое старое сохранение восстан�
   await page.addInitScript(() =>
     localStorage.setItem("cyberrank.profile.v1", "{"),
   );
-  await page.goto("/");
+  await page.goto("/#home");
   await expect(
     page.getByRole("heading", { name: "Восстановление профиля" }),
   ).toBeVisible();

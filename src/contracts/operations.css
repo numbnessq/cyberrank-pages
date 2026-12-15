@@ -1,13 +1,13 @@
 .ops {
-  --edge: #42505b;
+  --edge: #e1d3d5;
   max-width: 1080px;
   margin: auto;
-  color: #e3e7e9;
+  color: var(--text);
 }
 .ops header {
   padding: 1.75rem 1.5rem;
-  border-left: 3px solid #dcb486;
-  background: linear-gradient(110deg, #30383f, #1a2025);
+  border-left: 3px solid #bf8291;
+  background: linear-gradient(110deg, #f1dce1, var(--panel));
   margin: 1rem 0;
 }
 .ops small,
@@ -16,7 +16,7 @@
   font-family: ui-monospace, monospace;
 }
 .ops small {
-  color: #d8b28a;
+  color: var(--amber);
 }
 .dispatch {
   display: block;
@@ -27,14 +27,14 @@
 }
 .dispatch:hover,
 .dispatch:focus-visible {
-  background: #293138;
+  background: var(--blush);
 }
 .dispatch h2,
 .ops header h1 {
   margin: 0.4rem 0;
 }
 .dispatch strong {
-  color: #efc492;
+  color: var(--amber);
 }
 .ops-grid {
   display: grid;
@@ -45,7 +45,7 @@
 .ops details {
   padding: 1.15rem;
   border: 1px solid var(--edge);
-  background: #21272c;
+  background: var(--panel);
   border-radius: 6px;
 }
 .ops button,
@@ -57,8 +57,8 @@
   display: block;
   width: 100%;
   margin: 0.5rem 0;
-  background: #15191c;
-  color: #f1f1ef;
+  background: var(--base);
+  color: var(--text);
   padding: 0.65rem;
 }
 .ops textarea {
@@ -69,9 +69,9 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   min-height: 5rem;
-  background: #111719;
+  background: var(--base);
   padding: 1rem;
-  color: #cadddf;
+  color: #345e72;
 }
 .ops fieldset {
   margin: 1rem 0;
@@ -98,12 +98,12 @@
 }
 
 [data-finish="cobalt"] .ops pre {
-  background: #12243a;
-  color: #c1deff;
-  border-left: 3px solid #78a7de;
+  background: var(--panel);
+  color: #345e72;
+  border-left: 3px solid #bf8291;
 }
 [data-finish="amber"] .ops pre {
-  background: #241c12;
-  color: #f9d79c;
-  border-left: 3px solid #dbb26e;
+  background: var(--panel);
+  color: var(--amber);
+  border-left: 3px solid #bf8291;
 }

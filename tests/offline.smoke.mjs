@@ -39,6 +39,7 @@ try {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.reload();
+  await page.getByRole("link", { name: "Все разделы" }).click();
   await page.getByRole("heading", { name: "Центр подготовки" }).waitFor();
   assert.equal(await page.locator('meta[name="test-revision"]').getAttribute("content"), "1");
   await page.getByRole("link", { name: "Дерево навыков" }).click();

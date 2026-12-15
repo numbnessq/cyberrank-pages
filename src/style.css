@@ -2,13 +2,14 @@
   box-sizing: border-box;
 }
 :root {
-  color-scheme: dark;
-  --base: #151718;
-  --panel: #202326;
-  --line: #3e4346;
-  --text: #f2f0eb;
-  --soft: #bbc0c2;
-  --amber: #efb071;
+  color-scheme: light;
+  --blush: #fbf0f2;
+  --base: #fffdfb;
+  --panel: #ffffff;
+  --line: #e5d9db;
+  --text: #302725;
+  --soft: #665b60;
+  --amber: #a23855;
   font:
     16px/1.5 "Segoe UI",
     Arial,
@@ -18,7 +19,7 @@
 }
 body {
   margin: 0;
-  background: radial-gradient(ellipse at 75% 0%, #2e3031, transparent 60%);
+  background: radial-gradient(ellipse at 75% 0%, var(--blush), transparent 60%);
   min-height: 100vh;
 }
 header {
@@ -27,7 +28,7 @@ header {
   gap: 5vw;
   padding: 0 max(4vw, 20px);
   height: 70px;
-  background: #141617;
+  background: var(--base);
   border-bottom: 1px solid var(--line);
 }
 a {
@@ -85,26 +86,26 @@ select {
   font: inherit;
 }
 button {
-  background: #292c2e;
+  background: var(--blush);
   color: inherit;
-  border: 1px solid #515456;
+  border: 1px solid var(--line);
   border-radius: 4px;
   cursor: pointer;
   padding: 8px 13px;
   transition: background 0.16s;
 }
 button:hover:enabled {
-  background: #3a3b3a;
+  background: #f1dce1;
 }
 button:disabled {
   cursor: default;
-  color: #adb0af;
+  color: var(--soft);
 }
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 3px solid #88d6ed;
+  outline: 3px solid #345e72;
   outline-offset: 3px;
 }
 .user {
@@ -136,7 +137,7 @@ h1 {
 }
 .heading i {
   font: italic 800 35px/1 Arial;
-  color: #cd8f54;
+  color: var(--amber);
   letter-spacing: -4px;
 }
 .subtitle,
@@ -156,7 +157,7 @@ h1 {
 .panel,
 .branch,
 .reader {
-  background: linear-gradient(120deg, #25282b, #1b1e20);
+  background: linear-gradient(120deg, var(--blush), var(--panel));
   border: 1px solid var(--line);
   border-radius: 6px;
   padding: 20px;
@@ -167,11 +168,11 @@ h1 {
   font-weight: 650;
 }
 .label {
-  color: #dddcd8;
+  color: var(--text);
   margin-bottom: 15px;
 }
 .label svg {
-  color: #c3b5a7;
+  color: var(--amber);
 }
 .nextBody,
 .routeTitle {
@@ -191,15 +192,15 @@ h2 {
 }
 .primary,
 .primary:hover:enabled {
-  background: #edb276;
-  color: #21180e;
-  border-color: #ffc88e;
+  background: var(--amber);
+  color: #fff;
+  border-color: #bf8291;
   font-weight: 700;
   gap: 8px;
   justify-content: center;
 }
 .primary:hover:enabled {
-  background: #ffcc95;
+  background: #8b2846;
 }
 .stats {
   display: grid;
@@ -210,8 +211,8 @@ h2 {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #1b1e21;
-  border: 1px solid #363c40;
+  background: var(--panel);
+  border: 1px solid var(--line);
   border-radius: 4px;
   padding: 9px 12px;
 }
@@ -252,22 +253,22 @@ h2 {
   accent-color: var(--accent);
 }
 progress::-webkit-progress-bar {
-  background: #40464b;
+  background: #f1dce1;
 }
 progress::-webkit-progress-value {
   background: var(--accent);
 }
 .card {
   align-self: stretch;
-  border: 2px solid #aa815b;
+  border: 2px solid #bf8291;
   padding: 8px;
   background: linear-gradient(
     123deg,
-    #926e49,
-    #2f2823 13%,
-    #181a1a 50%,
-    #5d4633 90%,
-    #bc8e5d
+    #f1dce1,
+    var(--blush) 13%,
+    var(--base) 50%,
+    #f1dce1 90%,
+    #f1dce1
   );
   clip-path: polygon(
     15px 0,
@@ -286,12 +287,12 @@ progress::-webkit-progress-value {
 .cardFoot,
 .mini {
   padding: 9px 12px;
-  background: #2d2824;
-  border: 1px solid #785d46;
+  background: var(--blush);
+  border: 1px solid #bf8291;
 }
 .serial {
   font-size: 14px;
-  color: #f8d3a9;
+  color: var(--amber);
 }
 .serial span,
 .cardFoot span {
@@ -299,14 +300,14 @@ progress::-webkit-progress-value {
 }
 .serial span {
   font-size: 12px;
-  color: #dcc1a4;
+  color: var(--amber);
 }
 .cardBody {
   display: grid;
   grid-template-columns: 1.1fr 0.92fr;
   flex: 1;
   min-height: 225px;
-  background: #1a1a19;
+  background: var(--base);
 }
 .portrait {
   position: relative;
@@ -324,8 +325,8 @@ progress::-webkit-progress-value {
   position: absolute;
   bottom: 10px;
   left: 12px;
-  background: #29221df2;
-  border: 1px solid #d99c61;
+  background: var(--panel);
+  border: 1px solid #bf8291;
   min-width: 57px;
   text-align: center;
   padding: 3px 8px;
@@ -346,7 +347,7 @@ progress::-webkit-progress-value {
 }
 .identity button {
   background: transparent;
-  color: #f1c89e;
+  color: var(--amber);
   padding: 4px;
   border: 0;
   text-align: left;
@@ -357,7 +358,7 @@ progress::-webkit-progress-value {
   margin-right: 5px;
 }
 dl {
-  border-top: 1px solid #484039;
+  border-top: 1px solid var(--line);
   margin-top: 10px;
 }
 dt {
@@ -375,17 +376,17 @@ dd {
   justify-content: space-between;
 }
 .cardFoot b {
-  color: #f5c48f;
+  color: var(--amber);
   letter-spacing: 2px;
   text-transform: uppercase;
 }
 .mini {
   border-top: 0;
-  background: #211f1c;
-  color: #d2c5b9;
+  background: var(--panel);
+  color: var(--amber);
 }
 .mini b {
-  color: white;
+  color: var(--text);
 }
 .route {
   margin-top: 20px;
@@ -408,7 +409,7 @@ dd {
   color: var(--amber);
 }
 .stages button:disabled > svg {
-  color: #a2a8aa;
+  color: var(--soft);
 }
 .stages button > svg:last-child {
   margin-left: auto;
@@ -431,7 +432,7 @@ dd {
   border-left: 3px solid var(--amber);
   padding: 12px 20px;
   margin: 20px 0;
-  background: #17191a;
+  background: var(--base);
 }
 .options,
 .filters,
@@ -449,13 +450,13 @@ dd {
   margin: .75rem 0;
 }
 .danger-action {
-  color: #ffd2ca;
-  border-color: #b97367;
+  color: #a03c32;
+  border-color: #bf8291;
 }
 .danger-action:hover:not(:disabled) {
-  color: #fff0ec;
-  background: #472722;
-  border-color: #e7a195;
+  color: var(--amber);
+  background: var(--blush);
+  border-color: #bf8291;
 }
 .options {
   flex-direction: column;
@@ -474,8 +475,8 @@ dialog label {
 }
 input,
 select {
-  border: 1px solid #697074;
-  background: #17191b;
+  border: 1px solid #bf8291;
+  background: var(--base);
   border-radius: 4px;
   padding: 9px;
   color: var(--text);
@@ -498,12 +499,12 @@ dialog {
   max-width: min(92vw, 420px);
   padding: 24px;
   background: var(--panel);
-  border: 1px solid #71777a;
+  border: 1px solid #bf8291;
   border-radius: 8px;
   color: var(--text);
 }
 dialog::backdrop {
-  background: #000a;
+  background: #50273655;
 }
 dialog p {
   margin: 12px 0 18px;
@@ -516,7 +517,7 @@ dialog p {
 .warning,
 .notice {
   padding: 12px;
-  border: 1px solid #bb9365;
+  border: 1px solid #bf8291;
   margin-bottom: 15px;
 }
 @media (max-width: 980px) {

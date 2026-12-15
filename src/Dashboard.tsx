@@ -30,14 +30,14 @@ export function RadarChart({ p }: { p: Profile }) {
       }
     >
       {[20, 40, 60, 75].map((s) => (
-        <polygon key={s} points={ring(s)} fill="none" stroke="#535859" />
+        <polygon key={s} points={ring(s)} fill="none" stroke="#d5c2c6" />
       ))}
       {directions.map((t, i) => {
         const [x, y] = pt(i, 75),
           [lx, ly] = pt(i, 94);
         return (
           <g key={t}>
-            <line x1="110" y1="100" x2={x} y2={y} stroke="#474b49" />
+            <line x1="110" y1="100" x2={x} y2={y} stroke="#decbcf" />
             <text x={lx} y={ly + 4} fill={colors[t]} textAnchor="middle">
               {t}
             </text>
@@ -48,11 +48,11 @@ export function RadarChart({ p }: { p: Profile }) {
         points={directions
           .map((t, i) => pt(i, (75 * r.values[t]) / 99).join(","))
           .join(" ")}
-        fill="#cd9c6e88"
-        stroke="#efb071"
+        fill="#d36b8266"
+        stroke="#ae415c"
         strokeWidth="2"
       />
-      <circle cx="110" cy="100" r="2.5" fill="#efb071" />
+      <circle cx="110" cy="100" r="2.5" fill="#ae415c" />
     </svg>
   );
 }
@@ -150,9 +150,9 @@ export function Dashboard({
       <h1>Центр подготовки</h1>
       {!p.name && !p.orientation?.skipped && p.orientation?.run?.finishedAt === undefined &&
         <OrientationInvitation state={p.orientation} skip={skipOrientation} />}
-      <a className="primary action-link" href="#contracts">Дежурная смена · контракты</a>
       <nav className="training-shortcuts" aria-label="Быстрые задания">
         <a className="primary action-link" href="#academy/rooms">Открыть учебные комнаты</a>
+        <a className="action-link" href="#contracts">Дежурная смена · контракты</a>
         <a className="action-link" href="#daily">Ежедневный вызов</a>
         <a className="action-link" href="#policy-studio">Пульт доступа к архиву</a>
         <a className="action-link" href="#tree">Карта навыков</a>

@@ -9,8 +9,8 @@
   align-items: center;
   gap: 8px;
   padding-left: 12px;
-  background: #16191c;
-  border: 1px solid #555b60;
+  background: var(--base);
+  border: 1px solid #bf8291;
   border-radius: 4px;
 }
 .atlas-tools input {
@@ -24,8 +24,8 @@
   z-index: 8;
   left: 0;
   width: min(360px, 100%);
-  background: #202328;
-  border: 1px solid #615647;
+  background: var(--panel);
+  border: 1px solid var(--line);
   padding: 8px;
   max-height: 300px;
   overflow: auto;
@@ -38,8 +38,8 @@
 .atlas-shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(205px, 20%, 285px);
-  border: 1px solid #4c4a46;
-  background: #17191c;
+  border: 1px solid var(--line);
+  background: var(--base);
 }
 .atlas-canvas {
   position: relative;
@@ -48,17 +48,17 @@
     repeating-radial-gradient(
       circle at center,
       transparent 0 84px,
-      #906a411b 85px,
+      #cc6a8110 85px,
       transparent 86px
     ),
-    radial-gradient(ellipse at center, #282825, #111519 74%);
+    radial-gradient(ellipse at center, var(--blush), var(--base) 74%);
 }
 .map-corner {
   position: absolute;
   left: 14px;
   top: 12px;
   font-size: 12px;
-  color: #c7b59f;
+  color: var(--amber);
   pointer-events: none;
 }
 .react-flow__node-orb {
@@ -68,7 +68,7 @@
 .orb {
   position: relative;
   color: var(--orb);
-  background: #171c20;
+  background: var(--panel);
   border: 2px solid var(--orb);
   width: 33px;
   height: 33px;
@@ -94,8 +94,8 @@
   font-size: 17px;
   line-height: 1.12;
   white-space: nowrap;
-  color: #f4eee6;
-  background: #191c1fee;
+  color: var(--text);
+  background: var(--panel);
   padding: 3px 5px;
 }
 .orb.topic:not(.detail):not(.chosen) span {
@@ -106,7 +106,7 @@
   height: 64px;
   border-radius: 19px;
   transform: rotate(45deg);
-  background: #202426;
+  background: var(--panel);
 }
 .orb.track svg,
 .orb.track span {
@@ -123,8 +123,8 @@
   padding: 5px;
   border: 4px double var(--orb);
   box-shadow:
-    0 0 0 9px #211c17,
-    0 0 0 10px #81674e;
+    0 0 0 9px #7d39471c,
+    0 0 0 10px #7d39471c;
 }
 .orb.root img {
   width: 100%;
@@ -141,10 +141,10 @@
   outline-offset: 5px;
 }
 .orb.earned {
-  background: #25463d;
+  background: #e4f4ec;
 }
-.orb.topic.suggested-skip { color: #b6b5b0; border-color: #9c9b96; background: #272a2a; }
-.tree-optional { display: block; color: #b6b5b0; }
+.orb.topic.suggested-skip { color: var(--soft); border-color: #bf8291; background: var(--blush); }
+.tree-optional { display: block; color: var(--soft); }
 .orb.detail span {
   white-space: normal;
   width: 175px;
@@ -152,8 +152,8 @@
 }
 .inspector {
   padding: 24px 18px;
-  background: #202225;
-  border-left: 1px solid #514d47;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
   display: flex;
   align-items: flex-start;
   flex-direction: column;
@@ -165,10 +165,10 @@
 }
 .inspector p {
   font-size: 14px;
-  color: #c8c9c7;
+  color: var(--soft);
 }
 .map-legend {
-  border-top: 1px solid #494947;
+  border-top: 1px solid var(--line);
   margin-top: auto;
   padding-top: 16px;
   display: grid;
@@ -181,14 +181,14 @@
   align-items: center;
 }
 .react-flow__minimap {
-  background: #292c2e !important;
+  background: var(--blush) !important;
 }
 .react-flow__controls-button {
-  color: #222 !important;
-  background: #e2dad0 !important;
+  color: var(--soft) !important;
+  background: #f1dce1 !important;
 }
 .react-flow__attribution a {
-  color: #333;
+  color: var(--soft);
 }
 .atlas-tools select {
   max-width: 100%;
@@ -199,7 +199,7 @@
   }
   .inspector {
     border-left: 0;
-    border-top: 1px solid #514d47;
+    border-top: 1px solid var(--line);
   }
   .map-legend {
     display: flex;
@@ -249,12 +249,12 @@
   font:
     600 22px/1.1 "Segoe UI",
     sans-serif;
-  background: #171b1e;
+  background: var(--base);
   color: var(--orb);
 }
 .orb.topic.open {
-  background: #24414b;
-  border-color: #a8dfec;
+  background: #f1dce1;
+  border-color: #bf8291;
 }
 .orb.topic.open:not(.detail) span,
 .orb.topic:not(.detail):hover span,
@@ -268,16 +268,16 @@
   padding: 5px;
   width: 29px;
   height: 29px;
-  fill: #2b2927;
+  fill: var(--blush);
 }
 .atlas-canvas .react-flow__controls-button svg {
   width: 14px;
   height: 14px;
-  fill: #2b2927;
+  fill: var(--blush);
 }
 .atlas-canvas .react-flow__minimap {
-  border: 1px solid #564c40;
+  border: 1px solid var(--line);
 }
 .atlas-canvas .react-flow__controls {
-  border: 1px solid #665746;
+  border: 1px solid #bf8291;
 }

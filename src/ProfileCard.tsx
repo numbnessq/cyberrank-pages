@@ -1,3 +1,4 @@
+import {growth} from "./studio/progress";
 import { confirmedStorySkills, storyCompetencies } from "./secondFrequency/story";
 import { activeTitle, rank } from "./specialties";
 import { useRef, useState, type CSSProperties } from "react";
@@ -75,7 +76,7 @@ export function ProfileCard({
         aria-label="Коллекционная карточка"
       >
         <div className="plate">
-          <img src="./kitsune-mask.jpg" alt="Белая маска кицунэ" />
+          <img src="./pearl.webp" alt="Белая маска кицунэ" />
           <div className="overall">
             <small>OVR</small>
             <strong>{r.ovr}</strong>
@@ -138,7 +139,7 @@ export function ProfileCard({
                 {r.limit.retentionLeft > 0 && " тем с двумя успешными повторениями — " + r.limit.retentionLeft}.
               </p>
             ) : <p>{r.ovr === 99 ? "Достигнут максимум 99 OVR." : "Все пороги сняты. До максимума: " + (99 - r.ovr) + " OVR."}</p>}
-            <p>OVR отражает учебный прогресс в CyberRank.</p>
+            <p>Курс принёс {growth(p).xp} XP. После расчёта основной оценки уроки добавляют до 40% оставшегося пути к 99 OVR. Бонус растёт как квадратный корень из доли полученного опыта курса. Пороги сохраняются.</p>
           </details>
           <EvidenceSummary p={p} />
           <button onClick={download} disabled={preview}>

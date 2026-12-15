@@ -1,3 +1,4 @@
+import { validStudy, type Study } from "./studio/progress.ts";
 import { policyLabs } from "./policyLabs.ts";
 import { careerCases } from "./careers.ts";
 import { validActivity, type Attempt } from "./activity.ts";
@@ -20,6 +21,7 @@ import { validDecor, type Decor } from "./contracts/rewards.ts";
 import { validBroadcast, type Broadcast } from "./firstShift/story.ts";
 import { migrateStories, validStories, type Stories } from "./secondFrequency/story.ts";
 export type Profile = {
+  study?: Study;
   stories?: Stories;
   broadcast?: Broadcast;
   decor?: Decor;
@@ -67,6 +69,10 @@ export function decode(raw: string, catalog = appLessons): Profile {
   )
     throw Error("Формат профиля не поддерживается.");
   let checked: Profile = { ...fresh(), name: p.name.trim() };
+  if (p.study !== undefined) {
+    if (!validStudy(p.study)) throw Error("Некорректный прогресс курса.");
+    checked.study=p.study;
+  }
   if (p.stories !== undefined) {
     if (!validStories(p.stories)) throw Error("Некорректное сохранение «Второй частоты».");
     checked.stories = migrateStories(p.stories);

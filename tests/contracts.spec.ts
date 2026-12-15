@@ -7,7 +7,7 @@ test("Дежурный закрывает три контракта, возвр�
   page.on("console", (m) => {
     if (m.type() === "error") errors.push(m.text());
   });
-  await page.goto("/");
+  await page.goto("/#home");
   await page.getByRole("link", { name: /Дежурная смена · контракты/ }).click();
   for (const [index, title] of [
     "Потерянное соединение",

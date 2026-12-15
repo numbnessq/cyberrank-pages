@@ -18,7 +18,8 @@ import {
   Waypoints,
 } from "lucide-react";
 export const pages = [
-  ["home", "Центр подготовки", Compass],
+  ["studio", "Программа курса", Compass],
+  ["home", "Центр подготовки", Layers],
   ["contracts", "Контракты", Flag],
   ["character", "Мой персонаж", UserRound],
   ["tree", "Дерево навыков", Waypoints],
@@ -45,8 +46,8 @@ export function SideNav({ page }: { page: string }) {
       }
     >
       <div className="rail-head">
-        <a className="wordmark" href="#home" aria-label="CyberRank">
-          <Layers />
+        <a className="wordmark" href="#studio" aria-label="CyberRank">
+          <span className="sakura-symbol" aria-hidden="true">✿</span>
           <b>CyberRank</b>
         </a>
         <button

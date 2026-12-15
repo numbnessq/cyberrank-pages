@@ -2,7 +2,7 @@
   display: flex;
   min-height: 100vh;
   background:
-    radial-gradient(ellipse at 85% 0, #34302a55, transparent 50%), #161819;
+    radial-gradient(ellipse at 85% 0, #cc6a8110, transparent 50%), var(--base);
 }
 .rail {
   box-sizing: border-box;
@@ -13,8 +13,8 @@
   overflow-y: auto;
   flex: 0 0 216px;
   padding: 20px 10px;
-  background: #111416;
-  border-right: 1px solid #44413c;
+  background: var(--base);
+  border-right: 1px solid var(--line);
   z-index: 12;
 }
 .rail-head,
@@ -37,7 +37,7 @@
 }
 .wordmark svg,
 .rail-head button {
-  color: #dfae7b;
+  color: var(--amber);
 }
 .rail-head button {
   padding: 5px;
@@ -55,15 +55,15 @@
   padding: 8px 10px;
   font-size: 14px;
   border-radius: 0;
-  color: #c6c8c7;
+  color: var(--soft);
 }
 .rail nav a[aria-current] {
-  border-color: #dba36c;
-  background: #322921;
-  color: #f5c494;
+  border-color: #bf8291;
+  background: var(--blush);
+  color: var(--amber);
 }
 .rail nav a:hover {
-  background: #272725;
+  background: var(--panel);
 }
 .rail nav a:nth-child(4),
 .rail nav a:nth-child(9),
@@ -120,20 +120,20 @@
   background: linear-gradient(
     135deg,
     var(--metal),
-    #302e2e 12%,
+    var(--blush) 12%,
     var(--metal) 25%,
-    #504741 62%,
+    #f1dce1 62%,
     var(--metal)
   );
   padding: 5px;
-  color: #f7ede1;
+  color: var(--amber);
   max-width: 360px;
 }
 .plate {
   position: relative;
   height: clamp(220px, 18vw, 300px);
   overflow: hidden;
-  background: #151413;
+  background: var(--base);
   border: 1px solid var(--metal);
   isolation: isolate;
 }
@@ -148,8 +148,8 @@
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(90deg, #161311aa, transparent 44%),
-    linear-gradient(0deg, #181310, transparent 40%);
+    linear-gradient(90deg, var(--base), transparent 44%),
+    linear-gradient(0deg, var(--base), transparent 40%);
   pointer-events: none;
 }
 .overall,
@@ -161,7 +161,7 @@
 .overall {
   top: 12px;
   left: 13px;
-  color: #ffe5c9;
+  color: var(--amber);
   display: grid;
 }
 .overall strong {
@@ -177,8 +177,8 @@
 .rarity {
   top: 13px;
   right: 11px;
-  color: var(--metal);
-  background: #101010c7;
+  color: var(--amber);
+  background: var(--base);
   padding: 2px 6px;
 }
 .nameplate {
@@ -193,18 +193,18 @@
   overflow-wrap: anywhere;
 }
 .nameplate small {
-  color: #e4c6a8;
+  color: var(--amber);
 }
 .card-stats {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
-  background: #201f1e;
+  background: var(--panel);
   border-bottom: 1px solid var(--metal);
   padding: 9px 2px;
 }
 .card-stats div {
   text-align: center;
-  border-right: 1px solid #4a443e;
+  border-right: 1px solid var(--line);
 }
 .card-stats div:last-child {
   border: 0;
@@ -222,14 +222,14 @@
   font:
     11px Consolas,
     monospace;
-  color: #d9c09f;
+  color: var(--amber);
 }
 .collectible footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #282421;
-  color: var(--metal);
+  background: var(--panel);
+  color: var(--amber);
   padding: 5px 12px;
   font-family: Georgia, serif;
 }
@@ -258,15 +258,15 @@
 .card-link {
   display: block;
   padding: 7px 0;
-  color: #cfb395;
+  color: var(--amber);
   font-size: 13px;
 }
 .mission-stack {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  border-top: 1px solid #66513d;
-  border-bottom: 1px solid #494641;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
 }
 .mission {
   padding: 15px 0;
@@ -285,19 +285,19 @@
 }
 .mission p {
   max-width: 48ch;
-  color: #c0c4c6;
+  color: var(--soft);
 }
 .reward {
   display: block;
   font-size: 13px;
-  color: #e1ba8b;
+  color: var(--amber);
   margin: 13px 0;
 }
 .experience {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 7px;
-  border-top: 1px solid #444543;
+  border-top: 1px solid var(--line);
   margin: 7px 0 13px;
   padding-top: 12px;
 }
@@ -312,7 +312,7 @@
 }
 .experience progress::-webkit-progress-value,
 .coverage progress::-webkit-progress-value {
-  background: #d8a575;
+  background: #f1dce1;
 }
 .competencies {
   display: grid;
@@ -321,7 +321,7 @@
   gap: 24px;
   margin: 28px 0;
   padding: 20px 0;
-  border-block: 1px solid #474842;
+  border-block: 1px solid var(--line);
 }
 .radar {
   max-width: 220px;
@@ -358,17 +358,17 @@
   margin: 22px 0;
 }
 .ledger section {
-  border-top: 1px solid #514b44;
+  border-top: 1px solid var(--line);
   padding-top: 12px;
 }
 .ledger p,
 .coming p,
 .studio-controls p {
-  color: #c4c7c8;
+  color: var(--soft);
   margin: 8px 0;
 }
 .ledger li b {
-  color: #dfb17e;
+  color: var(--amber);
 }
 .ledger ol {
   padding-left: 22px;
@@ -394,8 +394,8 @@
   max-width: 780px;
   margin: 35px auto;
   padding: clamp(20px, 4vw, 50px);
-  background: #212221;
-  border: 1px solid #5c5042;
+  background: var(--panel);
+  border: 1px solid var(--line);
 }
 .result > svg,
 .coming small,
@@ -407,14 +407,14 @@
   grid-template-columns: repeat(3, 1fr);
   margin: 25px 0;
   padding: 16px 0;
-  border-block: 1px solid #554c42;
+  border-block: 1px solid var(--line);
 }
 .result-numbers b {
   display: block;
   font:
     500 clamp(24px, 3vw, 40px) Georgia,
     serif;
-  color: #f2be89;
+  color: var(--amber);
 }
 .result-numbers > div,
 .milestone {
@@ -427,10 +427,10 @@
   animation-delay: 0.24s;
 }
 .milestone {
-  border-left: 2px solid #c49769;
+  border-left: 2px solid #bf8291;
   padding: 7px 12px;
   margin: 8px 0;
-  color: #f5d4aa;
+  color: var(--amber);
   animation-delay: 0.3s;
 }
 .result .action-link {
@@ -455,7 +455,7 @@
   max-width: 320px;
 }
 .coming a {
-  color: #f1bd8b;
+  color: var(--amber);
 }
 @keyframes score-in {
   from {
@@ -495,7 +495,7 @@
     overflow: visible;
     width: 100%;
     border: 0;
-    border-bottom: 1px solid #433f39;
+    border-bottom: 1px solid var(--line);
   }
   .rail-head,
   .rail.compact .rail-head {
@@ -519,11 +519,11 @@
     top: 100%;
     left: 0;
     right: 0;
-    background: #141619;
+    background: var(--base);
     max-height: 76vh;
     overflow: auto;
     padding: 10px 15px;
-    border-bottom: 1px solid #53463a;
+    border-bottom: 1px solid var(--line);
   }
   .rail.compact nav span {
     display: inline;
@@ -593,14 +593,14 @@
   padding: 7px;
   background: linear-gradient(
     124deg,
-    #3c3937 1%,
+    #f1dce1 1%,
     var(--metal) 5%,
-    #2d2926 14%,
+    var(--blush) 14%,
     var(--metal) 29%,
-    #454442 30%,
-    #1c1c1e 72%,
+    #f1dce1 30%,
+    var(--panel) 72%,
     var(--metal) 85%,
-    #4b433d 97%
+    #f1dce1 97%
   );
 }
 .collectible:before,
@@ -611,7 +611,7 @@
   pointer-events: none;
   width: 26px;
   height: 26px;
-  border-color: var(--metal);
+  border-color: var(--amber);
   border-style: double;
 }
 .collectible:before {
@@ -650,11 +650,11 @@
   background: repeating-radial-gradient(
     circle at 100% 55%,
     transparent 0 17px,
-    #b18e6721 18px,
+    #cc6a8110 18px,
     transparent 19px
   );
   opacity: 0.8;
-  mask-image: linear-gradient(90deg, transparent, #000);
+  mask-image: linear-gradient(90deg, transparent, var(--soft));
 }
 .mission p {
   max-width: 78%;
@@ -668,7 +668,7 @@
 .assessment {
   max-width: 830px;
   margin: 0 auto;
-  border-top: 2px solid #b6895e;
+  border-top: 2px solid #bf8291;
   padding: 26px clamp(0px, 2vw, 32px);
 }
 .assessment-symbol {
@@ -678,7 +678,7 @@
   color: var(--amber);
   width: 48px;
   height: 48px;
-  border: 1px solid #78674e;
+  border: 1px solid #bf8291;
   border-radius: 50%;
 }
 .assessment h1 {
@@ -730,8 +730,8 @@
 }
 .archive-grid section,
 .review-round {
-  border-top: 1px solid #675442;
-  background: #202222;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
   padding: 20px;
 }
 .archive-grid svg {
@@ -764,8 +764,8 @@
   }
 }
 .practice-console {
-  background: #101619;
-  border: 1px solid #46545d;
+  background: var(--base);
+  border: 1px solid var(--line);
   padding: 16px;
 }
 .practice-console pre {
@@ -843,7 +843,7 @@
 }
 .score-breakdown summary {
   cursor: pointer;
-  color: #b7d9de;
+  color: #345e72;
 }
 .score-breakdown dl {
   display: grid;
@@ -863,10 +863,10 @@
   max-width: 720px;
   margin: 18px 0;
   padding: 14px;
-  background: #171d20;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 6px;
-  color: #b7d9de;
+  color: #345e72;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -875,7 +875,7 @@
 }
 .input-lab .primary:disabled {
   color: var(--soft);
-  background: #282c2e;
+  background: var(--blush);
   border-color: var(--line);
 }
 .lab-resources {
@@ -991,15 +991,15 @@
   align-items: start;
 }
 .career-card {
-  --team: #8cc7e2;
-  background: #202528;
+  --team: #426178;
+  background: var(--panel);
   padding: clamp(14px, 2.5vw, 25px);
   border-top: 3px solid var(--team);
   min-width: 0;
 }
 .career-card.red-team {
-  --team: #efa398;
-  background: #292222;
+  --team: #a23855;
+  background: var(--panel);
 }
 .career-card > svg,
 .career-card > small {
@@ -1090,8 +1090,8 @@
 }
 .attack-cell {
   border: 1px solid var(--line);
-  border-top: 2px solid #82b4bf;
-  background: #20272a;
+  border-top: 2px solid #bf8291;
+  background: var(--panel);
   padding: 12px;
   min-width: 0;
 }
@@ -1103,7 +1103,7 @@
   display: block;
 }
 .attack-cell summary small {
-  color: #a3cdd5;
+  color: #345e72;
 }
 .attack-cell summary span {
   font-size: 13px;
@@ -1121,4 +1121,42 @@
 .career-foundation h2 svg,
 .career-foundation .action-link svg {
   vertical-align: middle;
+}
+
+.shell {
+  background: linear-gradient(90deg, var(--base) 15%, transparent 85%),
+    linear-gradient(0deg,var(--base) calc(100% - 285px),transparent),
+    url('/sakura.webp') top right / max(90%,880px) auto no-repeat, var(--base);
+}
+.shell .rail { background:#fffbfa; border-color:var(--line); }
+.sakura-symbol {color:#cd617a;font:32px/1 Georgia,serif}
+.rail nav a {color:#493a40;border-left:3px solid transparent;transition:background .22s,color .22s}
+.rail nav a[aria-current] {background:linear-gradient(90deg,#fae5ea,#fff6f5);border-color:var(--amber);color:#902c48}
+.rail nav a:hover {background:var(--blush);color:var(--amber)}
+.rail nav a:nth-child(4),.rail nav a:nth-child(9),.rail nav a:nth-child(12){margin-top:0}
+.rail nav a:nth-child(5),.rail nav a:nth-child(10),.rail nav a:nth-child(13){margin-top:12px}
+.workspace :is(h1,h2),dialog h2 {font-family:Georgia,"Times New Roman",serif;color:var(--text)}
+.workspace h1 {text-wrap:balance}
+.shell :is(button,input,textarea,select,.action-link),dialog :is(button,input,select) {border-radius:8px;accent-color:var(--amber)}
+.shell :is(input,textarea,select),dialog input{color:var(--text);background-color:white;border-color:#cdb6bc}
+.shell :is(input,textarea)::placeholder{color:#79646a}
+.shell .primary, dialog .primary {background:var(--amber);color:white;border-color:var(--amber);padding:11px 18px}
+.shell .primary:hover,dialog .primary:hover {background:#882642;color:white}
+.shell :focus-visible,dialog :focus-visible {outline:3px solid #aa425e;outline-offset:3px}
+.shell .collectible {background:linear-gradient(135deg,#fff,var(--metal) 15%,#fff5ed 33%,#fff 74%,var(--metal));clip-path:none;border-radius:20px;box-shadow:0 12px 30px #60273814}
+.shell .collectible:before,.shell .collectible:after {display:none}
+.collectible .plate {border-radius:14px 14px 0 0}
+.collectible .plate:after {background:linear-gradient(90deg,#fffaf6ed,transparent 58%),linear-gradient(0deg,#fff9f5,transparent 40%)}
+.collectible .plate img {object-position:center}
+.collectible :is(.overall,.rarity,.nameplate,.nameplate h2,.card-stats,.card-stats b,footer){color:var(--text)}
+.collectible .rarity{background:#fffcf4ec;padding:3px 6px;border-radius:5px}
+.collectible :is(.card-stats,footer){background:#fffaf6}
+.collectible footer{border-radius:0 0 14px 14px}
+.shell .room-card,.shell .assessment,.shell .entry-mission,.shell .dispatch,.shell .room-intro {border-radius:14px}
+.shell .room-card{transition:box-shadow .25s,transform .25s}
+.shell .room-card:hover{box-shadow:0 8px 26px #66243812;transform:translateY(-2px)}
+.shell .ops header {height:auto}
+@media(prefers-reduced-motion:no-preference){
+ .workspace>h1,.workspace>.course-room,.workspace>.room-directory {animation:petal-entry .32s ease-out}
+ @keyframes petal-entry{from{opacity:.2;transform:translateY(6px)}}
 }

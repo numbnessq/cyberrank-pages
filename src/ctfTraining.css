@@ -10,7 +10,7 @@
 .ctf-selectors .case-field select { width: 100%; }
 .ctf-status {
   align-items: center;
-  border-block: 1px solid var(--border, #46484a);
+  border-block: 1px solid var(--border, var(--line));
   padding-block: 1rem;
   margin-block: 1rem;
 }
@@ -24,11 +24,11 @@
 }
 .ctf-task-list { display: grid; align-content: start; gap: .4rem; order: 0; }
 .ctf-task-list button { text-align: start; min-height: 2.75rem; }
-.ctf-task-list button[aria-pressed="true"] { border-color: var(--accent, #e6a970); }
+.ctf-task-list button[aria-pressed="true"] { border-color: var(--accent, #bf8291); }
 .ctf-task h2 { margin-block-start: 0; }
 .ctf-submit .case-field { flex: 1 1 14rem; margin: 0; }
 .ctf-submit button { min-height: 2.75rem; }
-.ctf-submit .primary:disabled { background: #282b2d; color: #b6b9ba; border-color: #56595c; }
+.ctf-submit .primary:disabled { background: var(--blush); color: var(--soft); border-color: #bf8291; }
 .ctf-feedback { min-height: 1.5em; margin-block: .4rem; }
 .ctf-workbench + p { margin-block-start: 1rem; }
 .ctf-page code, .ctf-page pre { overflow-wrap: anywhere; }

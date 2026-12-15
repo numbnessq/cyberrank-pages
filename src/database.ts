@@ -1,3 +1,4 @@
+import {legacyStudy} from "./studio/progress";
 import { decode, fresh } from "./model";
 import type { Library } from "./library";
 let connection: Promise<IDBDatabase> | undefined;
@@ -41,8 +42,12 @@ export async function transact(
           const legacy = localStorage.getItem("cyberrank.profile.v1");
           current = { profile: legacy ? decode(legacy) : fresh(), modules: [] };
         }
+        if (!current.progressResetId && !current.profile.study) {
+          const study = legacyStudy();
+          if (Object.keys(study).length) current={...current,profile:{...current.profile,study}};
+        }
         result = change ? change(current) : current;
-        if (!request.result || result !== current) store.put(result, "current");
+        if (result !== request.result) store.put(result, "current");
       } catch (e) {
         failure = e;
         tx.abort();

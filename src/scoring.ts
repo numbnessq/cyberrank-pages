@@ -1,3 +1,4 @@
+import { growth,adjusted } from "./studio/progress.ts";
 import { lessons, tracks, type Track } from "./course.ts";
 import { cases } from "./casework.ts";
 import { careerCases } from "./careers.ts";
@@ -97,7 +98,7 @@ function weighted(metrics: ReturnType<typeof coverage>) {
 export function ratings(p: Profile) {
   const metrics = coverage(p);
   const values = Object.fromEntries(
-    (Object.keys(tracks) as Track[]).map((track) => [track, weighted(coverage(p, track))]),
+    (Object.keys(tracks) as Track[]).map((track) => [track, adjusted(weighted(coverage(p, track)),growth(p,track).ratio)]),
   ) as Record<Track, number>;
   const limit = gates.map(({ cap, practice, retention }) => ({
     cap,
@@ -105,6 +106,7 @@ export function ratings(p: Profile) {
     retentionLeft: Math.max(0, Math.ceil(metrics.retention.total * retention / 100) - metrics.retention.done),
   })).find((gate) => gate.practiceLeft > 0 || gate.retentionLeft > 0);
   const closed = contracts.filter(c => p.campaign?.[c.id] && replay(c, p.campaign[c.id]).done);
-  const xp = (p.completed.length + closed.length) * 50;
-  return { values, ovr: Math.min(weighted(metrics), limit?.cap ?? 99), metrics, limit, xp, level: 1 + Math.floor(xp / 100) };
+  const study=growth(p);
+  const xp = (p.completed.length + closed.length) * 50 + study.xp;
+  return { values, ovr: Math.min(adjusted(weighted(metrics),study.ratio), limit?.cap ?? 99), metrics, limit, xp, level: 1 + Math.floor(xp / 100) };
 }

@@ -87,6 +87,7 @@ export function RoomView({ room, stage, detail, profile, launch }: {
     {stage === "theory" && topic ? <section className="room-reading">
       <a className="back" href={roomHref(room.id)}>← Темы комнаты</a>
       <h2>{topic.title}</h2>
+      <a className="primary action-link" href={"#learn/"+topic.id+"/1"}>Пройти интерактивный урок <ArrowRight/></a>
       <StudyGuide lesson={topic} />
       <ul className="room-sources">{lessonSources(topic).map(({ label, url }) => <li key={url}>
         <a href={url} target="_blank" rel="noopener noreferrer">{label}</a>

@@ -56,7 +56,7 @@
 .study-guide h3 {
   margin: 15px 0 4px;
   font-size: 1rem;
-  color: #b7d9de;
+  color: #345e72;
 }
 .study-pitfalls {
   margin: 5px 0 0;
@@ -67,14 +67,14 @@
 .study-figure {
   margin: 0;
   padding: clamp(14px, 2.5vw, 26px);
-  border: 1px solid #424e50;
+  border: 1px solid var(--line);
   border-radius: 8px;
-  background: #171d20;
+  background: var(--panel);
 }
 
 .study-figure figcaption {
   margin-bottom: 14px;
-  color: #b7d9de;
+  color: #345e72;
   font-weight: 650;
 }
 
@@ -95,9 +95,9 @@
   gap: 4px;
   min-width: 0;
   padding: 12px;
-  border: 1px solid #395259;
+  border: 1px solid var(--line);
   border-radius: 6px;
-  background: #202b30;
+  background: var(--blush);
 }
 
 .study-marker {
@@ -106,15 +106,15 @@
   width: 25px;
   height: 25px;
   margin-bottom: 4px;
-  border: 1px solid #527078;
+  border: 1px solid #bf8291;
   border-radius: 50%;
-  color: #bfe7eb;
+  color: #345e72;
   font-size: 0.78rem;
 }
 
 .study-detail {
   font-size: 0.88rem;
-  color: #d3dcdb;
+  color: var(--text);
   line-height: 1.45;
 }
 
@@ -123,7 +123,7 @@
   top: 50%;
   left: calc(100% + 6px);
   transform: translateY(-50%);
-  color: #92bcc4;
+  color: #345e72;
   line-height: 0;
 }
 
@@ -139,8 +139,8 @@
 .study-takeaway,
 .study-feedback {
   padding: 12px 15px;
-  border-left: 3px solid #95c7ce;
-  background: #1b292e;
+  border-left: 3px solid #bf8291;
+  background: var(--panel);
 }
 
 .study-takeaway {
@@ -150,7 +150,7 @@
 }
 
 .study-takeaway svg {
-  color: #a4d6db;
+  color: #345e72;
   width: 19px;
   flex-shrink: 0;
   margin-top: 4px;
@@ -174,7 +174,7 @@
 
 .study-error {
   border-color: var(--amber);
-  background: #32271f;
+  background: var(--blush);
 }
 
 .study-recap {
@@ -185,7 +185,7 @@
 
 .study-recap summary {
   cursor: pointer;
-  color: #bfe7eb;
+  color: #345e72;
 }
 
 .study-recap .study-guide,
@@ -216,7 +216,7 @@
 
 .study-subnet {
   margin-top: 18px;
-  color: #d3dcdb;
+  color: var(--text);
   font-size: 0.875rem;
 }
 
@@ -232,13 +232,13 @@
 .study-subnet li {
   padding: 8px 3px;
   text-align: center;
-  background: #202b30;
+  background: var(--blush);
   font-variant-numeric: tabular-nums;
 }
 
 .study-subnet .study-selected-block {
-  color: #181d21;
-  background: #a4d6db;
+  color: var(--soft);
+  background: #f1dce1;
 }
 
 .study-selected-block span {

@@ -19,7 +19,7 @@ export function ShareAchievement({ profile }: { profile: Profile }) {
       const { toPng } = await import("html-to-image");
       const link = document.createElement("a");
       link.download = "cyberrank-achievement.png";
-      link.href = await toPng(image.current, { pixelRatio: 2, backgroundColor: "#191b1d" });
+      link.href = await toPng(image.current, { pixelRatio: 2, backgroundColor: "#fffdfb" });
       link.click();
       setNotice("");
     } catch { setNotice("Не удалось создать изображение."); }

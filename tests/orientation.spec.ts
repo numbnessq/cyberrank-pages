@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { answerOrientation, beginOrientation, orientationBank } from "../src/orientation";
 
 test("Гость видит приглашение, может пропустить тест и вернуться из настроек", async ({ page }, info) => {
-  await page.goto("/");
+  await page.goto("/#home");
   const invite = page.getByRole("region", { name: "Узнаем, с чего начать" });
   await expect(invite).toBeVisible();
   for (const [width, height] of [[360, 800], [390, 844], [1280, 720], [1440, 900], [1920, 1080]]) {

@@ -1,3 +1,4 @@
+import { Studio } from "./studio/Studio";
 import { recordAction, restartOpenContract } from "./contracts/progress";
 import { equip } from "./contracts/rewards";
 import { Operations } from "./contracts/Operations";
@@ -89,7 +90,7 @@ export function App() {
   }, [library, progress]);
   const [error, setError] = useState(""),
     [result, setResult] = useState<(Outcome & { progressResetId?: string }) | null>(null),
-    [route, setPage] = useState(location.hash.slice(1) || "home"),
+    [route, setPage] = useState(location.hash.slice(1) || "studio"),
     [draft, setDraft] = useState(""),
     [pending, setPending] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
@@ -113,7 +114,7 @@ export function App() {
   const roomBack = roomPage && roomHref(roomPage.room.id, roomPage.stage);
   useEffect(() => {
     const change = () => {
-      setPage(location.hash.slice(1) || "home");
+      setPage(location.hash.slice(1) || "studio");
       window.scrollTo(0, 0);
     };
     let mounted = true;
@@ -266,6 +267,7 @@ export function App() {
   const routeLessons = pentestRoute.map((id) => core.find((lesson) => lesson.id === id)!);
   const routeNext = routeLessons.find((lesson) =>
     !p.completed.includes(lesson.id) && available(lesson.requires, p));
+  if (!error && (page === "studio" || page.startsWith("studio/") || page.startsWith("learn/"))) return library ? <Studio route={page} p={p} commit={async change => !!await save(change)} /> : null;
   return (
     <Catalog.Provider value={lessons}>
       <div className="shell">
