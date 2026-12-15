@@ -1,6 +1,6 @@
-/* global self, caches, fetch, Request, URL */
-const version = "5590a51887bd7bcb2b0d";
-const files = ["assets/AcademyRooms-Cijxm96L.css","assets/AcademyRooms-KZ8R5LuL.js","assets/CtfTraining-C272a_AW.css","assets/CtfTraining-aUiozTTN.js","assets/LessonView-CFm0FfdA.js","assets/LocalPractice-BbV4n5au.css","assets/LocalPractice-D0mQ0lX5.js","assets/Reference-D5UMs-JW.js","assets/SkillTree-D6uo32H5.css","assets/SkillTree-DSZYN3VZ.js","assets/StudyGuide-Cmfvh8sU.js","assets/StudyGuide-za6h7yEI.css","assets/ctf-reference-9puUVHQQ.js","assets/es-1mVSuzou.js","assets/index-ADd9tnfm.css","assets/index-DM9X9KDB.js","assets/jsx-runtime-DyZJNswf.js","assets/lessonSources-BRjFAW82.js","bash-practice/README.md","bash-practice/auth.tsv","bash-practice/check.sh","bash-practice/summarize.sh","bash-practice/tasks.sh","example-module.json","fox.jpg","icon-192.png","icon-512.png","index.html","kitsune-mask.jpg","labs/README.md","labs/access_pilot.py","labs/check.py","labs/fixtures.json","labs/http_lab.py","labs/student.py","manifest.webmanifest","pearl.webp","python-practice/README.txt","python-practice/events.jsonl","python-practice/report.py","python-practice/test_report.py","sakura.webp"];
+/* global self, caches, fetch, Request, Response, URL */
+const version = "7c1f75d18a0e27707d4f";
+const files = ["assets/AcademyRooms-Cijxm96L.css","assets/AcademyRooms-CsKcnFh4.js","assets/CtfTraining-C272a_AW.css","assets/CtfTraining-C5nYHgff.js","assets/LessonView-DNxrgX-d.js","assets/LocalPractice-BbV4n5au.css","assets/LocalPractice-BhRnO-kT.js","assets/Reference-Cf_DWP19.js","assets/SkillTree-CbiuyOeP.js","assets/SkillTree-D6uo32H5.css","assets/StudyGuide-C7ZiEjNQ.js","assets/StudyGuide-za6h7yEI.css","assets/ctf-reference-9puUVHQQ.js","assets/es-1mVSuzou.js","assets/index-BgR03da-.css","assets/index-DImqkFSh.js","assets/jsx-runtime-DyZJNswf.js","assets/lessonSources-kQbvB-MO.js","bash-practice/README.md","bash-practice/auth.tsv","bash-practice/check.sh","bash-practice/summarize.sh","bash-practice/tasks.sh","example-module.json","fox.jpg","icon-192.png","icon-512.png","index.html","kitsune-mask.jpg","labs/README.md","labs/access_pilot.py","labs/check.py","labs/fixtures.json","labs/http_lab.py","labs/student.py","manifest.webmanifest","pearl.webp","python-practice/README.txt","python-practice/events.jsonl","python-practice/report.py","python-practice/test_report.py","sakura.webp"];
 const scope = new URL(self.registration.scope);
 const prefix = "cyberrank-" + scope.pathname + "-";
 const name = prefix + version;
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   if (request.mode === "navigate") {
-    event.respondWith(caches.open(name).then(async (cache) => await cache.match(index) ?? fetch(request)));
+    event.respondWith(caches.open(name).then(async (cache) => fetch(request).then(response => response.ok ? response : cache.match(index).then(saved => saved ?? response)).catch(async () => (await cache.match(index)) ?? Response.error())));
     return;
   }
   if (urls.has(url.href) || url.pathname.startsWith(scope.pathname + "assets/")) {
