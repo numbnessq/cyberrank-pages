@@ -33,6 +33,7 @@ import {
 import { appLessons, lessons as core, type Lesson } from "./course";
 import { available, complete, confirmExam, fresh, type Profile } from "./model";
 import { SideNav, pages } from "./SideNav";
+const Game = lazy(() => import("./game/Game"));
 const SkillTree = lazy(() =>
   import("./SkillTree").then((m) => ({ default: m.SkillTree })),
 );
@@ -267,6 +268,12 @@ export function App() {
   const routeLessons = pentestRoute.map((id) => core.find((lesson) => lesson.id === id)!);
   const routeNext = routeLessons.find((lesson) =>
     !p.completed.includes(lesson.id) && available(lesson.requires, p));
+  if (page === "game")
+    return (
+      <Suspense fallback={<p>Загрузка игры…</p>}>
+        <Game />
+      </Suspense>
+    );
   if (!error && (page === "studio" || page.startsWith("studio/") || page.startsWith("learn/"))) return library ? <Studio route={page} p={p} commit={async change => !!await save(change)} /> : null;
   return (
     <Catalog.Provider value={lessons}>

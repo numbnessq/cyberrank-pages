@@ -517,3 +517,7 @@
     max-width: 100%;
   }
 }
+.cr .cr-top a.game-link,.garden-mast a.game-link{display:inline-flex;color:#982e4e;font:600 16px Georgia;white-space:nowrap;align-items:center;gap:7px}
+.game-link:before{content:"▷"}
+@media(max-width:1000px){.cr .cr-top .cr-tab{display:none}.cr .cr-top>div{gap:14px}.mast-score progress,.mast-score small{display:none}}
+@media(max-width:680px){.cr .cr-top>div,.garden-mast{flex-wrap:wrap;height:auto;min-height:62px;padding:12px 0;gap:12px}.cr .cr-top a.game-link,.garden-mast a.game-link{order:6;flex-basis:100%;padding:10px 0 0;border-top:1px solid #e8dadd}.cr .cr-top a[href="#home"]{display:flex}}

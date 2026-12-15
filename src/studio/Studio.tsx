@@ -221,6 +221,7 @@ export function Studio({ route, p, commit }: Props) {
               <a href="#home">Все разделы</a>
             </>
           )}
+          <a className="game-link" href="#game">Игра · Второй я</a>
           <a className="cr-level" href="#studio/player">
             <UserRound />
             Уровень {r.level}

@@ -94,7 +94,7 @@ button {
   padding: 8px 13px;
   transition: background 0.16s;
 }
-button:hover:enabled {
+button:hover:enabled:where(:not(.ii *)) {
   background: #f1dce1;
 }
 button:disabled {

@@ -76,6 +76,7 @@ export function SideNav({ page, p }: { page: string; p: Profile }) {
           <strong>Меню</strong>
           <ChevronDown size={15} />
         </button>
+        <a className="game-link" href="#game">Игра · Второй я</a>
         <a href="#studio/player" className="mast-score">
           <UserRound size={18} />
           Уровень {r.level}

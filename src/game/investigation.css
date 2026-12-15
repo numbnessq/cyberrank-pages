@@ -1,0 +1,312 @@
+.ii.ii-sink,
+.ii-frame .ii-sink {
+  background-image: url("/ii-sink.webp");
+}
+.ii.ii-lead,
+.ii-frame .ii-lead {
+  background-image: url("/ii-lead.webp");
+}
+.ii.ii-live,
+.ii-frame .ii-live {
+  background-image: url("/ii-live.webp");
+}
+.ii.ii-paw,
+.ii-frame .ii-paw {
+  background-image: url("/ii-paw.webp");
+}
+.ii.ii-pasha,
+.ii-frame .ii-pasha {
+  background-image: url("/ii-pasha.webp");
+}
+.ii.ii-snow,
+.ii-frame .ii-snow {
+  background-image: url("/ii-snow.webp");
+}
+.ii-case {
+  max-width: 980px;
+  align-self: center;
+  position: relative;
+}
+.ii-case .ii-apps {
+  display: grid;
+  align-content: center;
+  gap: 14px;
+  min-width: 0;
+}
+.ii-case .ii-chat {
+  align-content: center;
+}
+.ii-case article {
+  gap: 10px;
+  padding: 12px 0 0;
+}
+.ii-case article button {
+  padding: 10px 12px;
+  width: 100%;
+  text-align: left;
+  justify-content: start;
+}
+.ii-case :is(p, small, b, button) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.ii-case button[aria-pressed="true"],
+.ii-case button[aria-expanded="true"] {
+  color: var(--gold);
+  border-color: var(--gold);
+}
+.ii-case button.ii-go {
+  margin-top: 5px;
+}
+.ii-case label {
+  display: grid;
+  gap: 7px;
+}
+.ii-case input {
+  min-width: 0;
+  width: 100%;
+  accent-color: var(--gold);
+  padding: 11px;
+  background: #10202c;
+  color: white;
+  border: var(--edge);
+  border-radius: 8px;
+  font: inherit;
+}
+.ii-case input[type="range"] {
+  padding: 0;
+  cursor: pointer;
+  height: 25px;
+  margin: 0;
+}
+.ii-case .ii-note {
+  grid-column: 1/-1;
+  color: #ffddbb;
+  padding: 15px 24px;
+  border-top: var(--edge);
+  background: #462e24;
+}
+.ii-frame {
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 9px;
+  background: #050e17;
+  position: relative;
+}
+.ii-frame > div {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  transition: transform 0.35s ease;
+}
+.ii-wave {
+  margin-top: 5px;
+  position: relative;
+  height: 32px;
+  background: repeating-linear-gradient(90deg, #47616d 0 2px, #091924 2px 6px);
+  border-block: 6px solid #091924;
+}
+.ii-wave i {
+  position: absolute;
+  top: -6px;
+  bottom: -6px;
+  width: 4px;
+  background: var(--gold);
+  box-shadow: 0 0 10px #ff9837;
+}
+.ii-camera,
+.ii-credits {
+  align-self: end;
+  text-align: center;
+  padding: 20px;
+  animation: ii-in 0.65s ease;
+}
+.ii-camera button {
+  border-radius: 40px;
+  padding: 14px 28px;
+  background: #091621ee;
+}
+.ii-credits h2 {
+  font-size: clamp(54px, 7vw, 100px);
+  margin: 12px 0;
+}
+.ii-credits p {
+  margin-bottom: 20px;
+}
+.ii.ii-ending:before {
+  background: linear-gradient(transparent 25%, #05111fec);
+}
+.ii-scene {
+  width: min(790px, 100%);
+  align-self: end;
+  position: relative;
+}
+.ii-scene .ii-talk {
+  width: 100%;
+}
+.ii-scene .ii-prev {
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  z-index: 1;
+  font-size: 13px;
+  border: 0;
+  color: #e0e5eb;
+}
+.ii-scene .ii-talk b {
+  padding-right: 84px;
+  line-height: 1.35;
+}
+.ii-talk span {
+  white-space: pre-line;
+}
+.ii-talk small {
+  letter-spacing: 0.055em;
+  text-align: right;
+}
+@media (max-width: 850px) {
+  .ii-case {
+    display: flex;
+    flex-direction: column;
+  }
+  .ii-case .ii-chat {
+    order: -1;
+    gap: 10px;
+  }
+  .ii-case .ii-apps {
+    gap: 11px;
+  }
+  .ii-case .ii-chat h2 {
+    font-size: 26px;
+  }
+  .ii-sink {
+    background-position: 70% 50%;
+  }
+  .ii-case article button {
+    font-size: 14px;
+  }
+  .ii-case .ii-note {
+    position: sticky;
+    bottom: 0;
+  }
+  .ii-top small {
+    letter-spacing: 0.06em;
+  }
+}
+@media (max-width: 500px) {
+  .ii-scene .ii-prev {
+    top: 8px;
+    right: 6px;
+  }
+  .ii-top small {
+    font-size: 11px;
+  }
+  .ii.ii-lead,
+  .ii.ii-sink {
+    background-size: 100% auto;
+    background-position: center 25%;
+  }
+  .ii.ii-lead:before,
+  .ii.ii-sink:before {
+    background: linear-gradient(
+      #07131c,
+      transparent 23%,
+      transparent 42%,
+      #07131c 64%
+    );
+  }
+  .ii.ii-snow {
+    background-position: 44% 50%;
+  }
+}
+
+.ii.ii-gift,
+.ii-frame .ii-gift {
+  background-image: url("/ii-gift.webp");
+}
+.ii.ii-clip {
+  background-size: cover;
+  background-position: center 38%;
+}
+.ii.ii-clip:after {
+  content: "";
+  position: absolute;
+  inset: 57% 0 0;
+  background: linear-gradient(transparent, #07131c 23%);
+  z-index: -1;
+}
+.ii.ii-sound:before {
+  background: linear-gradient(
+    #04101ac9,
+    transparent 23%,
+    transparent 55%,
+    #05131fcc
+  );
+}
+.ii.ii-flashback {
+  background-size: auto 226%;
+  background-position: 45% 44%;
+}
+.ii-frame .ii-layer-note {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 8px 10px;
+  background: #05131cd9;
+  font: 500 13px/1.5 system-ui;
+  color: #fff4db;
+}
+.ii-case .ii-frame:has(.ii-layer-note) .ii-misha {
+  background-position: center 32%;
+}
+.ii.ii-story .ii-top small {
+  letter-spacing: 0.065em;
+}
+@media (max-width: 600px) {
+  .ii.ii-story {
+    padding-top: 122px;
+  }
+  .ii.ii-story .ii-top {
+    gap: 6px;
+  }
+  .ii.ii-story .ii-top small {
+    font-size: 11px;
+  }
+  .ii.ii-clip {
+    background-size: 168% auto;
+    background-position: 50% 32%;
+  }
+  .ii.ii-flashback {
+    background-size: auto 146%;
+  }
+  .ii.ii-snow {
+    background-position: 42% 50%;
+  }
+  .ii.ii-sink,
+  .ii.ii-lead {
+    background-size: auto 50dvh;
+    background-position: 50% 19%;
+  }
+  .ii.ii-sink {
+    background-size: 135% auto;
+    background-position: 50% 25%;
+  }
+  .ii.ii-sink:before,
+  .ii.ii-lead:before {
+    background: linear-gradient(
+      #07131c,
+      transparent 22%,
+      transparent 43%,
+      #07131c 66%
+    );
+  }
+  .ii.ii-sink.ii-clip {
+    background-size: 160% auto;
+  }
+}
+@media (max-height: 570px) {
+  .ii.ii-story {
+    align-items: start;
+    padding-top: 100px;
+  }
+}

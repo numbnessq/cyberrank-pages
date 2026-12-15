@@ -1,6 +1,6 @@
 // Bundle the local preview without module requests, so it opens over file://.
 import { build } from "vite";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, readdir } from "node:fs/promises";
 const result = await build({
   configFile: false,
   base: "./",
@@ -16,7 +16,10 @@ const result = await build({
 const output = result.output;
 const js = output.find((f) => f.type === "chunk").code;
 let css = output.find((f) => f.fileName.endsWith(".css")).source;
-for (const asset of ["sakura.webp", "pearl.webp"]) {
+const gameArt = (await readdir("public")).filter((name) =>
+  /^ii-[a-z]+\.webp$/.test(name),
+);
+for (const asset of ["sakura.webp", "pearl.webp", ...gameArt]) {
   const encoded = (await readFile("public/" + asset)).toString("base64");
   css = css.replaceAll("../" + asset, "data:image/webp;base64," + encoded);
 }
