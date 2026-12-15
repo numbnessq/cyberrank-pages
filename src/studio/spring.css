@@ -831,3 +831,9 @@
   background: #842e47;
   color: white;
 }
+.cr-lab > .cr-records p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 15px/1.6 ui-monospace, monospace;
+}
+.cr-lab > .cr-records .cr-photo { display: block; }

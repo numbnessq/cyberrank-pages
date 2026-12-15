@@ -76,12 +76,13 @@ export function SideNav({ page, p }: { page: string; p: Profile }) {
           <strong>Меню</strong>
           <ChevronDown size={15} />
         </button>
+        <a className="pentest-link" aria-current={page === "pentest" ? "page" : undefined} href="#pentest">Пентест</a>
         <a className="game-link" href="#game">Игра · Второй я</a>
         <a href="#studio/player" className="mast-score">
           <UserRound size={18} />
           Уровень {r.level}
           <progress value={r.xp % 100} max="100" />
-          <small>{r.xp % 100} / 100 XP</small>
+          <small>Прогресс · {r.xp % 100} / 100 XP</small>
         </a>
       </div>
       <nav

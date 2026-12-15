@@ -64,7 +64,7 @@ function Panel({
   );
 }
 function Internet({ step, pass }: Props) {
-  const [cut, setCut] = useState(step === 2),
+  const [cut, setCut] = useState(false),
     [pos, setPos] = useState(0);
   const end = cut ? 2 : 5;
   useEffect(() => {
@@ -79,38 +79,34 @@ function Internet({ step, pass }: Props) {
   return (
     <Panel
       log={
-        step === 2
-          ? "Wi-Fi подключён · Линия провайдера отключена"
-          : cut && pos === 2
-            ? "Пакет дошёл до роутера. Дальше нет связи с провайдером."
-            : [
-                "Браузер готов открыть atlas.test",
-                "Ноутбук отправляет запрос роутеру.",
-                "Роутер пересылает запрос к серверу.",
-                "Сервер отправляет ответ.",
-                "Роутер передаёт ответ ноутбуку.",
-                "Страница получена. Ответ вернулся через роутер.",
-              ][pos]
+        cut && pos === 2
+          ? "Пакет дошёл до роутера. Дальше нет связи с провайдером."
+          : [
+              "Браузер готов открыть atlas.test",
+              "Ноутбук отправляет запрос роутеру.",
+              "Роутер пересылает запрос к серверу.",
+              "Сервер отправляет ответ.",
+              "Роутер передаёт ответ ноутбуку.",
+              "Страница получена. Ответ вернулся через роутер.",
+            ][pos]
       }
       tools={
-        step !== 2 && (
-          <>
-            {step === 1 && (
-              <button
-                disabled={moving}
-                onClick={() => {
-                  setCut(!cut);
-                  setPos(0);
-                }}
-              >
-                {cut ? "Подключить" : "Отключить"} линию
-              </button>
-            )}
-            <button disabled={moving} onClick={() => setPos(1)}>
-              Открыть сайт <ArrowRight />
+        <>
+          {step === 1 && (
+            <button
+              disabled={moving}
+              onClick={() => {
+                setCut(!cut);
+                setPos(0);
+              }}
+            >
+              {cut ? "Подключить" : "Отключить"} линию
             </button>
-          </>
-        )
+          )}
+          <button disabled={moving} onClick={() => setPos(1)}>
+            Открыть сайт <ArrowRight />
+          </button>
+        </>
       }
     >
       <div className="cr-chain">
@@ -129,19 +125,17 @@ function Internet({ step, pass }: Props) {
 }
 function Subnet({ step, pass }: Props) {
   const [n, setN] = useState(step ? 154 : 75),
-    [small, setSmall] = useState(step === 2);
+    [small, setSmall] = useState(false);
   const block = Math.floor(n / 64),
     reserved = small ? [0, 63].includes(n % 64) : n === 0 || n === 255;
   return (
     <Panel
       log={
-        step === 2
-          ? "Источник 192.0.2.75/26 → получатель 192.0.2.154"
-          : reserved
-            ? "Граница блока. Выбери другой адрес для устройства."
-            : !small || block === 1
-              ? "Оба адреса в одной подсети. Шлюз не нужен."
-              : "Получатель в другом блоке. Ноутбук передаст пакет шлюзу."
+        reserved
+          ? "Граница блока. Выбери другой адрес для устройства."
+          : !small || block === 1
+            ? "Оба адреса в одной подсети. Шлюз не нужен."
+            : "Получатель в другом блоке. Ноутбук передаст пакет шлюзу."
       }
       tools={
         step === 1 && (
@@ -179,7 +173,6 @@ function Subnet({ step, pass }: Props) {
         max="255"
         value={n}
         aria-label="Последнее число адреса"
-        disabled={step === 2}
         onChange={(e) => {
           const v = Number(e.target.value);
           setN(v);
@@ -203,16 +196,6 @@ function Dns({ step, pass }: Props) {
   const [q, setQ] = useState(0),
     [later, setLater] = useState(false);
   const cached = step === 0 ? q > 0 : !later || q === 2;
-  if (step === 2)
-    return (
-      <Panel log="Сейчас 12:00:30 · Запись у владельца 192.0.2.90">
-        <div className="cr-records">
-          <p>12:00:00 · Твой резолвер получил .12 · TTL 60 с</p>
-          <p>12:00:15 · Смена адреса с .12 на .90</p>
-          <p>12:00:30 · Коллега получил .90</p>
-        </div>
-      </Panel>
-    );
   return (
     <Panel
       log={
@@ -276,16 +259,6 @@ function Tcp({ step, pass }: Props) {
           "Ответ дошёл. Осталось подтвердить его.",
           "Связь установлена со второй попытки.",
         ];
-  if (step === 2)
-    return (
-      <Panel log="Запись за 3 секунды · только со стороны клиента">
-        <div className="cr-records">
-          <p>00:00 · SYN → atlas.test</p>
-          <p>00:01 · SYN → atlas.test</p>
-          <p>00:03 · Конец записи</p>
-        </div>
-      </Panel>
-    );
   return (
     <Panel
       log={notes[i]}
@@ -332,86 +305,9 @@ function Tcp({ step, pass }: Props) {
     </Panel>
   );
 }
-function Repair({ pass }: Pick<Props, "pass">) {
-  const [path, setPath] = useState("/cover.jpg");
-  const [sent, setSent] = useState("/cover.jpg");
-  const ok = sent === "/images/cover.jpg";
-  const hint =
-    sent === "/cover.jpg"
-      ? "404 · В корне сайта файла нет. В какой папке он лежит?"
-      : !sent.startsWith("/")
-        ? "Начни путь от корня сайта со знака /."
-        : sent.startsWith("/images/")
-          ? "404 · Папка верная. Проверь имя и расширение файла."
-          : "404 · Сверь путь с деревом файлов. Между папкой и именем нужен знак /.";
-  return (
-    <Panel
-      log={
-        ok
-          ? "200 OK · Обложка загружена. Исправление пути решило проблему."
-          : hint
-      }
-    >
-      <div className="cr-browser">
-        <div>
-          <LockKeyhole /> https://atlas.test/guide
-        </div>
-        <section>
-          Путеводитель{" "}
-          {ok ? (
-            <span
-              className="cr-photo"
-              role="img"
-              aria-label="Обложка с закатом"
-            />
-          ) : (
-            <ImageOff />
-          )}
-        </section>
-      </div>
-      <div className="cr-records">
-        <p>
-          GET /guide <b>200 OK</b>
-        </p>
-        <p>
-          GET {sent} <strong>{ok ? "200 OK" : "404 Not Found"}</strong>
-        </p>
-      </div>
-      <div>
-        Файлы сайта
-        <pre>{`/
-├── guide
-└── images/
-    └── cover.jpg`}</pre>
-      </div>
-      <form
-        className="cr-fix"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setSent(path.trim());
-          if (path.trim() === "/images/cover.jpg") pass();
-        }}
-      >
-        <label>
-          Путь к обложке
-          <input
-            value={path}
-            disabled={ok}
-            spellCheck={false}
-            autoCapitalize="none"
-            maxLength={70}
-            onChange={(e) => setPath(e.target.value)}
-          />
-        </label>
-        <button disabled={ok}>Загрузить</button>
-      </form>
-    </Panel>
-  );
-}
 function Http({ step, pass }: Props) {
   const [secure, setSecure] = useState(false),
     [i, setI] = useState(step);
-  if (step === 2) return <Repair pass={pass} />;
   return (
     <Panel
       log={

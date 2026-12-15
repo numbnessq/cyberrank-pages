@@ -1,3 +1,4 @@
+import { installAlbum } from "./scripts/album-server.js";
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
@@ -13,7 +14,12 @@ async function staticFiles(root, folder = root) {
 export default {
   base: "./",
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
+  preview: { host: "127.0.0.1" },
   plugins: [{
+    name: "cyberrank-album",
+    configureServer: installAlbum,
+    configurePreviewServer: installAlbum,
+  }, {
     name: "cyberrank-offline",
     apply: "build",
     async closeBundle() {

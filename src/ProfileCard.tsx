@@ -30,7 +30,7 @@ function EvidenceSummary({ p }: { p: Profile }) {
       <div><dt>Зачёты по двум заданиям</dt><dd>{exams.length}</dd></div>
       <div><dt>В том числе с ручным вводом</dt><dd>{exams.filter((rounds) => rounds.some(({ question }) => question.input)).length}</dd></div>
       <div><dt>Темы, подтверждённые диагностикой</dt><dd>{catalog.filter(({ id }) => knowledgeCredit(p, id) === 0.5).length}</dd></div>
-      <div><dt>Зачтённые практикумы в браузере</dt><dd>{p.labBadges?.length ?? 0}</dd></div>
+      <div><dt>Подтверждённые практические навыки</dt><dd>{ratings(p).metrics.practice.done}</dd></div>
       {storySkills.length > 0 && <div><dt>Навыки «Второй частоты»</dt><dd>{storySkills.map(id => storyCompetencies[id]).join(" / ")}</dd></div>}
       <div><dt>Решённые задачи CTF</dt><dd>{distinct((task) => task.solvedAt !== undefined)}</dd></div>
       <div><dt>Задачи CTF с сохранённым разбором</dt><dd>{distinct((task) => !!task.writeup && Object.values(task.writeup).some((text) => text.trim()))}</dd></div>
@@ -139,7 +139,7 @@ export function ProfileCard({
                 {r.limit.retentionLeft > 0 && " тем с двумя успешными повторениями — " + r.limit.retentionLeft}.
               </p>
             ) : <p>{r.ovr === 99 ? "Достигнут максимум 99 OVR." : "Все пороги сняты. До максимума: " + (99 - r.ovr) + " OVR."}</p>}
-            <p>Курс принёс {growth(p).xp} XP. После расчёта основной оценки уроки добавляют до 40% оставшегося пути к 99 OVR. Бонус растёт как квадратный корень из доли полученного опыта курса. Пороги сохраняются.</p>
+            <p>Прогресс курса · {growth(p).xp} XP. Шаги курса и закрытие контрактов повышают уровень, но не OVR. В рейтинг идут зачёты, проверенная практика и успешные повторные проверки.</p>
           </details>
           <EvidenceSummary p={p} />
           <button onClick={download} disabled={preview}>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CyberRank · Мастерская</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/client.js"></script>
+  </head>
+  <body>
+    <header>
+      <div>
+        <b><span>✿</span> CyberRank</b><span>Практика · 127.0.0.1</span>
+      </div>
+    </header>
+    <main>
+      <nav aria-label="Задания">
+        <label>Выбери задание<select id="tasks"></select></label>
+        <div id="clock"></div>
+      </nav>
+      <div class="topline">
+        <small id="meta"></small><button id="reset">Новый вариант</button>
+      </div>
+      <dialog>
+        <p>
+          Заменить данные этой задачи и очистить её журнал? Скачай нужный отчёт
+          до сброса.
+        </p>
+        <button id="confirm">Сбросить</button>
+        <button id="cancel">Отмена</button>
+      </dialog>
+      <h1></h1>
+      <p id="mission"></p>
+      <p id="scope"></p>
+      <div id="extra"></div>
+      <div class="columns">
+        <section>
+          <h2>01 · Сравни ответы</h2>
+          <p>
+            Проведи штатную операцию и найди случай, когда правило нарушается.
+            Выбери обе записи в журнале.
+          </p>
+          <label>Учебная проба<select id="probe"></select></label>
+          <p id="preview"></p>
+          <button id="send" class="primary">Выполнить пробу</button>
+          <div class="help">
+            <div id="hints"></div>
+            <button id="hint"></button>
+          </div>
+          <h3>Журнал</h3>
+          <div id="log" aria-live="polite"></div>
+        </section>
+        <section>
+          <h2>02 · Объясни и исправь</h2>
+          <p>
+            В отчёт войдут выбранные запросы и ответы. Текст оцени
+            самостоятельно. Стенд проверяет доказательства и поведение.
+          </p>
+          <label
+            >Находка<textarea
+              id="finding"
+              rows="2"
+              maxlength="500"
+              placeholder="Где и что произошло?"
+            ></textarea>
+          </label>
+          <label
+            >Влияние<textarea
+              id="impact"
+              rows="2"
+              maxlength="500"
+              placeholder="Кого затрагивает ошибка и чем она опасна?"
+            ></textarea>
+          </label>
+          <h3>Исправление</h3>
+          <div id="policy"></div>
+          <button id="submit" class="primary">Применить и проверить</button>
+          <div id="result" aria-live="polite"></div>
+        </section>
+      </div>
+      <footer>
+        Данные хранятся в памяти до остановки стенда · максимум 60 минут. Баллы
+        за самостоятельность не влияют на OVR.
+      </footer>
+      <div role="alert" hidden></div>
+    </main>
+  </body>
+</html>

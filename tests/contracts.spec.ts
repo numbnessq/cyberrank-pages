@@ -74,11 +74,53 @@ test("Дежурный закрывает три контракта, возвр�
     ).toBeVisible();
     await page.getByRole("link", { name: "К следующим контрактам →" }).click();
   }
-  await expect(page.getByText(/3 \/ 3 закрыто/)).toContainText("150 XP");
+  await expect(page.getByText(/3 \/ 4 закрыто/)).toContainText("150 XP");
   await page.getByText("Оформление терминала", { exact: true }).click();
   await page.getByRole("button", { name: /Кобальтовый терминал/ }).click();
-  await expect(page.getByText(/3 \/ 3 закрыто/)).toContainText(
+  await expect(page.getByText(/3 \/ 4 закрыто/)).toContainText(
     "100 CyberCredits",
   );
   expect(errors).toEqual([]);
+});
+
+test("Альбом · запросы, доказательство, исправление и повторное открытие", async ({
+  page,
+}) => {
+  const calls: string[] = [];
+  page.on("response", (r) => {
+    if (r.url().includes("/__album/"))
+      calls.push(r.status() + ":" + new URL(r.url()).pathname);
+  });
+  await page.goto("/");
+  await page.locator(".pentest-link").click();
+  await page.reload();
+  await page.getByText("Контракт атакующего · Чужой альбом").click();
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  await button("Отправить запрос").click();
+  await button("Отметить нарушение").click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await page
+    .getByRole("combobox", { name: "Рисунок", exact: true })
+    .selectOption("1");
+  await button("Отправить запрос").click();
+  await button("Отметить нарушение").nth(1).click();
+  await expect(page.getByText(/Это IDOR/)).toBeVisible();
+  await page.reload();
+  await page.getByLabel("Кто может открыть рисунок?").selectOption("closed");
+  await button("Применить и проверить").click();
+  await expect(page.getByText("Проверка не пройдена")).toBeVisible();
+  await page.getByLabel("Кто может открыть рисунок?").selectOption("owner");
+  await button("Применить и проверить").click();
+  await expect(page.getByText("Контракт закрыт")).toBeVisible();
+  expect(calls).toEqual([
+    "200:/__album/read/00",
+    "200:/__album/read/01",
+    "200:/__album/check/closed",
+    "200:/__album/check/owner",
+  ]);
+  await page.reload();
+  await expect(page.getByText("Контракт закрыт")).toBeVisible();
+  await page.getByText("← Все контракты").click();
+  await expect(page.getByText(/1 \/ 4 закрыто/)).toContainText("50 XP");
 });

@@ -1,3 +1,4 @@
+import { albumPassed, changeAlbum, type AlbumAction } from "./album.ts";
 import { appendAttempt } from "../activity.ts";
 import type { Profile } from "../model.ts";
 import { contracts } from "./content.ts";
@@ -40,4 +41,13 @@ export function restartOpenContract(profile: Profile, id: string): Profile {
   const campaign = { ...profile.campaign };
   delete campaign[id];
   return { ...profile, campaign };
+}
+
+export function recordAlbum(profile: Profile, action: AlbumAction): Profile {
+  const album = changeAlbum(profile.album, action);
+  if (album === profile.album) return profile;
+  const updated = { ...profile, album };
+  return albumPassed(album)
+    ? appendAttempt(updated, "lab", "Чужой альбом · проверка доступа", true, 0)
+    : updated;
 }

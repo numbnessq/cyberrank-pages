@@ -1,3 +1,6 @@
+import { validWorkshop, type WorkshopLog } from "./workshop/results.ts";
+import { validAlbum, type Album } from "./contracts/album.ts";
+import { validRuns, type IntroRuns } from "./studio/challenge.ts";
 import { validStudy, type Study } from "./studio/progress.ts";
 import { policyLabs } from "./policyLabs.ts";
 import { careerCases } from "./careers.ts";
@@ -22,10 +25,13 @@ import { validBroadcast, type Broadcast } from "./firstShift/story.ts";
 import { migrateStories, validStories, type Stories } from "./secondFrequency/story.ts";
 export type Profile = {
   study?: Study;
+  introRuns?: IntroRuns;
+  workshop?: WorkshopLog;
   stories?: Stories;
   broadcast?: Broadcast;
   decor?: Decor;
   campaign?: Campaign;
+  album?: Album;
   version: 1;
   name: string;
   completed: string[];
@@ -69,6 +75,14 @@ export function decode(raw: string, catalog = appLessons): Profile {
   )
     throw Error("Формат профиля не поддерживается.");
   let checked: Profile = { ...fresh(), name: p.name.trim() };
+  if (p.workshop !== undefined) {
+    if (!validWorkshop(p.workshop)) throw Error("Некорректный журнал мастерской.");
+    checked.workshop = p.workshop;
+  }
+  if (p.introRuns !== undefined) {
+    if (!validRuns(p.introRuns)) throw Error("Некорректные попытки вводных уроков.");
+    checked.introRuns = p.introRuns;
+  }
   if (p.study !== undefined) {
     if (!validStudy(p.study)) throw Error("Некорректный прогресс курса.");
     checked.study=p.study;
@@ -80,6 +94,10 @@ export function decode(raw: string, catalog = appLessons): Profile {
   if (p.broadcast !== undefined) {
     if (!validBroadcast(p.broadcast)) throw Error("Некорректный эфирный лист.");
     checked.broadcast=p.broadcast;
+  }
+  if (p.album !== undefined) {
+    if (!validAlbum(p.album)) throw Error("Некорректный журнал альбома.");
+    checked.album = p.album;
   }
   if (p.campaign !== undefined) {
     if (!validCampaign(p.campaign)) throw Error("Некорректный архив контрактов.");

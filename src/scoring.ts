@@ -1,4 +1,5 @@
-import { growth,adjusted } from "./studio/progress.ts";
+import { albumPassed } from "./contracts/album.ts";
+import { growth } from "./studio/progress.ts";
 import { lessons, tracks, type Track } from "./course.ts";
 import { cases } from "./casework.ts";
 import { careerCases } from "./careers.ts";
@@ -44,6 +45,7 @@ const gates = [
 // A transfer check supplies alternate evidence for the same practice slot.
 function hasPractice(p: Profile, id: string) {
   if (p.labBadges?.includes(id)) return true;
+  if (id === "lab-access-policy" && albumPassed(p.album)) return true;
   if (!p.campaign) return false;
   const contract = contracts.find(c => c.assessment === id);
   const actions = contract && p.campaign?.[contract.id];
@@ -98,7 +100,7 @@ function weighted(metrics: ReturnType<typeof coverage>) {
 export function ratings(p: Profile) {
   const metrics = coverage(p);
   const values = Object.fromEntries(
-    (Object.keys(tracks) as Track[]).map((track) => [track, adjusted(weighted(coverage(p, track)),growth(p,track).ratio)]),
+    (Object.keys(tracks) as Track[]).map((track) => [track, weighted(coverage(p, track))]),
   ) as Record<Track, number>;
   const limit = gates.map(({ cap, practice, retention }) => ({
     cap,
@@ -106,7 +108,7 @@ export function ratings(p: Profile) {
     retentionLeft: Math.max(0, Math.ceil(metrics.retention.total * retention / 100) - metrics.retention.done),
   })).find((gate) => gate.practiceLeft > 0 || gate.retentionLeft > 0);
   const closed = contracts.filter(c => p.campaign?.[c.id] && replay(c, p.campaign[c.id]).done);
-  const study=growth(p);
-  const xp = (p.completed.length + closed.length) * 50 + study.xp;
-  return { values, ovr: Math.min(adjusted(weighted(metrics),study.ratio), limit?.cap ?? 99), metrics, limit, xp, level: 1 + Math.floor(xp / 100) };
+  const study = growth(p);
+  const xp = (p.completed.length + closed.length + Number(albumPassed(p.album))) * 50 + study.xp;
+  return { values, ovr: Math.min(weighted(metrics), limit?.cap ?? 99), metrics, limit, xp, level: 1 + Math.floor(xp / 100) };
 }

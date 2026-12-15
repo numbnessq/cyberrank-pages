@@ -1,9 +1,3 @@
-import { policyLabs } from "./policyLabs";
-import { careerCases } from "./careers";
-import { cases } from "./casework";
-import { inputLabs } from "./inputLabs";
-import { reviewLabs } from "./reviewLabs";
-import { linuxLabs } from "./linuxLab";
 import { useCatalog } from "./Catalog";
 import { ArrowRight, BookOpen, Flag } from "lucide-react";
 import { baseLessons as core, tracks, upcoming, type Lesson } from "./course";
@@ -59,10 +53,11 @@ export function RadarChart({ p }: { p: Profile }) {
 export function Records({ p }: { p: Profile }) {
   const lessons = useCatalog();
   const recent = p.activity || [];
+  const practice = ratings(p).metrics.practice;
   const history = recent.length
     ? recent
         .filter((a, i) => i === 0 || a.ovr !== recent[i - 1].ovr || a.ratingVersion !== recent[i - 1].ratingVersion)
-        .map((a) => ({ title: a.subject, ovr: a.ovr, historical: a.ratingVersion !== 3 }))
+        .map((a) => ({ title: a.subject, ovr: a.ovr, historical: a.ratingVersion !== 4 }))
     : p.completed.map((id, i) => ({
         title: lessons.find((l) => l.id === id)?.title,
         ovr: ratings({
@@ -70,6 +65,8 @@ export function Records({ p }: { p: Profile }) {
           completed: p.completed.slice(0, i + 1),
           reviews: undefined,
           labBadges: undefined,
+          campaign: undefined,
+          album: undefined,
         }).ovr,
           historical: false,
       }));
@@ -110,10 +107,9 @@ export function Records({ p }: { p: Profile }) {
           </b>
         </p>
         <p>
-          Лабораторий пройдено{" "}
+          Подтверждено практических навыков{" "}
           <b>
-            {p.labBadges?.length || 0} /{" "}
-            {linuxLabs.length + inputLabs.length + reviewLabs.length + cases.length + careerCases.length + policyLabs.length}
+            {practice.done} / {practice.total}
           </b>
         </p>
       </section>
@@ -173,7 +169,7 @@ export function Dashboard({
             {next ? (
               <>
                 <b className="reward">
-                  Награда · +
+                  Прогресс · +
                   {ratings({ ...p, completed: [...p.completed, next.id] }).xp -
                     r.xp}{" "}
                   XP
@@ -193,7 +189,7 @@ export function Dashboard({
           )}
           <section className="experience">
             <b>Уровень {r.level}</b>
-            <small>{r.xp % 100} / 100 XP</small>
+            <small>Прогресс · {r.xp % 100} / 100 XP</small>
             <progress
               value={r.xp % 100}
               max={100}

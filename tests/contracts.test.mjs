@@ -39,6 +39,8 @@ for (const [i, c] of contracts.entries())
     assert.deepEqual(decode(JSON.stringify(p)), p);
     assert.equal(replay(c, actions).done, true);
     assert.equal(ratings(p).xp, 50);
+    assert.equal(ratings(p).ovr, 0);
+    assert.deepEqual(ratings(p).values, ratings(fresh()).values);
     assert.deepEqual(replay(c, [...actions, ...actions]), replay(c, actions));
     assert.equal(replay(c, [...fixtures[i], ...close.slice(1)]).done, false);
   });
@@ -123,5 +125,48 @@ test("Повторная отправка контроля и сброс из у
   assert.equal(p.activity.length, 1);
   assert.equal(recordAction(p, c.id, actions.at(-1)), p);
   assert.equal(restartOpenContract(p, c.id), p);
+  assert.deepEqual(decode(JSON.stringify(p)), p);
+});
+
+test("Чужой альбом · две записи одного участника, исправление и проверка без двойного зачёта", async () => {
+  const { recordAlbum } = await import("../src/contracts/progress.ts");
+  const { checkRule } = await import("../src/contracts/album.ts");
+  let p = fresh();
+  const send = (kind, sample) => {
+    p = recordAlbum(p, { kind, sample });
+  };
+  const fix = (rule) => {
+    p = recordAlbum(p, { kind: "fix", rule });
+  };
+  send("read", "10");
+  send("read", "00");
+  send("mark", "10");
+  fix("owner");
+  assert.equal(p.album.finding, undefined);
+  assert.throws(() =>
+    decode(
+      JSON.stringify({
+        ...p,
+        album: { ...p.album, finding: "10", rule: "owner" },
+      }),
+    ),
+  );
+  send("read", "11");
+  send("mark", "10");
+  for (const rule of ["signed", "first", "closed"]) {
+    fix(rule);
+    assert.equal(ratings(p).xp, 0);
+    assert.equal(ratings(p).metrics.practice.done, 0);
+    assert.ok(checkRule(rule).some((row) => !row.passed));
+  }
+  fix("owner");
+  fix("owner");
+  assert.equal(ratings(p).xp, 50);
+  assert.equal(p.activity.length, 1);
+  assert.equal(ratings(p).metrics.practice.done, 1);
+  assert.equal(
+    ratings({ ...p, labBadges: ["lab-access-policy"] }).metrics.practice.done,
+    1,
+  );
   assert.deepEqual(decode(JSON.stringify(p)), p);
 });

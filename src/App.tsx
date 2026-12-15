@@ -1,5 +1,6 @@
+import { Workshop } from "./workshop/Workshop";
 import { Studio } from "./studio/Studio";
-import { recordAction, restartOpenContract } from "./contracts/progress";
+import { recordAlbum, recordAction, restartOpenContract } from "./contracts/progress";
 import { equip } from "./contracts/rewards";
 import { Operations } from "./contracts/Operations";
 import { AttackMatrix } from "./AttackMatrix";
@@ -74,7 +75,7 @@ const pentestRoute = [
 
 export function App() {
   const [library, setLibrary] = useState<Library | null>(null);
-  const [academySelection, setAcademyMode] = useState<"rooms" | "topics" | "pentest">("rooms");
+  const [academySelection, setAcademyMode] = useState<"rooms" | "topics">("rooms");
   const lessons = useMemo(
     () => [...appLessons, ...(library?.modules || [])],
     [library?.modules],
@@ -104,11 +105,15 @@ export function App() {
   const progressResetId = library?.progressResetId;
   const placementAfterEnrol = useRef<string[]>([]);
   const roomPage = resolveRoomPage(route);
-  const academyMode = route === "academy/rooms" ? "rooms" : academySelection;
+  const academyMode = route === "pentest" ? "pentest" : route === "academy/rooms" ? "rooms" : academySelection;
   const focusedAcademy = academyMode === "pentest";
-  function showAcademyMode(mode: typeof academySelection) {
+  function showAcademyMode(mode: typeof academySelection | "pentest") {
+    if (mode === "pentest") {
+      location.hash = "pentest";
+      return;
+    }
     setAcademyMode(mode);
-    if (route === "academy/rooms" && mode !== "rooms") location.hash = "academy";
+    if (route === "pentest" || route === "academy/rooms") location.hash = "academy";
   }
   const page = roomPage?.lab?.href ?? route;
   const roomLesson = roomPage?.detail && (roomPage.stage === "practice" || roomPage.stage === "exam") ? roomPage : undefined;
@@ -299,7 +304,9 @@ export function App() {
               <p>Открываем профиль…</p>
             )
           ) : page === "contracts" || page.startsWith("contracts/") ? (
-            <Operations reset={async id=>{await save(latest=>restartOpenContract(latest,id));}} decor={p.decor} equip={async id => {
+            <Operations album={p.album} onAlbum={async action => {
+              await save(latest => recordAlbum(latest, action));
+            }} reset={async id=>{await save(latest=>restartOpenContract(latest,id));}} decor={p.decor} equip={async id => {
               await save(latest => ({...latest, decor:equip(latest.campaign ?? {}, latest.decor, id)}));
             }} campaign={p.campaign ?? {}} id={page.split("/")[1]} act={async (id, action) => {
               await save(latest => recordAction(latest,id,action));
@@ -459,7 +466,7 @@ export function App() {
                 else location.hash = href;
               }} />
             </Suspense>
-          ) : page === "academy" || page === "academy/rooms" ? (
+          ) : page === "pentest" || page === "academy" || page === "academy/rooms" ? (
             <>
               <h1>Академия</h1>
               <div className="lab-switch" role="group" aria-label="Маршрут обучения">
@@ -476,6 +483,10 @@ export function App() {
                     <a className="action-link" href="#local-practice">локальные задания на Python</a>.
                   </p>
                   <a className="action-link" href="#route-exams">Входная диагностика маршрута</a>
+                  <p><a className="action-link" href="#contracts/album">Контракт атакующего · Чужой альбом</a></p>
+                  <Workshop log={p.workshop} save={async (id, result) => !!await save(latest => ({
+                    ...latest, workshop: { ...latest.workshop, [id]: result },
+                  }))} />
                   <p><a className="action-link" href={"#" + accessRoomId}>Комната 1. Чей это объект?</a>{" "}
                     {p.practiceJournal?.entries[accessRoomId] && <small>Пройдено</small>}</p>
                   {routeNext ? (

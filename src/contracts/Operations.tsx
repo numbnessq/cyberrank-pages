@@ -1,10 +1,12 @@
+import { AlbumDesk, type AlbumProps } from "./AlbumDesk";
+import { albumPassed } from "./album";
 import { useState } from "react";
 import { contracts, type Contract } from "./content";
 import { replay, review, type Campaign, type Action } from "./engine";
 import { finishes, balance, type Decor } from "./rewards";
 import "./operations.css";
 
-type Props = {
+type Props = AlbumProps & {
   reset: (id: string) => Promise<void>;
   decor?: Decor;
   equip: (id: string) => Promise<void>;
@@ -13,6 +15,8 @@ type Props = {
   act: (id: string, a: Action) => Promise<void>;
 };
 export function Operations(props: Props) {
+  if (props.id === "album") return <AlbumDesk album={props.album} onAlbum={props.onAlbum} />;
+  const albumDone = albumPassed(props.album);
   const c = contracts.find((item) => item.id === props.id);
   if (c)
     return (
@@ -29,21 +33,28 @@ export function Operations(props: Props) {
   const resolved = contracts.filter(
     (m) => replay(m, props.campaign[m.id]).done,
   );
+  const count = resolved.length + Number(albumDone);
   return (
     <section className="ops">
       <header>
         <small>Operations Center</small>
         <h1>Дежурная смена</h1>
-        <p>Три обращения ждут расследования. Выберите рабочее место смены.</p>
+        <p>Выберите роль и контракт. За закрытие начисляется прогресс. Для OVR нужна отдельная проверка навыка.</p>
       </header>
       <p>
-        {resolved.length} / {contracts.length} закрыто · {resolved.length * 50}{" "}
+        {count} / {contracts.length + 1} закрыто · Прогресс · {count * 50}{" "}
         XP · {balance(props.campaign, props.decor)} CyberCredits
       </p>
+      <a className="dispatch" href="#contracts/album">
+        <small>Атакующий · Контракт 01</small>
+        <h2>Чужой альбом</h2>
+        <p>Проверь, кто видит рисунки до выставки. Собери доказательства и исправь доступ.</p>
+        <strong>{albumDone ? "Открыть разбор" : props.album ? "Продолжить" : "Принять контракт"} →</strong>
+      </a>
       {contracts.map((m) => (
         <a className="dispatch" key={m.id} href={"#contracts/" + m.id}>
           <small>
-            {m.district} · Сложность {m.level}/3
+            Защитник · {m.district} · Сложность {m.level}/3
           </small>
           <h2>{m.title}</h2>
           <p>{m.dispatch}</p>
@@ -143,7 +154,7 @@ function Desk({
             </p>
             <a href={"#labs/" + c.assessment}>Контрольная практика Академии</a>
           </details>
-          <p>50 XP · {c.level * 20} CyberCredits</p>
+          <p>Прогресс · +50 XP · {c.level * 20} CyberCredits</p>
           <h3>Контроль на новых данных</h3>
           {s.confirmed ? (
             <p>Практический навык подтверждён. Результат учтён в профиле.</p>

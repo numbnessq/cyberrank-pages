@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { units } from "./content";
 import { experiments } from "./Experiments";
+import { challenge, firstRun, limit, updateRun, type Run } from "./challenge";
 import { advance } from "./progress";
 import { ratings, type Profile } from "../model";
 import { courseRooms } from "../courseRooms";
@@ -91,7 +92,7 @@ function RecordBook({ p }: { p: Profile }) {
         <div>
           <h1>{p.name || "Рекрут"}</h1>
           <p>
-            {r.xp} XP · Уровень {r.level} · {r.ovr} OVR
+            Прогресс · {r.xp} XP · Уровень {r.level}
           </p>
           <h2>
             {next
@@ -119,9 +120,8 @@ function RecordBook({ p }: { p: Profile }) {
         за задачу 20. За каждые 100 XP открывается новый уровень.
       </p>
       <p>
-        Уроки дают до 40% оставшегося пути от базового рейтинга к 99. Для роста
-        базового рейтинга сдавай экзамены, проходи практикумы и возвращайся к
-        повторениям.
+        XP за шаги и закрытые контракты повышают уровень. OVR и характеристики
+        зависят от зачётов, проверенной практики и успешных повторных проверок.
       </p>
       {r.limit && (
         <p>
@@ -161,20 +161,36 @@ export function Studio({ route, p, commit }: Props) {
     const t = setTimeout(() => setReward(""), 2900);
     return () => clearTimeout(t);
   }, [reward]);
-  async function save() {
-    if (lock.current || (scores[key] ?? 0) > step) return;
+  const run = p.introRuns?.[id] ?? firstRun;
+  async function apply(change: (p: Profile) => Profile) {
+    if (lock.current) return false;
     lock.current = true;
-    const after = ratings(advance(p, key, step + 1));
-    const ok = await commit((latest) => advance(latest, key, step + 1));
+    let accepted = false;
+    const ok = await commit((latest) => {
+      const updated = change(latest);
+      accepted = updated !== latest;
+      return updated;
+    });
     lock.current = false;
-    if (ok)
-      setReward(
-        "+" +
-          (after.xp - r.xp) +
-          " XP" +
-          (after.ovr > r.ovr ? "  ·  +" + (after.ovr - r.ovr) + " OVR" : "") +
-          (after.level > r.level ? "  ·  Уровень " + after.level : ""),
+    if (ok && accepted && (scores[key] ?? 0) === step) {
+      const after = ratings(change(p));
+      if (after.xp > r.xp)
+        setReward(
+          "Прогресс · +" +
+            (after.xp - r.xp) +
+            " XP" +
+            (after.level > r.level ? "  ·  Уровень " + after.level : ""),
+        );
+    }
+    return ok && accepted;
+  }
+  function save() {
+    if (!lesson && step === 1 && run.misses === limit)
+      return apply((latest) =>
+        updateRun(latest, id, run.variant, "experiment"),
       );
+    if ((scores[key] ?? 0) > step) return Promise.resolve(true);
+    return apply((latest) => advance(latest, key, step + 1));
   }
   const done = selected.topics.filter((t) => scores[t] === 3).length;
   const focus =
@@ -221,14 +237,19 @@ export function Studio({ route, p, commit }: Props) {
               <a href="#home">Все разделы</a>
             </>
           )}
-          <a className="game-link" href="#game">Игра · Второй я</a>
+          <a className="pentest-link" href="#pentest">
+            Пентест
+          </a>
+          <a className="game-link" href="#game">
+            Игра · Второй я
+          </a>
           <a className="cr-level" href="#studio/player">
             <UserRound />
             Уровень {r.level}
             <i>
               <span style={{ width: (r.xp % 100) + "%" }} />
             </i>
-            <small>{r.xp % 100} / 100 XP</small>
+            <small>Прогресс · {r.xp % 100} / 100 XP</small>
           </a>
         </div>
       </div>
@@ -248,6 +269,18 @@ export function Studio({ route, p, commit }: Props) {
             index={index}
             step={step}
             save={save}
+            run={run}
+            submit={(input) =>
+              apply((latest) =>
+                updateRun(
+                  latest,
+                  id,
+                  run.variant,
+                  input === undefined ? "retry" : "answer",
+                  input,
+                ),
+              )
+            }
             unlocked={scores[key] ?? 0}
           />
         )
@@ -342,7 +375,7 @@ export function Studio({ route, p, commit }: Props) {
                         ) : scores[t] ? (
                           "Шаг " + (scores[t] + 1) + " из 3"
                         ) : (
-                          "35 XP"
+                          "Прогресс · 35 XP"
                         )}
                       </span>
                       <ArrowRight />
@@ -362,16 +395,16 @@ export function Studio({ route, p, commit }: Props) {
                   <a href="#academy/rooms">Академия и экзамены →</a>
                 </div>
                 <details>
-                  <summary>Как растёт рейтинг</summary>
+                  <summary>Прогресс и рейтинг</summary>
                   <p>
                     Разбор даёт 5 XP, эксперимент ещё 10, задача ещё 20. За
-                    каждые 100 XP ты получаешь уровень. Повторять можно без
-                    ограничений, очки за шаг начисляются один раз.
+                    каждые 100 XP ты получаешь уровень. Очки за шаг начисляются
+                    один раз.
                   </p>
                   <p>
-                    Уроки повышают характеристику направления и общий рейтинг
-                    OVR. За экзамены, лаборатории и повторения рейтинг растёт
-                    дальше. Рамки открываются при 20, 40, 55, 75 и 90 OVR.
+                    XP не влияют на OVR. Для роста рейтинга нужны зачёты,
+                    проверенная практика и успешные повторные проверки. Рамки
+                    открываются при 20, 40, 55, 75 и 90 OVR.
                   </p>
                 </details>
               </div>
@@ -387,29 +420,39 @@ function Lesson({
   step,
   save,
   unlocked,
+  run,
+  submit,
 }: {
   index: number;
   step: number;
-  save: () => void;
+  save: () => Promise<boolean>;
+  run: Run;
+  submit: (input?: string) => Promise<boolean>;
   unlocked: number;
 }) {
   const [passed, setPassed] = useState(false),
-    [choice, setChoice] = useState(-1),
+    [input, setInput] = useState(""),
     [attempt, setAttempt] = useState(0);
   const unit = units[index],
     Experiment = experiments[index];
-  const [title, body, task] = unit.steps[step];
   const last = step === 2;
+  const question = challenge(unit.id, run.variant);
+  const [title, body, task] = last
+    ? [question.title, question.body, question.task]
+    : unit.steps[step];
+  const locked = run.misses === limit;
+  async function answer(value: string) {
+    if (passed || run.waiting) return;
+    setInput(value);
+    if (await submit(value)) setPassed(value.trim() === question.answer);
+  }
   const next = last
     ? index === units.length - 1
       ? "#studio"
       : link(index + 1, 0)
     : link(index, step + 1);
-  function pass() {
-    if (!passed) {
-      setPassed(true);
-      save();
-    }
+  async function pass() {
+    if (!passed && (await save())) setPassed(true);
   }
   if (step > unlocked)
     return (
@@ -452,35 +495,99 @@ function Lesson({
               </button>
             )}
           </div>
-          <Experiment step={step} pass={pass} key={attempt} />
+          {last ? (
+            <div className="cr-records">
+              {question.records.map((line) => (
+                <p key={line}>{line}</p>
+              ))}
+              {unit.id === "http" && passed && (
+                <span
+                  className="cr-photo"
+                  role="img"
+                  aria-label="Обложка с закатом"
+                />
+              )}
+            </div>
+          ) : (
+            <Experiment step={step} pass={pass} key={attempt} />
+          )}
         </div>
         <div className="cr-bottom">
-          {last && unit.choices.length > 0 && (
-            <div className="cr-options">
-              {unit.choices.map(([text], i) => (
-                <button
-                  key={i}
-                  disabled={passed}
-                  aria-pressed={i === choice}
-                  onClick={() => {
-                    setChoice(i);
-                    if (i === unit.answer) pass();
+          {last && (
+            <>
+              {!passed && (
+                <p>
+                  Осталось попыток · {limit - run.misses} из {limit}
+                </p>
+              )}
+              {question.choices.length ? (
+                <div className="cr-options">
+                  {question.choices.map((text) => (
+                    <button
+                      key={text}
+                      disabled={passed || run.waiting}
+                      aria-pressed={text === input}
+                      onClick={() => answer(text)}
+                    >
+                      {text}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <form
+                  className="cr-fix"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void answer(input);
                   }}
                 >
-                  {text}
-                </button>
-              ))}
-            </div>
+                  <label>
+                    Путь к обложке
+                    <input
+                      value={input}
+                      disabled={passed || run.waiting}
+                      spellCheck={false}
+                      autoCapitalize="none"
+                      maxLength={70}
+                      onChange={(e) => setInput(e.target.value)}
+                    />
+                  </label>
+                  <button disabled={passed || run.waiting || !input.trim()}>
+                    Загрузить
+                  </button>
+                </form>
+              )}
+              <div role="status">
+                {run.waiting && (
+                  <>
+                    <p className="cr-retry">Подсказка · {question.hint}</p>
+                    {locked ? (
+                      <p>
+                        Попытки закончились. Повтори эксперимент, чтобы открыть
+                        новую задачу.
+                      </p>
+                    ) : (
+                      <div className="cr-tools">
+                        <button
+                          onClick={async () => {
+                            if (await submit()) setInput("");
+                          }}
+                        >
+                          Новая попытка
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+                {passed && (
+                  <>
+                    <p className="cr-good">Верно. {question.reason}</p>
+                    <p>{unit.bridge}</p>
+                  </>
+                )}
+              </div>
+            </>
           )}
-          <div aria-live="polite">
-            {choice >= 0 && (
-              <p className={passed ? "cr-good" : "cr-retry"}>
-                {passed ? "Верно. " : "Попробуй ещё раз. "}
-                {unit.choices[choice][1]}
-              </p>
-            )}
-            {passed && last && <p>{unit.bridge}</p>}
-          </div>
           <div className="cr-foot">
             <a href={step ? link(index, step - 1) : "#studio"}>
               <ArrowLeft /> Назад
@@ -496,12 +603,12 @@ function Lesson({
                     : "К эксперименту"}
                 <ArrowRight />
               </a>
+            ) : last && locked ? (
+              <a className="cr-action" href={link(index, 1)}>
+                Повторить эксперимент <ArrowRight />
+              </a>
             ) : (
-              <span>
-                {last && unit.choices.length
-                  ? "Выбери ответ"
-                  : "Выполни действие в модели"}
-              </span>
+              !last && <span>Выполни действие в модели</span>
             )}
           </div>
         </div>

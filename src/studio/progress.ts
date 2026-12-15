@@ -32,7 +32,7 @@ export function legacyStudy() {
   return study;
 }
 export function advance(p: Profile, id: string, step: number) {
-  if (!journey.some((u) => u.id === id) || step !== (p.study?.[id] ?? 0) + 1)
+  if (step > 3 || !journey.some((u) => u.id === id) || step !== (p.study?.[id] ?? 0) + 1)
     return p;
   return { ...p, study: { ...p.study, [id]: step } };
 }
@@ -43,8 +43,4 @@ export function growth(p: Profile, track?: Track) {
     0,
   );
   return { xp, ratio: xp / (35 * topics.length) };
-}
-// Early lessons make a visible difference. The remaining distance shrinks as exam credit grows.
-export function adjusted(base: number, ratio: number) {
-  return Math.round(base + (99 - base) * 0.4 * Math.sqrt(ratio));
 }
