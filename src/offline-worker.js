@@ -1,4 +1,4 @@
-/* global self, caches, fetch, Request, URL */
+/* global self, caches, fetch, Request, Response, URL */
 const version = /* build id */ null;
 const files = /* precache */ [];
 const scope = new URL(self.registration.scope);
@@ -28,7 +28,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) return;
   if (request.mode === "navigate") {
-    event.respondWith(caches.open(name).then(async (cache) => await cache.match(index) ?? fetch(request)));
+    event.respondWith(caches.open(name).then(async (cache) => fetch(request).then(response => response.ok ? response : cache.match(index).then(saved => saved ?? response)).catch(async () => (await cache.match(index)) ?? Response.error())));
     return;
   }
   if (urls.has(url.href) || url.pathname.startsWith(scope.pathname + "assets/")) {

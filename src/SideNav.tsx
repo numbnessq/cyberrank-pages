@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import {
   Award,
   Book,
@@ -11,7 +11,7 @@ import {
   GraduationCap,
   Layers,
   Menu,
-  PanelLeftClose,
+  ChevronDown,
   Settings,
   ShieldCheck,
   UserRound,
@@ -36,52 +36,75 @@ export const pages = [
   ["import", "Импорт материалов", FileUp],
   ["settings", "Настройки", Settings],
 ] as const;
-export function SideNav({ page }: { page: string }) {
-  const [compact, setCompact] = useState(false),
-    [mobile, setMobile] = useState(false);
+import { ratings, type Profile } from "./model";
+export function SideNav({ page, p }: { page: string; p: Profile }) {
+  const [open, setOpen] = useState(false);
+  const selected = useRef<HTMLAnchorElement>(null);
+  const bar = useRef<HTMLElement>(null);
+  const r = ratings(p);
+  useEffect(() => {
+    const item = selected.current;
+    if (item && bar.current)
+      bar.current.scrollLeft =
+        item.offsetLeft - bar.current.clientWidth / 2 + item.clientWidth / 2;
+  }, [page, open]);
   return (
-    <aside
-      className={
-        "rail " + (compact ? "compact " : "") + (mobile ? "mobile-open" : "")
-      }
+    <div
+      className="garden-nav"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") setOpen(false);
+      }}
     >
-      <div className="rail-head">
+      <div className="garden-mast">
         <a className="wordmark" href="#studio" aria-label="CyberRank">
-          <span className="sakura-symbol" aria-hidden="true">✿</span>
-          <b>CyberRank</b>
+          <span className="sakura-symbol" aria-hidden="true">
+            ✿
+          </span>
+          CyberRank
+        </a>
+        <a href="#studio" className="mast-link">
+          Обучение
         </a>
         <button
-          className="desktop-toggle"
-          aria-label={compact ? "Развернуть меню" : "Свернуть меню"}
-          aria-expanded={!compact}
-          onClick={() => setCompact(!compact)}
+          className="browse"
+          aria-controls="sections"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
         >
-          <PanelLeftClose size={16} />
+          <Menu size={17} />
+          <span>Все разделы</span>
+          <strong>Меню</strong>
+          <ChevronDown size={15} />
         </button>
-        <button
-          className="mobile-toggle"
-          aria-label="Меню"
-          aria-expanded={mobile}
-          onClick={() => setMobile(!mobile)}
-        >
-          <Menu size={19} />
-        </button>
+        <a href="#studio/player" className="mast-score">
+          <UserRound size={18} />
+          Уровень {r.level}
+          <progress value={r.xp % 100} max="100" />
+          <small>{r.xp % 100} / 100 XP</small>
+        </a>
       </div>
-      <nav aria-label="Основная навигация">
-        {pages.map(([id, name, Icon]) => (
-          <a
-            key={id}
-            href={"#" + id}
-            aria-label={name}
-            title={name}
-            aria-current={page === id ? "page" : undefined}
-            onClick={() => setMobile(false)}
-          >
-            <Icon size={18} />
-            <span>{name}</span>
-          </a>
-        ))}
+      <nav
+        ref={bar}
+        id="sections"
+        className={open ? "expanded" : ""}
+        aria-label="Основная навигация"
+      >
+        {pages.map(([id, name, Icon]) => {
+          const active = page.split("/")[0] === id;
+          return (
+            <a
+              ref={active ? selected : null}
+              key={id}
+              href={"#" + id}
+              aria-current={active ? "page" : undefined}
+              onClick={() => setOpen(false)}
+            >
+              <Icon />
+              <span>{name}</span>
+            </a>
+          );
+        })}
       </nav>
-    </aside>
+    </div>
   );
 }

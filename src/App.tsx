@@ -271,8 +271,8 @@ export function App() {
   return (
     <Catalog.Provider value={lessons}>
       <div className="shell">
-        <SideNav page={roomPage || page === "academy/rooms" ? "academy" : page} />
-        <main className="workspace" key={page === "settings" ? "settings" : progressResetId ?? "workspace"}>
+        <SideNav p={p} page={roomPage || page === "academy/rooms" ? "academy" : page} />
+        <main data-view={page.split("/")[0]} className="workspace" key={page === "settings" ? "settings" : progressResetId ?? "workspace"}>
           {library && roomPage?.lab && <p><a className="back" href={roomBack}>← К лабораториям комнаты</a></p>}
           {error && (
             <p role="alert" className="warning">
@@ -582,7 +582,7 @@ export function App() {
             </>
           ) : page === "settings" ? (
             <>
-              <h1>Настройки</h1>
+              <h1>Настройки</h1><div className="preferences"><section><h2>Профиль</h2>
               <p className="subtitle">
                 Локальный профиль · {p.name || "Рекрут"}
               </p>
@@ -590,7 +590,7 @@ export function App() {
               <p><a className="action-link" href="#orientation">Входной тест</a></p>
               <p><a className="action-link" href="#quick-level">Короткий тест уровня</a></p>
               <p><a className="action-link" href="#about">О проекте</a></p>
-              <ReminderSettings />
+              </section><div><ReminderSettings />
               <section className="progress-reset">
                 <h2>Учебный прогресс</h2>
                 <p>Начните обучение заново с тем же позывным и библиотекой уроков.</p>
@@ -603,7 +603,7 @@ export function App() {
                 }}>Сбросить прогресс</button>
                 {resetNotice && <p role="status">{resetNotice}</p>}
               </section>
-            </>
+              </div></div></>
           ) : pages.some(([id]) => id === page) && page !== "home" ? (
             <section className="coming">
               <small>Скоро · Coming Soon</small>

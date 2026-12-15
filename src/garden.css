@@ -1,0 +1,519 @@
+.shell {
+  --paper: #fffdfb;
+  --petal: #fbecef;
+  --accent: #ae415c;
+  --serif: Georgia, "Times New Roman", serif;
+  display: block;
+  background: var(--paper);
+  color: #302725;
+  min-height: 100vh;
+  isolation: isolate;
+  position: relative;
+}
+.shell:before {
+  content: "";
+  position: absolute;
+  inset: 113px 0 auto;
+  height: clamp(245px, 24vw, 390px);
+  background: url("/sakura.webp") right 35% / cover no-repeat;
+  mask-image: linear-gradient(180deg, #000 20%, transparent 100%);
+  z-index: -1;
+}
+.garden-nav {
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+  position: relative;
+  z-index: 5;
+}
+.garden-mast,
+.garden-nav nav,
+.shell .workspace {
+  width: min(91%, 1410px);
+  margin: auto;
+}
+.garden-mast {
+  display: flex;
+  align-items: center;
+  gap: 3vw;
+  height: 68px;
+  font: 18px var(--serif);
+}
+.garden-mast .wordmark {
+  display: flex;
+  align-items: center;
+  font: bold 29px var(--serif);
+  border-right: 1px solid var(--line);
+  padding-right: 3vw;
+}
+.garden-mast .sakura-symbol {
+  font-size: 38px;
+}
+.shell .garden-mast .browse,
+.mast-score {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shell .garden-mast .browse {
+  height: 100%;
+  border: 0;
+  border-bottom: 3px solid var(--accent);
+  border-radius: 0;
+  background: none;
+  color: var(--accent);
+  padding: 0 6px;
+}
+.browse strong,
+.browse svg:first-child {
+  display: none;
+}
+.mast-score {
+  margin-left: auto;
+  font-size: 16px;
+}
+.mast-score progress {
+  margin: 0;
+  width: 104px;
+  height: 7px;
+  --accent: #ae415c;
+}
+.garden-nav nav {
+  display: flex;
+  position: relative;
+  overflow: auto;
+  gap: 8px;
+  padding: 7px 0;
+  scrollbar-width: none;
+  border-top: 1px solid #f1e4e6;
+  mask-image: linear-gradient(90deg, black 96%, transparent);
+}
+.garden-nav nav.expanded {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  mask-image: none;
+  padding: 18px 0;
+}
+.garden-nav nav a {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 7px 12px;
+  color: #625157;
+  font-size: 14px;
+  border: 0;
+  border-radius: 7px;
+}
+.garden-nav nav a:hover,
+.garden-nav nav a[aria-current] {
+  background: var(--petal);
+  color: #9e324e;
+}
+.garden-nav nav svg {
+  stroke-width: 1.55;
+}
+.shell .workspace {
+  padding: clamp(36px, 4vw, 70px) 0 84px;
+}
+.shell .workspace h1 {
+  font: 500 clamp(38px, 4.4vw, 70px)/1.07 var(--serif);
+  letter-spacing: -0.047em;
+  margin: 0 0 24px;
+  max-width: 80%;
+  overflow-wrap: anywhere;
+}
+.shell .workspace h2 {
+  font: 500 clamp(25px, 2.1vw, 36px)/1.2 var(--serif);
+  letter-spacing: -0.03em;
+}
+.shell .workspace h3 {
+  font: 600 20px/1.26 var(--serif);
+}
+.shell .workspace .subtitle {
+  font: 20px/1.46 var(--serif);
+  color: #584548;
+  max-width: 650px;
+}
+.shell
+  .workspace
+  :is(
+    .panel,
+    .reader,
+    .review-round,
+    .assessment,
+    .ctf-task,
+    .career-card,
+    .mission,
+    .experience,
+    .attack-cell,
+    .award,
+    .career-foundation,
+    .progress-reset,
+    .archive-grid > *,
+    .activity,
+    .achievement-share,
+    .preferences > section,
+    .orientation-invite,
+    .room-activity,
+    .room-reading,
+    .case-view,
+    .case-file,
+    .ctf-status,
+    .studio-controls,
+    .practice-debrief,
+    .daily-card
+  ) {
+  background: #fffcfbf7;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  padding: clamp(18px, 2.1vw, 34px);
+  box-shadow: 0 7px 26px #6b273707;
+  min-width: 0;
+}
+.shell .workspace :is(.reader, .assessment, .course-room, .ctf-page, .ops) {
+  max-width: 1130px;
+  margin-inline: auto;
+}
+.shell .workspace :is(.reader, .assessment) h1 {
+  font-size: clamp(32px, 3vw, 48px);
+}
+.shell .workspace .ops header {
+  background: none;
+  display: block;
+  padding: 0;
+  border: none;
+}
+.shell .ops header small,
+.shell .dispatch small {
+  font: 14px var(--serif);
+  letter-spacing: 0.04em;
+}
+.shell
+  .workspace
+  :is(
+    .dispatch,
+    .room-card,
+    .reference-list details,
+    .exam-list > *,
+    .course-list > *
+  ) {
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: #fffdfbe8;
+  padding: 20px 14px;
+  transition: background 0.22s;
+}
+.shell
+  .workspace
+  :is(
+    .dispatch,
+    .room-card,
+    .reference-list details,
+    .exam-list > *,
+    .course-list > *
+  ):hover {
+  background: #fff5f6;
+  box-shadow: none;
+  transform: none;
+}
+.shell .workspace :is(.room-grid, .reference-list, .exam-list) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 30px;
+}
+.shell .reference-list details[open] {
+  grid-column: 1/-1;
+}
+.shell .room-card-top strong,
+.shell .reference-list summary,
+.shell .exam-list strong {
+  font: 500 22px/1.3 var(--serif);
+}
+.shell
+  .workspace
+  :is(.room-stages, .training-shortcuts, .lab-switch, .ctf-selectors) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+  padding: 14px 0;
+  margin: 18px 0;
+  border-block: 1px solid var(--line);
+  background: #fffdfbd9;
+}
+.shell
+  .workspace
+  :is(.training-shortcuts a, .room-stages a, .lab-switch button) {
+  border: 1px solid transparent;
+  padding: 10px 15px;
+  border-radius: 9px;
+  font: 17px var(--serif);
+  background: none;
+  color: #4a3b3e;
+}
+.shell
+  .workspace
+  :is(
+    .training-shortcuts a.primary,
+    .room-stages a[aria-current],
+    .lab-switch button[aria-pressed="true"]
+  ) {
+  background: var(--accent);
+  color: white;
+}
+.shell
+  .workspace
+  :is(.training-shortcuts a, .room-stages a, .lab-switch button):hover {
+  background: #f8e1e6;
+  color: #86273e;
+}
+.shell
+  .workspace
+  :is(.options button, .case-field input, .case-field select, textarea) {
+  background: #fff;
+  border: 1px solid #dec9cd;
+  padding: 13px 15px;
+  color: var(--text);
+  border-radius: 10px;
+}
+.shell .workspace .options button:hover:enabled,
+.shell .workspace .options button[aria-pressed="true"] {
+  background: var(--petal);
+  border-color: #b65470;
+}
+.shell .workspace :is(pre, .mission-log, .lab-evidence) {
+  background: #f9f2f3;
+  border: 1px solid #ebdadd;
+  border-radius: 12px;
+  color: #4f343c;
+  padding: 16px;
+  max-width: 100%;
+  overflow: auto;
+}
+.shell .workspace .preferences {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 24px;
+  align-items: start;
+}
+.shell .preferences .progress-reset {
+  margin: 0 0 18px;
+}
+.shell .preferences a {
+  display: block;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+.shell .workspace .character-view {
+  max-width: 940px;
+  margin: auto;
+}
+.shell .workspace .character-view .card-studio {
+  align-items: start;
+  gap: 5%;
+}
+.shell .workspace .command-grid {
+  grid-template-columns: minmax(255px, 325px) 1fr;
+}
+.shell .workspace .mission:after {
+  display: none;
+}
+.shell .workspace .mission-stack {
+  display: grid;
+  gap: 16px;
+}
+.shell .workspace .mission {
+  background:
+    linear-gradient(90deg, #fffcfa 10%, #fffcfa66),
+    url("/sakura.webp") center/cover;
+}
+.shell .workspace .mission h2 {
+  font-size: clamp(34px, 3vw, 52px);
+}
+.shell dialog {
+  background: white;
+  border: 1px solid var(--line);
+  padding: 30px;
+  border-radius: 20px;
+  box-shadow: 0 20px 75px #6d253236;
+}
+.shell .workspace .study-guide section {
+  padding-block: 20px;
+}
+.shell .workspace .study-guide {
+  max-width: 860px;
+  margin-inline: auto;
+}
+.shell .workspace .study-guide p {
+  font-size: 17px;
+  line-height: 1.75;
+}
+.shell .workspace .study-marker {
+  background: var(--accent);
+  color: white;
+}
+.shell .workspace .study-figure {
+  background: var(--blush);
+  border-radius: 14px;
+}
+.shell .workspace .atlas {
+  border-radius: 16px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shell:before {
+    animation: garden-open 0.65s ease-out;
+  }
+  .garden-nav nav.expanded,
+  .workspace > article,
+  .workspace > section {
+    animation: petal-entry 0.32s ease-out;
+  }
+  @keyframes garden-open {
+    from {
+      opacity: 0;
+      transform: translateY(-8px);
+    }
+  }
+}
+@media (max-width: 850px) {
+  .garden-mast {
+    height: 60px;
+    gap: 12px;
+    font-size: 15px;
+  }
+  .garden-mast .wordmark {
+    border: 0;
+    padding: 0;
+    font-size: 22px;
+    gap: 4px;
+  }
+  .garden-mast .sakura-symbol {
+    font-size: 27px;
+  }
+  .mast-score {
+    font-size: 14px;
+  }
+  .mast-score :is(progress, small),
+  .garden-mast .mast-link,
+  .browse span,
+  .browse svg:last-child,
+  .garden-nav nav:not(.expanded) {
+    display: none;
+  }
+  .browse strong,
+  .browse svg:first-child {
+    display: block;
+    font-weight: 400;
+  }
+  .garden-nav nav.expanded {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px;
+  }
+  .garden-nav nav a {
+    white-space: normal;
+    font-size: 13px;
+    padding: 8px 5px;
+  }
+  .shell:before {
+    top: 60px;
+    opacity: 0.48;
+    background-position: 68% top;
+  }
+  .shell .workspace {
+    padding-top: 32px;
+  }
+  .shell .workspace h1 {
+    max-width: 100%;
+    font-size: 36px;
+  }
+  .shell
+    .workspace
+    :is(
+      .room-grid,
+      .reference-list,
+      .exam-list,
+      .preferences,
+      .command-grid,
+      .character-view .card-studio
+    ) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .shell .workspace .lab-switch {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .shell .lab-switch button {
+    flex-shrink: 0;
+  }
+  .shell .workspace :is(.training-shortcuts a, .room-stages a) {
+    font-size: 16px;
+    padding: 9px;
+  }
+}
+@media (max-width: 410px) {
+  .mast-score svg {
+    display: none;
+  }
+  .garden-mast {
+    gap: 6px;
+  }
+  .garden-mast .wordmark {
+    font-size: 20px;
+  }
+}
+.shell .workspace .mission-stack {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  align-content: center;
+  border: none;
+}
+.shell .workspace .mission:before {
+  display: none;
+}
+.shell .character-view .card-studio {
+  justify-content: center;
+  row-gap: 22px;
+}
+.shell .character-view .studio-controls {
+  flex: 1 1 310px;
+  max-width: 480px;
+}
+.shell .workspace .ledger {
+  background: #fffdfbe8;
+  border-block: 1px solid var(--line);
+  padding: 16px;
+}
+.shell .workspace .preferences .subtitle {
+  font:
+    17px/1.5 -apple-system,
+    sans-serif;
+}
+.shell .workspace .room-intro {
+  background: #fffcfbe8;
+  padding: 22px;
+}
+@media (max-width: 850px) {
+  .shell:before {
+    mask-image:
+      linear-gradient(90deg, transparent 5%, black),
+      linear-gradient(black, transparent);
+    mask-composite: intersect;
+  }
+  .shell .workspace .training-shortcuts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .shell .workspace .training-shortcuts a.primary {
+    grid-column: 1/-1;
+  }
+  .shell .workspace .training-shortcuts a {
+    justify-content: center;
+    text-align: center;
+  }
+  .shell .workspace .command-grid .mission-stack {
+    grid-row: 1;
+  }
+  .shell .workspace .character-view .studio-controls {
+    max-width: 100%;
+  }
+}

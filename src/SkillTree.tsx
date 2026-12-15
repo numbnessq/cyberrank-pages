@@ -85,7 +85,7 @@ function Orb({ data: d }: NodeProps<GraphNode>) {
       <Handle type="target" position={Position.Left} />
       <Handle type="source" position={Position.Right} />
       {d.kind === "root" ? (
-        <img src="./fox.jpg" alt="" />
+        <img src="./pearl.webp" alt="" />
       ) : d.kind === "track" ? (
         <BranchIcon />
       ) : (

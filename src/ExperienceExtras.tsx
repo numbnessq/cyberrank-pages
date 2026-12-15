@@ -34,7 +34,7 @@ export function ShareAchievement({ profile }: { profile: Profile }) {
   return <section className="achievement-share" aria-labelledby="share-title">
     <h2 id="share-title">Поделиться достижением</h2>
     <article ref={image} className="achievement-preview" aria-label="Анонимная карточка достижения">
-      <img src="./kitsune-mask.jpg" alt="" />
+      <img src="./pearl.webp" alt="" />
       <div>
         <p>CyberRank</p>
         <h3>{missionTitle(progress)}</h3>
