@@ -241,7 +241,7 @@ export function Studio({ route, p, commit }: Props) {
             Пентест
           </a>
           <a className="game-link" href="#game">
-            Игра · Второй я
+            Игра · Ночной тариф
           </a>
           <a className="cr-level" href="#studio/player">
             <UserRound />

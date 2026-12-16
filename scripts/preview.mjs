@@ -7,6 +7,7 @@ const result = await build({
   build: {
     write: false,
     cssCodeSplit: false,
+    assetsInlineLimit: (path) => path.includes("/game/art/") ? true : undefined,
     rolldownOptions: {
       input: "src/main.tsx",
       output: { codeSplitting: false },

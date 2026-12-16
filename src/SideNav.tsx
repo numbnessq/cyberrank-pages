@@ -77,7 +77,7 @@ export function SideNav({ page, p }: { page: string; p: Profile }) {
           <ChevronDown size={15} />
         </button>
         <a className="pentest-link" aria-current={page === "pentest" ? "page" : undefined} href="#pentest">Пентест</a>
-        <a className="game-link" href="#game">Игра · Второй я</a>
+        <a className="game-link" href="#game">Игра · Ночной тариф</a>
         <a href="#studio/player" className="mast-score">
           <UserRound size={18} />
           Уровень {r.level}
