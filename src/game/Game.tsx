@@ -31,7 +31,7 @@ export default function Game(){
  const paused=!!dialogue||done||interlude||menu||pc||sitting||journal
  const drive=driving(step)
  useEffect(()=>{
- try{world.current=engine(canvas.current!,setHud,audio.play,c.car)}
+ try{world.current=engine(canvas.current!,setHud,audio.play,c.car,()=>setGame(g=>g.step===5?{...g,step:6,line:0}:g))}
  catch(e){console.error(e);setError(true)}
  return ()=>world.current?.dispose()
  },[audio,c.car])
@@ -51,6 +51,7 @@ export default function Game(){
  setGame(g=>({...g,line:g.line+1}))
  return
  }
+ if(step===5){setGame(g=>g.step===5?{...g,step:6,line:0}:g);return}
  if(!world.current?.near())return
  audio.play('accept')
  if(step===0||step===6||extra){
@@ -92,7 +93,7 @@ export default function Game(){
  </div>:pc?<Desktop extra={extra} home={step===6||extra} c={c} s={shell} save={s=>setGame(g=>({...g,shell:s}))} leave={()=>setGame(g=>({...g,pc:false}))} finish={next}/>:dialogue?
  <button className="nt-dialog" onClick={()=>end?setGame(g=>({...g,line:g.line+1})):action()}>
  <b>{dialogue[0]}</b><span>{dialogue[1]}</span><small>{line+1} / {script[step].length}  ДАЛЬШЕ ↵</small>
- </button>:!sitting&&<>
+ </button>:step===5?<div className="nt-film"><span>{hud.step===5?hud.place:'Домой'}</span><button onClick={action}>Пропустить <ArrowRight size={16}/></button></div>:!sitting&&<>
  <div className="nt-task"><small>{String(step+1).padStart(2,'0')} / {steps[step][0]}</small><div>{steps[step][1]}</div></div>
  <div className="nt-compass"><Navigation2 style={{transform:'rotate('+hud.angle+'deg)'}} fill="currentColor" size={23}/>{hud.dist} м</div>
  <div className="nt-footer">

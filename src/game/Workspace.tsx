@@ -11,7 +11,7 @@ const apps=[['files','Файлы'],['web','Браузер'],['chat','Сообщ�
 function AppIcon({id}:{id:string}){
  return <i className={'os-icon ic-'+id} aria-hidden="true">{
  id==='files'?<svg viewBox="0 0 64 64"><path fill="#f3f8ff" d="M37 0Q24 19 24 35H34L37 64H64V0Z"/><path d="M14 15v7m33-7v7M9 41Q31 56 54 40" stroke="#1b2b48" strokeWidth="3" fill="none" strokeLinecap="round"/></svg>:
- id==='web'?<i/>:id==='chat'?<MessageCircle fill="white" strokeWidth={0}/>:id==='shell'?<><ChevronRight/><em/></>:id==='downloads'?<Download/>:<i/>}</i>
+ id==='web'?<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#1485ee"/><circle cx="32" cy="32" r="25" stroke="#fff" strokeWidth="5" strokeDasharray=".85 2.42" fill="none" opacity=".8"/><g transform="rotate(42 32 32)"><path d="M32 6L38 32H26Z" fill="#ff363d"/><path d="M32 58L38 32H26Z" fill="#fff"/><path d="M32 6L38 32 32 58Z" fill="#112340" opacity=".21"/></g></svg>:id==='chat'?<MessageCircle fill="white" strokeWidth={0}/>:id==='shell'?<><ChevronRight/><em/></>:id==='downloads'?<Download/>:<i/>}</i>
 }
 export function Desktop({home,c,s,save,leave,finish,extra}:{extra:boolean,home:boolean,c:Case,s:Shell,save:(s:Shell)=>void,leave:()=>void,finish:()=>void}){
  const [active,setActive]=useState(s.done?'shell':s.app??(s.history.length?'shell':''))
@@ -27,7 +27,7 @@ export function Desktop({home,c,s,save,leave,finish,extra}:{extra:boolean,home:b
  const [goal,hint]=extra?advice(c,s):guidance(c,s,home)
 
  const current=apps.find(a=>a[0]===active)?.[1]||'Finder'
- const note=s.done?'Результат сохранён в терминале.':goal
+ const note=s.done?'Результат сохранён в терминале.':!home&&!s.proof.includes('route')?'Твоя машина — '+c.car+'. Открой «Файлы» → rides.log и нажми на строку с этим номером. Потом проверь заказ.':goal
  const clock=extra?'Сб 09:12':home?'Пт 22:26':'Пт 21:57'
  const openFiles=(file:string)=>{open('files');choose(file)}
  const zoom=()=>{move({x:0,y:0});maximize(!max)}
@@ -57,7 +57,7 @@ export function Desktop({home,c,s,save,leave,finish,extra}:{extra:boolean,home:b
  <strong>{active==='shell'?'Миша — Терминал':current}</strong>
  </div>
  <Browser key={revision} active={active==='web'} extra={extra} c={c} s={s} save={save} open={open}/>
- {active==='files'&&<Files key={initial} files={files} initial={initial}/>}
+ {active==='files'&&<Files key={initial} files={files} initial={initial} mission={home?undefined:{c,s,save,finish}}/>}
  {active==='notes'&&<div className="os-notes"><small>{extra?'Суббота':'Пятница'} · {clock.slice(-5)}</small><h2>Смена · {c.car}</h2><p>{extra?'Копия Грача — '+alibi(c).id+', фонд «Второй хлеб». Ищи реестр «Кедра» в Shodan. Доступ через наш профиль перевозчика. Вчерашний заказ сняли в 22:18.':home?'Сумка у меня. Дочь узнала синий шнурок. Заказ '+c.job+' пропал после выдачи. Для заявления нужны данные заказчика и журнал отмен.':'Грач обещает 40 000. Из мойки в клуб. Даня говорит, рейс уже в системе. Проверить машину и условия до выезда.'}</p>
  <textarea placeholder="Мои записи…" aria-label="Мои записи" value={s.memo||''} maxLength={4000} onChange={e=>save({...s,memo:e.target.value})}/></div>}
  {active==='chat'&&<div className="os-chat"><header><i>Д</i> Даня</header><p>{note}</p>

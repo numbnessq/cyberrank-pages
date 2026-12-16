@@ -43,6 +43,18 @@ for(const width of [1150,390])test('Ночной тариф · весь рейс
  await step(0)
  await walk()
  await act()
+ if(width===390){
+ await el('.os-dock').getByRole('button',{name:'Файлы'}).click()
+ await el('.os-instruction button').click()
+ await el('.os-rides button').first().click()
+ await expect(el('.os-rides output')).toContainText('во второй колонке')
+ await expect(el('.os-take')).toHaveCount(0)
+ await el('.os-rides button').filter({hasText:c.car}).click()
+ await expect(el('.os-preview')).toContainText(c.job)
+ await el('.os-take').click()
+ await expect(el('.os-take')).toHaveText('В путь')
+ await el('.os-take').click()
+ }else{
  await el('.nt-launch').click()
  await cmd('take '+c.job)
  await expect(el('.nt-shell .bad')).toBeVisible()
@@ -53,6 +65,7 @@ for(const width of [1150,390])test('Ночной тариф · весь рейс
  await snap('shell')
  await cmd('take '+c.job)
  await el('.nt-shell .nt-next').click()
+ }
  await step(1)
  await walk('KeyW','.nt-place:text-is("Литейная")')
  // Continue to the parked car on the left side of the player's view.
@@ -67,7 +80,11 @@ for(const width of [1150,390])test('Ночной тариф · весь рейс
  await walk();await act()
  await step(3);await snap('wash');await act()
  await step(4);await act()
- await step(5);await walk();await act()
+ if(width===1150){
+ await step(5)
+ await expect(el('.nt-film')).toBeVisible()
+ await expect(el('.nt')).toHaveAttribute('data-step','6',{timeout:75000})
+ }else await expect(el('.nt')).toHaveAttribute('data-step','6',{timeout:10000})
  await step(6);await snap('home')
  await walk();await act()
  await el('.nt-launch').click()
@@ -131,4 +148,23 @@ for(const width of [1150,390])test('Ночной тариф · весь рейс
  await step(12)
  await expect(el('.nt-poster')).toContainText('Конец истории')
  expect(errors).toEqual([])
+})
+
+test('Домой · пропуск сцены приводит в студию один раз',async({page})=>{
+ await page.setViewportSize({width:860,height:540})
+ await page.goto(process.env.GAME_PREVIEW||'/')
+ await page.locator('a[href="#game"]').first().click()
+ await page.locator('.nt-next').waitFor()
+ await page.evaluate(()=>{
+ const key='cyberrank.night.v1'
+ const save=JSON.parse(localStorage.getItem(key)!)
+ localStorage.setItem(key,JSON.stringify({...save,step:5,line:0,pc:false}))
+ })
+ await page.reload()
+ await page.locator('.nt-next').click()
+ await page.getByRole('button',{name:'Пропустить',exact:true}).click()
+ await expect(page.locator('.nt')).toHaveAttribute('data-step','6')
+ await expect(page.locator('.nt-dialog')).toContainText('замке')
+ await page.keyboard.press('KeyE')
+ await expect(page.locator('.nt-place')).toHaveText('Квартира 12')
 })

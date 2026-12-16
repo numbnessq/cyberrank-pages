@@ -1,12 +1,14 @@
 import * as T from 'three'
 import {city,cafeZ,homeZ} from './city'
 import {driving} from './story'
+import {studioOffset} from './materials'
+import {duration,journey} from './journey'
 
 export type HUD={step:number,near:boolean,dist:number,speed:number,angle:number,place:string}
 const pi=Math.PI, clamp=T.MathUtils.clamp
 const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches
 const smooth=(t:number)=>T.MathUtils.smootherstep(t,0,1)
-export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:string,speed:number)=>void,registration:string){
+export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:string,speed:number)=>void,registration:string,onArrival:()=>void){
  const gl=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  gl.shadowMap.enabled=true;gl.shadowMap.type=T.PCFShadowMap
  const world=city(registration),cam=new T.PerspectiveCamera(67,1,.035,130)
@@ -17,15 +19,17 @@ export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:
  let x=0,z=3,yaw=0,pitch=0,step=-1,blocked=true,frame=0,last=0,travel=0,velocity=0,steer=0,foot=0
  let carX=5,carZ=1.86
  let near=false,drag=false,dx=0,dy=0,previous='',intro=true
- let desktop=false
+ let desktop=false,elapsed=0,stairStep=0,arrived=false
+ const indoors=()=>step===6||step===7||step>=11
  let sit:{start:number,yaw:number,after:()=>void}|null=null
- const carStep=()=>[1,4,7].includes(step)
+ const carStep=()=>[1,4].includes(step)
  function target(){
  if(carStep())return [carX,carZ]
  if(step===0)return [0,cafeZ+.55]
  if(step===6||step===11)return [0,homeZ-.55]
  if(step===2||step===3)return [38,step===2?0:-4.43]
- if(step===5)return [0,0]
+ if(step===5)return [studioOffset.x,2]
+ if(step===7)return [0,5.45]
  return [-36,step===8?0:-4.98]
  }
  function state(index:number,pause:boolean,menu:boolean,pc:boolean){
@@ -34,14 +38,17 @@ export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:
  if(blocked){keys.clear();drag=false}
  if(!blocked&&!sit)world.stations.forEach(a=>a.pose(0))
  if(index===step)return
+ elapsed=0;arrived=false;stairStep=0
+ world.frontDoor.rotation.y=0
+ world.flatDoor.rotation.y=index===6?-1.65:0
  step=index;world.stations.forEach(a=>{a.pose(0);a.setMorning(step>=11)})
- carX=step<3?5:step<6?38:step<9?0:-36
+ carX=step<3?5:step<6?38:step<9?studioOffset.x:-36
  carZ=step<3?1.86:step<6||step>=9?-1.98:1.98
  if(step===0){x=0;z=3.09;yaw=0}
  if(step===1){x=0;z=cafeZ+1.55;yaw=pi}
  if(step===3||step===9){x=carX;z=-3.78;yaw=0}
  if(step===4){x=38;z=-3.86;yaw=pi}
- if(step===6){x=0;z=3.82;yaw=pi}
+ if(step===6){x=0;z=6.47;yaw=pi}
  if(step===11){x=0;z=6.47;yaw=pi}
  if(step===12){x=0;z=8.12;yaw=pi}
  if(step===7){x=0;z=homeZ-1.6;yaw=0}
@@ -54,9 +61,12 @@ export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:
  sit={start:performance.now(),yaw,after}
  }
  function valid(X:number,Z:number){
+ if(indoors()&&Z<5.68)return false
+ if(!indoors()&&Z>5.04)return false
  if(Math.abs(X)>47||Math.abs(Z)>11.21)return false
  if(Math.abs(Z)>5.07&&Math.abs(X)>4.4)return false
  if(Math.abs(Z- Math.sign(Z)*5.31)<.33&&Math.abs(X)>.69)return false
+ if(Z< -5.06&&Z> -5.57&&(Math.abs(X)>.663||world.cafeDoor.rotation.y<1.17))return false
  if(world.stations.some(({chair})=>Math.hypot(X-chair.position.x,Z-chair.position.z)<.535))return false
  if(Math.abs(X-carX)<2.33&&Math.abs(Z-carZ)<1.17)return false
  return !world.obstacles.some(([a,b,w,d])=>Math.abs(X-a)<w&&Math.abs(Z-b)<d)
@@ -64,13 +74,32 @@ export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:
  const held=(...codes:string[])=>Number(codes.some(k=>keys.has(k)))
  function update(now:number){
  frame=requestAnimationFrame(update)
- const dt=Math.max(.001,Math.min(.08,(now-last)/1000))
+ const seconds=(now-last)/1000
+ const dt=Math.max(.001,Math.min(.08,seconds))
  last=now
  if(document.hidden||desktop||step<0)return
- const drive=driving(step)
+ const film=step===5&&!intro
+ if(film&&!blocked&&!arrived){
+ elapsed+=Math.min(.24,seconds)
+ if(elapsed>=duration||reduce()){arrived=true;sound('stop',0);onArrival();return}
+ }
+ const shot=film?journey(elapsed):null
+ const drive=shot?shot.cockpit:driving(step)&&!intro
+ const closeToCafe=!intro&&Math.abs(z+5.318)<2.06&&Math.abs(x)<1.9
+ const angleGoal=closeToCafe?1.64:0
+ world.cafeDoor.rotation.y=reduce()?angleGoal:T.MathUtils.damp(world.cafeDoor.rotation.y,angleGoal,7,dt)
+ if(step===6&&!intro)world.flatDoor.rotation.y=T.MathUtils.damp(world.flatDoor.rotation.y,0,2.8,dt)
  let zoom=1
  const [tx,tz]=target()
- if(!blocked&&!sit){
+ if(shot){
+ carX=shot.carX;carZ=shot.carZ;velocity=shot.speed
+ world.frontDoor.rotation.y=shot.entrance
+ world.flatDoor.rotation.y=shot.door
+ if(!blocked){
+ if(shot.phase>=stairStep+1){sound('step',2);stairStep=Math.floor(shot.phase)}
+ sound(shot.walk?'stop':'engine',velocity)
+ }
+ }else if(!blocked&&!sit){
  const forward=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')
  const right=held('KeyD')-held('KeyA')
  const turn=held('ArrowRight','KeyR')-held('ArrowLeft','KeyQ')
@@ -102,9 +131,9 @@ export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:
  }
  }else{velocity=dx=dy=0}
  const dist=drive?Math.abs(tx-x):Math.hypot(tx-x,tz-z)
- near=drive?dist<2.6:dist<(carStep()?2.98:1.82)
+ near=shot?false:drive?dist<2.6:dist<(carStep()?2.98:1.82)
  const angle=Math.atan2(tx-x,z-tz)+yaw
- const h={step,near,dist:Math.ceil(dist),speed:Math.round(Math.abs(velocity)*3.6),angle:Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*180/pi),place:drive?'Литейная':z>5?'Квартира 12':z< -5?'Кафе «Маяк»':x>30?'Мойка 24':x< -27?'Дежурная часть':'Литейная'}
+ const h={step,near,dist:Math.ceil(dist),speed:Math.round(Math.abs(velocity)*3.6),angle:Math.round(Math.atan2(Math.sin(angle),Math.cos(angle))*180/pi),place:shot?shot.place:drive?'Литейная':z>5?'Квартира 12':z< -5?'Кафе «Маяк»':x>30?'Мойка 24':x< -27?'Дежурная часть':'Литейная'}
  const changed=JSON.stringify(h)
  if(previous!==changed){previous=changed;onHUD(h)}
  const sway=reduce()?0:Math.min(1,velocity/2.5)
@@ -131,14 +160,20 @@ export function engine(canvas:HTMLCanvasElement,onHUD:(h:HUD)=>void,sound:(kind:
  zoom=T.MathUtils.lerp(1,Math.tan(cam.fov*pi/360)/Math.tan(screenFov/2),lean)
  if(t>=1){const after=sit.after;sit=null;desktop=true;after()}
  }
+ if(shot&&!shot.walk&&!drive)zoom=cam.aspect<1?1.02:1.28
  if(cam.zoom!==zoom){cam.zoom=zoom;cam.updateProjectionMatrix()}
  cam.position.set(px,height,pz);cam.rotation.set(tilt,look,drive?-steer*.025:Math.sin(phase)*.006*sway,'YXZ')
- car.visible=!drive;car.position.set(carX,-.07,carZ);car.rotation.y=step<3?-pi/2:pi/2
+ if(shot){
+ cam.position.copy(shot.pos);cam.lookAt(shot.aim)
+ wheel.rotation.z=0
+ }else if(indoors()&&!intro)cam.position.add(studioOffset)
+ car.visible=!drive;car.position.set(carX,-.07,carZ);car.rotation.y=shot?shot.yaw:step<3?-pi/2:pi/2
+ world.roll(shot?38-shot.carX:0,!!shot&&elapsed>=5&&elapsed<6.85)
  dash.visible=drive;dash.position.copy(cam.position);dash.quaternion.copy(cam.quaternion)
  world.tick(dt);world.speed(velocity)
  if(drive&&now-lastRear>85){
  lastRear=now
- rearCam.position.copy(cam.position);rearCam.rotation.set(-.05,look+pi,0,'YXZ')
+ rearCam.position.copy(cam.position);rearCam.rotation.set(-.05,shot?-pi/2:look+pi,0,'YXZ')
  dash.visible=false;world.mirror.visible=false;world.rearRoad.visible=true
  gl.setRenderTarget(world.rearView);gl.render(scene,rearCam);gl.setRenderTarget(null)
  dash.visible=true;world.mirror.visible=true;world.rearRoad.visible=false

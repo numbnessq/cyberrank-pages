@@ -62,3 +62,7 @@
 .nt-shell label,.nt-top small{color:#a7e8d7}
 .nt-shell details{margin-bottom:8px}
 .nt-desktop .nt-shell:has(.nt-next) .nt-next{margin-bottom:35px}
+
+.nt-film{position:absolute;inset:auto 0 0;padding:5vh 4vw 4vh;background:linear-gradient(transparent,#030810b3);display:flex;align-items:center;justify-content:space-between}
+.nt-film span{font-size:clamp(14px,1.6vw,24px);text-shadow:0 1px 5px #000}
+.nt .nt-film button{font-size:14px}

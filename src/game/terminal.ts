@@ -37,9 +37,9 @@ export function complete(files:Files,cwd:string,text:string){
 export function guidance(c:Case,s:Shell,home:boolean){
  const has=(id:string)=>s.proof.includes(id)
  if(!home){
- if(!has('route'))return ['Найди рейс машины '+c.car+' в rides.log. Первый столбец — номер рейса.','ls покажет файлы. cat rides.log выведет все рейсы. Для поиска одной строки набери grep '+c.car+' rides.log']
- if(!has('order'))return ['Прочитай заявку целиком. Её имя совпадает с номером рейса.','ls orders покажет файлы. Набери cat orders/НОМЕР.txt, подставив номер из первой колонки.']
- return ['Проверь цену и место выдачи. Возьми рейс командой take НОМЕР.','Если ты открыл папку orders, команды службы тоже работают из неё. Введи номер с латинской R.']
+ if(!has('route'))return ['Введи grep '+c.car+' rides.log и нажми Enter. grep найдёт строку с номером машины. Слева будет код рейса.','ls покажет файлы. cat rides.log выведет все рейсы. Для поиска одной строки набери grep '+c.car+' rides.log']
+ if(!has('order'))return ['Теперь введи cat '+(s.cwd?'':'orders/')+c.job+'.txt. Команда cat покажет заявку.','ls orders покажет файлы. Набери cat orders/НОМЕР.txt, подставив номер из первой колонки.']
+ return ['Сверь цену и адрес выдачи. Набери take '+c.job+' и нажми Enter, чтобы принять рейс.','Если ты открыл папку orders, команды службы тоже работают из неё. Введи номер с латинской R.']
  }
  if(!has('diff'))return ['Сопоставь копию до отмены backup.txt и текущий список live.txt. Какая строка исчезла?', 'diff backup.txt live.txt сравнит файлы. Минус слева означает, что во втором файле строки уже нет. После ACCEPT идёт код клиента.']
  if(!has('first'))return ['Найди в backup.txt все рейсы того же клиента. Кто вёз первый?', 'grep КОД backup.txt оставит строки с нужным кодом. Возьми код с латинской C из разницы файлов.']

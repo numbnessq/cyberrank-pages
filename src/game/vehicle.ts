@@ -9,7 +9,7 @@ export function coupe(scene:T.Scene,textures:T.Texture[],prop:ReturnType<typeof 
  const chrome=new T.MeshStandardMaterial({color:'#a1b0bf',metalness:.82,roughness:.24,envMapIntensity:1.75})
  const trim=new T.MeshStandardMaterial({color:'#1e2025',metalness:.14,roughness:.49})
  const rubber=new T.MeshStandardMaterial({color:'#0d0e11',roughness:.86})
- const red=new T.MeshBasicMaterial({color:'#ff3925'})
+ const red=new T.MeshBasicMaterial({color:'#ff3525'})
  function mesh(parent:T.Group,g:T.BufferGeometry,m:T.Material,x:number,y:number,z:number){
  const item=new T.Mesh(g,m);item.position.set(x,y,z);parent.add(item);return item
  }
@@ -28,6 +28,9 @@ export function coupe(scene:T.Scene,textures:T.Texture[],prop:ReturnType<typeof 
  key.position.set(1.38,4.2,-.86);car.add(key)
  const rim=new T.PointLight('#60c4ff',2.45,5.6)
  rim.position.set(-2.45,2,1.34);car.add(rim)
+ const housing=new T.MeshPhysicalMaterial({color:'#10161f',clearcoat:1,roughness:.19,metalness:.51})
+ const glass=new T.MeshPhysicalMaterial({color:'#96b6da',clearcoat:1,roughness:.055,transparent:true,opacity:.32,depthWrite:false,envMapIntensity:3.2})
+ const lens=new T.MeshPhysicalMaterial({color:'#557b9b',metalness:.73,roughness:.13,envMapIntensity:2,clearcoat:1})
  const led=new T.MeshBasicMaterial({color:'#fff5d9'})
  const blue=new T.MeshBasicMaterial({color:'#b0dcff'})
  const plate=document.createElement('canvas');plate.width=1024;plate.height=220
@@ -48,25 +51,41 @@ export function coupe(scene:T.Scene,textures:T.Texture[],prop:ReturnType<typeof 
  const line=(list:number[][],r:number,m:T.Material)=>seam(list.map(([x,y,z])=>[x*s,y,z]),r,m,car)
  line([[.389,.605,-2.162],[.455,.558,-2.154],[.59,.563,-2.052],[.695,.602,-1.979],[.783,.658,-1.865]],.016,blue)
  line([[.433,.612,-2.137],[.529,.646,-2.061],[.662,.685,-1.94],[.78,.698,-1.826]],.007,chrome)
- for(let j=0;j<2;j++){
- const x=(.501+.098*j)*s,z=-2.104+.078*j
- mesh(car,new T.SphereGeometry(.041,16,10),led,x,.616,z)
- bulb(x,.616,z-.06,.54,'#a5d9ff',.68)
+ const pod=new T.Group()
+ pod.position.set(.589*s,.628,-2.066)
+ pod.rotation.order='YXZ';pod.rotation.y=-s*.64;pod.rotation.x=.45
+ car.add(pod)
+ mesh(pod,new T.SphereGeometry(1,36,16).scale(.228,.091,.058),housing,0,0,0)
+ mesh(pod,new T.SphereGeometry(1,36,16).scale(.23,.092,.069),glass,0,0,-.013)
+ for(const x of [-.096,.034,.137]){
+ const r=x>.1?.031:.044
+ mesh(pod,new T.TorusGeometry(r+.007,.006,8,36),chrome,x,0,-.049)
+ mesh(pod,new T.SphereGeometry(r,20,12).scale(1,1,.43),lens,x,0,-.055)
+ mesh(pod,new T.TorusGeometry(r,.0038,6,40),blue,x,0,-.059)
+ mesh(pod,new T.CircleGeometry(.014,20),led,x,0,-.077).rotation.y=Math.PI
  }
- bulb(.58*s,.6,-2.15,1.66,'#bfdfff',.21)
+ bulb(.58*s,.6,-2.18,.87,'#d7efff',.34)
  line([[.455,.652,-2.076],[.538,.783,-1.782],[.576,.87,-1.25],[.64,.884,-.91]],.005,trim)
  line([[.831,.892,-.586],[.892,.709,-.754],[.907,.421,-.749],[.903,.236,-.636],[.896,.229,.42],[.905,.28,.747],[.91,.677,.777],[.852,.878,.782]],.005,trim)
  line([[.826,.899,-.56],[.802,.906,.021],[.801,.913,.73],[.83,.93,1.17]],.009,chrome)
  line([[.798,.923,.405],[.745,1.026,.405],[.647,1.202,.405]],.021,trim)
  part(car,.879*s,.816,.591,.026,.029,.186,.012,chrome)
  line([[.29,.728,2.242],[.584,.701,2.181],[.721,.714,2.114],[.839,.762,1.942]],.015,red)
- bulb(.666*s,.73,2.136,.43,'#ff190e',.25)
+ for(let n=0;n<3;n++)line([[.312,.687+n*.018,2.246],[.567,.672+n*.018,2.197],[.72,.69+n*.018,2.132],[.821,.734+n*.018,1.987]],.005,red)
+ bulb(.666*s,.73,2.136,.68,'#ff290e',.29)
+ part(car,s*.592,.189,2.17,.188,.075,.104,.033,chrome)
+ part(car,s*.592,.19,2.222,.16,.057,.017,.024,rubber)
  }
+ const brake=new T.MeshBasicMaterial({color:'#810508'})
+ part(car,0,.746,2.242,.654,.013,.024,.005,brake)
+ part(car,0,.444,2.259,.574,.152,.042,.011,rubber)
+ mesh(car,new T.PlaneGeometry(.521,.112),new T.MeshStandardMaterial({map:plateMap,roughness:.37}),0,.444,2.282)
+ for(let n=-3;n<=3;n++)part(car,n*.128,.156,2.122,.013,.075,.218,.004,trim)
  // Individually profiled tyre shoulders and paired spokes retain their edges at street level.
  const alloy=new T.MeshStandardMaterial({color:'#73818a',roughness:.27,metalness:.8,envMapIntensity:2.4})
- const spokes=new T.InstancedMesh(new RoundedBoxGeometry(.019,.186,.018,2,.006),alloy,40)
+ const spokes=new T.InstancedMesh(new RoundedBoxGeometry(.013,.18,.017,2,.004),alloy,64)
  const spoke=new T.Object3D()
- let index=0
+ const hubs:{x:number,y:number,z:number}[]=[]
  for(const x of [-1,1])for(const z of [-1.352,1.323]){
  const y=.331
  function disc(r:number,offset:number,depth:number,material:T.Material){
@@ -81,14 +100,25 @@ export function coupe(scene:T.Scene,textures:T.Texture[],prop:ReturnType<typeof 
  mesh(car,new T.TorusGeometry(.298,.033,10,56),rubber,x*.893,y,z).rotation.y=Math.PI/2
  mesh(car,new T.TorusGeometry(.228,.011,10,56),chrome,x*.935,y,z).rotation.y=Math.PI/2
  part(car,x*.936,y+.038,z+.15,.012,.137,.051,.006,paint)
- for(let k=0;k<5;k++)for(const d of [-1,1]){
- const angle=k*2*Math.PI/5+d*.133
+ hubs.push({x,y,z})
+ for(let n=0;n<3;n++)mesh(car,new T.TorusGeometry(.252+n*.012,.0018,6,48),rubber,x*.923,y,z).rotation.y=Math.PI/2
+ mesh(car,new T.TorusGeometry(.204,.004,6,56),alloy,x*.948,y,z).rotation.y=Math.PI/2
+ }
+ let previous=-1
+ function roll(distance:number,braking:boolean){
+ brake.color.set(braking?'#ff3421':'#810508')
+ if(previous===distance)return
+ previous=distance
+ let index=0
+ for(const {x,y,z} of hubs)for(let k=0;k<8;k++)for(const d of [-1,1]){
+ const angle=k*2*Math.PI/8+d*.109-distance/.331
  spoke.position.set(x*.948,y+.132*Math.cos(angle),z+.132*Math.sin(angle))
  spoke.rotation.x=angle+d*.084;spoke.updateMatrix()
  spokes.setMatrixAt(index++,spoke.matrix)
  }
+ spokes.instanceMatrix.needsUpdate=true
  }
- car.add(spokes)
+ roll(0,false);car.add(spokes)
  // Interior in driver's eye coordinates, with pebbled dash, piping and instrument hood.
  const grain=document.createElement('canvas');grain.width=grain.height=512
  const grainCtx=grain.getContext('2d')!
@@ -211,7 +241,7 @@ export function coupe(scene:T.Scene,textures:T.Texture[],prop:ReturnType<typeof 
  }
  const film=new T.CanvasTexture(c);film.colorSpace=T.SRGBColorSpace;textures.push(film)
  mesh(dash,new T.PlaneGeometry(1.674,.91),new T.MeshBasicMaterial({map:film,transparent:true,opacity:.86,depthWrite:false}),0,.134,-.688).rotation.x=.25
- return {car,dash,wheel,rearView,speed:(speed:number)=>{
+ return {car,dash,wheel,rearView,roll,speed:(speed:number)=>{
  const next=Math.round(Math.abs(speed)*3.6)
  if(next!==lastSpeed){lastSpeed=next;updateDisplay(next)}
  needles[0].rotation.z=1.93-Math.abs(speed)*.128

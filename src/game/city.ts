@@ -1,7 +1,7 @@
 import {coupe} from './vehicle'
 import * as T from 'three'
 import {workstation} from './workstation'
-import {materials} from './materials'
+import {materials,studioOffset} from './materials'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {Reflector} from 'three/addons/objects/Reflector.js'
 
@@ -36,10 +36,11 @@ export function city(registration:string){
  function lamp(x:number,y:number,z:number,hex:string,r:number,intensity=1){
  emitters.push({p:new T.Vector3(x,y,z),c:new T.Color(hex).multiplyScalar(intensity),r})
  }
+ let inStudio=false
  const groups=new Map<T.Texture|null,T.BufferGeometry[]>()
  function add(geo:T.BufferGeometry,x:number,y:number,z:number,color:string,map:T.Texture|null=null,rx=0,ry=0,rz=0){
  geo.rotateX(rx);geo.rotateY(ry);geo.rotateZ(rz);geo.translate(x,y,z)
- geo.userData={color}
+ geo.userData={color,inStudio}
  if(!groups.has(map))groups.set(map,[])
  groups.get(map)!.push(geo)
  }
@@ -174,7 +175,7 @@ export function city(registration:string){
  box(u,base-.17,front+s*.52*depth,.095,.25,.38,'#706c65',rust)
  }
  }
- const parked=[{x:16,s:-1},{x:25,s:1},{x:-16,s:1},{x:-27,s:-1}]
+ const parked=[{x:16,s:-1},{x:25,s:1},{x:-8,s:1},{x:-27,s:-1}]
  for(const s of [-1,1]){
  // Parking bays have lowered kerbs. The drivable lane stays clear.
  let edge=-62
@@ -197,8 +198,9 @@ export function city(registration:string){
  const width=[1.49,1.61,1.29,1.75][style],h=[2.09,1.95,2.18,1.93][style]
  const floor=[3.45,3.15,3.12,3.54][style]
  const top=3.8+floor*levels
- box(x,(top+3.8)*.5,s*9.66,9.599,top-3.8,8,wash,wall)
- if(i!==0){
+ const entry=i===-2&&s===1
+ if(!entry)box(x,(top+3.8)*.5,s*9.66,9.599,top-3.8,8,wash,wall)
+ if(i!==0&&!entry){
  box(x,1.9,s*9.4,9.58,3.8,8,'#b4a9a0',rust)
  if(Math.abs(i)===4||i===-6){
  for(let k=-1;k<=1;k++){
@@ -308,7 +310,7 @@ export function city(registration:string){
  box(-36+i*.49,1.8,-5,.85,1.18,.08,'!#a2c3dd');box(-36+i*.15,1,-4.95,.05,.35,.1,metal)
  lamp(-36+i*2,2.6,-4.4,'#479aff',5,3);glow(-36+i*2,2.65,-4.8,3,'#479aff')
  }
- for(const [x,name] of [[-19,'24   АПТЕКА'],[19,'Ф О Т О'],[29,'С Е В Е Р'],[-10,'Ц В Е Т Ы']] as const){
+ for(const [x,name] of [[-28.8,'24   АПТЕКА'],[19,'Ф О Т О'],[29,'С Е В Е Р'],[-10,'Ц В Е Т Ы']] as const){
  sign(x,3.04,5.15,4.3,.54,name,'#f8d7bf','#342237',true)
  lamp(x,2,4.48,'#ec557b',6,1.6);glow(x,3,4.94,3,'#fa5289')
  }
@@ -339,8 +341,121 @@ export function city(registration:string){
  coffee.rotation.x=-Math.PI/2;coffee.position.set(x,y+.082,z);scene.add(coffee)
  add(new T.TorusGeometry(.051,.002,6,40),x,y+.082,z,'#d59b5a',null,Math.PI/2)
  }
+ // Hinges are in world space. A door can swing open from either approach.
+ function door(x:number,y:number,z:number,width:number,glass:boolean,shade:string){
+ const hinge=new T.Group()
+ hinge.position.set(x-width/2,y,z);scene.add(hinge)
+ const frame=new T.MeshStandardMaterial({color:shade,roughness:.46,metalness:.28})
+ const brass=new T.MeshStandardMaterial({color:'#d2a864',roughness:.29,metalness:.68,envMapIntensity:3})
+ const edge=new T.MeshStandardMaterial({color:'#1e2426',roughness:.48})
+ const piece=(a:number,b:number,c:number,w:number,h:number,d:number,m:T.Material)=>{
+ const obj=new T.Mesh(new T.BoxGeometry(w,h,d),m);obj.position.set(a,b,c);hinge.add(obj)
+ }
+ const pane=glass?new T.MeshStandardMaterial({color:'#75adb6',transparent:true,opacity:.23,metalness:.7,roughness:.12,depthWrite:false,envMapIntensity:2}):frame
+ piece(width/2,1.171,0,width-.075,2.29,.048,pane)
+ for(const side of [-1,1]){
+ piece(width/2+side*(width/2-.046),1.17,0,.088,2.33,.096,frame)
+ box(x+side*(width/2+.047),y+1.207,z,.089,2.414,.19,shade,timber)
+ for(const h of [.134,2.276])piece(width*.5,h,side*.025,width,h<1?.25:.12,.045,frame)
+ piece(width-.15,1.11,side*.108,.033,.52,.034,brass)
+ for(const h of [.91,1.31])piece(width-.15,h,side*.062,.119,.021,.082,brass)
+ for(let i=0;i<3;i++)piece(.012,.35+i*.817,side*.045,.028,.12,.038,brass)
+ if(!glass)for(const h of [.62,1.647]){
+ for(const i of [-1,1]){
+ piece(width*.5+i*width*.324,h,side*.029,.021,.855,.026,edge)
+ piece(width*.5,h+i*.421,side*.029,width*.655,.021,.026,edge)
+ }
+ }
+ }
+ box(x,y+2.378,z,width+.18,.088,.18,shade,timber)
+ return hinge
+ }
+ const cafeDoor=door(0,0,-5.318,1.61,true,'#284643')
+ // Centre muntins and the etched band travel with the glass.
+ for(const j of [-1,1]){
+ const bar=new T.Mesh(new T.BoxGeometry(.035,2.05,.082),new T.MeshStandardMaterial({color:'#284643'}))
+ bar.position.set(.805+j*.403,1.253,0);cafeDoor.add(bar)
+ }
+ const etched=paint(768,158,g=>{
+ g.fillStyle='#192e2a';g.fillRect(0,0,768,158)
+ g.strokeStyle='#e3b478';g.lineWidth=4;g.strokeRect(7,7,754,144)
+ g.font='bold 69px Georgia';g.textAlign='center';g.fillStyle='#ffdfa6';g.fillText('ОТКРЫТО   ·   до 23:00',384,103,718)
+ })
+ const plaque=panel(etched,0,0,0,.693,.143)
+ plaque.position.set(.81,1.532,.053);cafeDoor.add(plaque)
+ box(0,2.537,-5.315,1.8,.213,.16,'#214b41',timber)
+ box(0,.01,-5.97,1.74,.017,.86,'#50362a',rust)
+ // A closed shop now occupies the lot opposite the cafe.
+ box(0,1.906,8.6,9.57,3.81,6.6,'#8e7965',brick)
+ panel(kit.shops,0,1.643,5.245,9.38,3.24,true,.57)
+ for(const x of [-4.56,-1.49,1.49,4.56])box(x,1.8,5.197,.176,3.61,.203,'#5d4741',timber)
+ box(0,3.389,5.152,9.48,.721,.284,'#304343',rust)
+ sign(0,3.394,4.996,4.47,.54,'Б У К И Н И С Т','#ffcd88','#243934',true)
+ const hx=studioOffset.x
+ const frontDoor=door(hx,0,5.223,1.32,true,'#344e49')
+ const flatDoor=door(hx,3.8,15.84,1.17,false,'#77432c')
+ for(const j of [-1,1]){
+ box(hx+j*2.779,1.9,5.437,4.06,3.8,.401,'#b89776',brick)
+ box(hx+j*2.74,.3,5.209,3.91,.601,.128,'#706864',stone)
+ box(hx+j*2.9,1.704,5.21,1.75,1.75,.089,ink)
+ windowPane(hx+j*2.9,1.704,5.158,1,1.6,1.595,j===1?8:11)
+ box(hx+j*.899,1.356,5.148,.27,2.712,.289,'#b9a184',rust)
+ box(hx+j*1.52,3.67,10.59,.18,7.53,10.62,'#d0c1a8',plaster)
+ box(hx+j*.993,5.64,15.73,.659,3.72,.133,'#a9a489',plaster)
+ }
+ box(hx,3.05,5.4,1.63,1.24,.32,'#c6af94',stone)
+ box(hx,2.812,4.869,2.62,.147,1.304,'#364143',rust)
+ box(hx,2.728,4.722,.718,.025,.244,gold)
+ sign(hx,3.31,5.159,1.37,.518,'ЛИТЕЙНАЯ   12','#ffefd7','#19394e',true)
+ sign(hx-.962,1.64,4.993,.279,.45,'12','#ffefd7','#19394e',true)
+ box(hx+.916,1.312,4.973,.145,.264,.063,ink)
+ for(let i=0;i<4;i++)for(let j=-1;j<=1;j++)box(hx+.916+j*.036,1.341-i*.035,4.937,.021,.021,.011,'#aea5a0')
+ box(hx+.916,1.404,4.939,.091,.022,.011,teal)
+ lamp(hx,2.63,4.445,'#ffd293',4.04,3.35);glow(hx,2.669,4.718,1.82,'#ffc177',.46)
+ box(hx,-.1,6.66,3.02,.198,2.98,'#a9a197',stone)
+ box(hx,3.735,14.894,3.02,.13,2.215,'#d1c6b1',stone)
+ box(hx,7.35,10.5,3.11,.15,10.81,'#e3cfb2',plaster)
+ box(hx,3.57,6.591,3.11,.13,2.61,'#d3c9b9',plaster)
+ box(hx,6.729,15.7,1.4,1.194,.164,'#bbc3b7',plaster)
+ for(const j of [-1,1]){
+ box(hx+j*1.41,.626,6.585,.068,1.25,2.8,'#487d71',plaster)
+ box(hx+j*1.41,4.448,14.836,.068,1.29,1.989,'#46776a',plaster)
+ for(let i=0;i<20;i++){
+ const y=(i+1)*.19,z=8+i*.3
+ if(j===1){
+ box(hx,y-.109,z,2.89,.217,.3,'#c5c6bb',stone)
+ box(hx,y-.017,z-.147,2.879,.034,.027,'#e6d7a4')
+ }
+
+ if(i%3===0)tube(hx+j*1.202,y+.443,z,.021,.916,'#413931')
+ }
+ add(new T.BoxGeometry(.061,1.36,7.57),hx+j*1.407,2.411,10.854,'#4e8174',plaster,-Math.atan2(3.8,6))
+ add(new T.BoxGeometry(.068,.045,7.18),hx+j*1.391,3.187,10.854,'#ccb997',null,-Math.atan2(3.8,6))
+ add(new T.CylinderGeometry(.044,.044,7.11,14),hx+j*1.202,2.899,10.856,'#a45d31',null,Math.atan2(6,3.8))
+ }
+ for(let i=0;i<12;i++){
+ const y=.83+.231*(i%4),z=6.01+.36*Math.floor(i/4)
+ box(hx+1.324,y,z,.114,.219,.349,'#536675')
+ box(hx+1.259,y+.058,z,.026,.025,.248,ink)
+ box(hx+1.251,y-.038,z,.019,.054,.093,'#f8eaca')
+ }
+ for(const [z,y] of [[6.62,3.47],[10.61,5.278],[14.78,7.21]]){
+ box(hx,y,z,1.118,.092,.259,metal)
+ box(hx,y-.057,z,.976,.027,.169,gold)
+ glow(hx,y-.092,z,1.76,'#ffc98b',.37)
+ lamp(hx,y-.23,z,'#ffe0ab',5.15,3.91)
+ }
+ box(hx,3.814,15.12,1.226,.022,.698,'#806240',rust)
+ for(let i=0;i<15;i++)box(hx-.541+.077*i,3.826,15.12,.01,.004,.604,'#492d20')
+ sign(hx-.989,5.514,15.651,.5,.5,'2','#f7f6de','#31564e',true)
+ const flatNumber=panel(paint(300,186,g=>{g.fillStyle='#c89c5b';g.fillRect(0,0,300,186);g.font='bold 126px Georgia';g.fillStyle='#2d2117';g.fillText('12',72,137)}),0,0,0,.242,.15,true)
+ flatNumber.position.set(.585,1.59,-.068);flatDoor.add(flatNumber)
+ const sconce=new T.PointLight('#ffd29e',4.2,5.6);sconce.position.set(hx,2.44,6.59);scene.add(sconce)
+ const hallLight=new T.PointLight('#ffd29e',6,5.9);hallLight.position.set(hx,6.61,14.59);scene.add(hallLight)
  for(const s of [-1,1]){
  const home=s===1
+ const firstChild=scene.children.length
+ inStudio=home
  box(0,-.11,s*8.59,9.6,.22,6.6,home?'#c5c6e1':'#e0c3ad',wood)
  box(0,3.8,s*8.6,9.6,.12,6.8,'#573d38',wood)
  box(0,.073,s*11.726,9.3,.146,.066,'#63402f',wood)
@@ -349,6 +464,11 @@ export function city(registration:string){
  box(j*4.614,.074,s*8.65,.066,.148,6.6,'#744e37',wood)
  box(j*4.614,3.682,s*8.65,.066,.119,6.6,'#744e37',wood)
  box(j*4.74,1.9,s*8.65,.18,3.8,6.6,home?'#aab0ad':'#c49478',home?plaster:brick)
+ if(home){
+ box(j*2.762,1.87,5.34,3.88,3.74,.146,'#d0bfa1',plaster)
+ box(j*2.76,.06,5.43,3.86,.125,.047,'#77503b',timber)
+ continue
+ }
  box(j*2.83,.4,s*5.34,3.9,.8,.17,'#785445',red)
  const glass=new T.Mesh(new T.PlaneGeometry(3.77,1.83),new T.MeshStandardMaterial({color:'#78c3ce',roughness:.16,metalness:.61,opacity:.22,transparent:true,side:T.DoubleSide,depthWrite:false,envMapIntensity:3.3}))
  glass.position.set(j*2.82,1.73,s*5.32);scene.add(glass)
@@ -358,11 +478,36 @@ export function city(registration:string){
  box(j*2.8,.84,s*5.34,3.89,.12,.34,oak,wood)
  pot(j*4.16,s*6.01)
  }
- box(0,3.15,s*5.28,9.48,1.06,.25,home?'#34475a':'#215956',rust)
- box(0,2.65,s*5.06,9.48,.04,.16,home?gold:teal)
- sign(0,3.12,s*5.11,home?1.55:4.7,.83,home?'12':'М  А  Я  К',home?'#ffe9b8':'#8cfff3',home?'#213338':'#00000000',home)
- lamp(0,2.47,s*4.71,home?'#ffa464':'#2ae4cf',5.5,2)
- glow(0,2.55,s*5.01,3,home?'#ea7941':'#48fcce')
+ if(home){
+ box(0,3.06,5.33,1.91,1.38,.16,'#c7b598',plaster)
+ for(const j of [-1,1])box(j*.718,1.2,5.34,.265,2.4,.22,oak,timber)
+ box(0,.01,5.93,1.38,.014,.85,'#75433b',rust)
+ // The kitchenette shares the living space with the bed and desk.
+ box(-2.44,.45,5.744,2.83,.9,.625,'#856344',timber)
+ box(-2.44,.933,5.745,2.94,.07,.718,'#efeee6',stone)
+ for(let k=0;k<4;k++){
+ const X=-3.48+k*.69
+ box(X,.49,6.065,.677,.77,.03,'#496362',plaster)
+ box(X,.798,6.102,.22,.02,.036,'#ceb487')
+ box(X,2.15,5.622,.678,.78,.362,'#cca778',timber)
+ box(X,1.751,5.753,.65,.012,.024,'!#ffce87')
+ }
+ box(-1.612,.984,5.77,.832,.028,.48,'#29282d')
+ for(const X of [-1.83,-1.41])add(new T.TorusGeometry(.144,.007,6,40),X,1,5.772,'#a5a4a6',null,Math.PI/2)
+ prop('drip-coffee-maker',-3.454,.975,5.736,.46,.2)
+ mug(-3,.97,5.862)
+ lamp(-2.31,1.65,5.99,'#ffb678',2.52,2.62)
+ obstacles.push([-2.44,5.75,1.64,.63])
+ box(2.119,1.52,5.519,1.4,1.14,.11,'#3b2721',wood)
+ panel(kit.texture('courtyard'),2.119,1.52,5.581,1.27,1,false,.77)
+ lamp(1.34,2,6,'#ffd9a1',3,1.75)
+ }else{
+ box(0,3.15,-5.28,9.48,1.06,.25,'#215956',rust)
+ box(0,2.65,-5.06,9.48,.04,.16,teal)
+ sign(0,3.12,-5.11,4.7,.83,'М  А  Я  К','#8cfff3','#00000000')
+ lamp(0,2.47,-4.71,'#2ae4cf',5.5,2)
+ glow(0,2.55,-5.01,3,'#48fcce')
+ }
  for(const j of [-1,1]){
  for(const zz of [6.9,9.85]){
  if(home)continue
@@ -576,7 +721,13 @@ export function city(registration:string){
  for(const v of [-9.66,-7.12])prop('potted-coffee-plant',i*4.485,2.192,v,.704)
  }
  }
+ if(home){
+ const room=new T.Group()
+ room.add(...scene.children.slice(firstChild))
+ room.position.copy(studioOffset);scene.add(room)
  }
+ }
+ inStudio=false
  // Static geometry is lit once so the street doesn't require dozens of shadow maps.
  const p=new T.Vector3(),n=new T.Vector3(),delta=new T.Vector3(),light=new T.Color(),col=new T.Color()
  for(const [map,all] of groups){
@@ -599,6 +750,7 @@ export function city(registration:string){
  }
  col.toArray(cs,i*3)
  }
+ if(b.userData.inStudio)b.translate(studioOffset.x,studioOffset.y,studioOffset.z)
  b.setAttribute('color',new T.BufferAttribute(cs,3))
  }
  const merged=mergeGeometries(all)
@@ -608,7 +760,7 @@ export function city(registration:string){
  all.forEach(g=>g.dispose())
  }
  groups.clear()
- const {car,dash,wheel,speed,rearView}=coupe(scene,textures,prop,radial,registration)
+ const {car,dash,wheel,roll,speed,rearView}=coupe(scene,textures,prop,radial,registration)
  const rain=new Float32Array(2100*3)
  for(let i=0;i<rain.length;i+=3){rain[i]=rnd()*110-55;rain[i+1]=rnd()*10;rain[i+2]=rnd()*10-5}
  const rainGeo=new T.BufferGeometry()
@@ -626,5 +778,5 @@ export function city(registration:string){
  scene.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Points){o.geometry.dispose();o.material.dispose()}})
  kit.close();textures.forEach(t=>t.dispose());mirror.dispose();rearView.dispose()
  }
- return {scene,obstacles,car,dash,wheel,tick,dispose,speed,mirror,rearView,rearRoad,stations}
+ return {scene,obstacles,cafeDoor,frontDoor,flatDoor,car,dash,wheel,roll,tick,dispose,speed,mirror,rearView,rearRoad,stations}
 }
