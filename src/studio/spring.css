@@ -837,3 +837,11 @@
   font: 15px/1.6 ui-monospace, monospace;
 }
 .cr-lab > .cr-records .cr-photo { display: block; }
+
+/* Keep the expanded XP counter inside the desktop header. */
+@media (min-width: 1331px) and (max-width: 1490px) {
+  .cr .cr-top > div { gap:16px; }
+  .cr .cr-top .cr-brand { padding-right:16px; }
+  .cr .cr-level i { width:64px; }
+  .cr .cr-top .cr-level { gap:10px; }
+}

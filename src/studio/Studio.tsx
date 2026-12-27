@@ -14,6 +14,9 @@ import {
   Network,
   Terminal,
   ScanEye,
+  Database,
+  Bell,
+  GitFork,
 } from "lucide-react";
 import { units } from "./content";
 import { experiments } from "./Experiments";
@@ -24,6 +27,15 @@ import { courseRooms } from "../courseRooms";
 import { appLessons, tracks } from "../course";
 import { directions } from "../directions";
 import { frames, frameFor } from "../collection";
+import { Room } from "./Room";
+import { Reader, Shelf } from "./reading/Reader";
+import {
+  titles,
+  topics,
+  tools,
+  isRoom,
+  route as practiceRoute,
+} from "./roomPractice";
 import { Topic } from "./Topic";
 import "./studio.css";
 import "./spring.css";
@@ -138,8 +150,63 @@ type Props = {
   p: Profile;
   commit: (change: (p: Profile) => Profile) => Promise<boolean>;
 };
+const labIcons = {
+  office: Network,
+  shell: Terminal,
+  requests: Globe2,
+  streams: GitFork,
+  queries: Database,
+  signals: Bell,
+  audit: ScanEye,
+};
+function Practice({ p }: { p: Profile }) {
+  const count = (id: (typeof practiceRoute)[number]) =>
+    p.roomPractice?.[id] ?? 0;
+  const completed = practiceRoute.reduce((sum, id) => sum + count(id), 0);
+  const total = practiceRoute.reduce((sum, id) => sum + topics[id].length, 0);
+  return (
+    <section className="rr-practice" aria-label="Практические комнаты">
+      <div className="cr-heading">
+        <h2>Практические комнаты</h2>
+        <span>
+          {completed} из {total} тем
+        </span>
+      </div>
+      <p>
+        Почему застряла печать? Проследи путь документа от ноутбука до принтера.
+        В каждой теме сразу попробуешь то, что изучил.
+      </p>
+      <div className="rr-links">
+        {practiceRoute.map((key, i) => {
+          const Icon = labIcons[key],
+            n = count(key),
+            size = topics[key].length;
+          return (
+            <a
+              key={key}
+              href={"#studio/" + key}
+              className={key === "audit" ? "rx-finale" : undefined}
+            >
+              <Icon />
+              <span>
+                <small>
+                  0{i + 1} · {tools[key]} · {n} из {size}
+                </small>
+                <b>{titles[key]}</b>
+              </span>
+              {key === "audit" && <small>HTTP · Linux · SQL</small>}
+              {n === size ? <CircleCheck /> : <ArrowRight />}
+            </a>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
 export function Studio({ route, p, commit }: Props) {
   const [prefix, id, s] = route.split("/");
+  const theory = prefix === "studio" && id === "theory";
+  const roomId = prefix === "studio" && isRoom(id) ? id : undefined;
   const index = units.findIndex((u) => u.id === id);
   const lesson =
     prefix === "learn" ? appLessons.find((l) => l.id === id) : undefined;
@@ -217,7 +284,7 @@ export function Studio({ route, p, commit }: Props) {
           <a className="cr-brand" href="#studio">
             <span aria-hidden="true">✿</span>CyberRank
           </a>
-          {active || id === "player" ? (
+          {theory || roomId || active || id === "player" ? (
             <a href={back}>
               <ArrowLeft />К урокам
             </a>
@@ -258,7 +325,24 @@ export function Studio({ route, p, commit }: Props) {
           {reward}
         </div>
       )}
-      {id === "player" ? (
+      {theory ? (
+        <Reader id={s} key={s ?? "index"} p={p} commit={commit} />
+      ) : roomId ? (
+        <Room
+          key={roomId}
+          room={roomId}
+          progress={p.roomPractice ?? {}}
+          save={(n) =>
+            commit((latest) => {
+              if ((latest.roomPractice?.[roomId] ?? 0) !== n - 1) return latest;
+              return {
+                ...latest,
+                roomPractice: { ...latest.roomPractice, [roomId]: n },
+              };
+            })
+          }
+        />
+      ) : id === "player" ? (
         <RecordBook p={p} />
       ) : active ? (
         lesson ? (
@@ -318,6 +402,8 @@ export function Studio({ route, p, commit }: Props) {
             </div>
           </div>
           <div className="program" id="program">
+            <Shelf p={p} />
+            <Practice p={p} />
             <div className="cr-heading">
               <h2>Программа курса</h2>
               <span>

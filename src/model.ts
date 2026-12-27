@@ -1,6 +1,8 @@
+import { validReading } from "./studio/reading/library.ts";
 import { validWorkshop, type WorkshopLog } from "./workshop/results.ts";
 import { validAlbum, type Album } from "./contracts/album.ts";
 import { validRuns, type IntroRuns } from "./studio/challenge.ts";
+import { validRoomProgress, type RoomProgress } from "./studio/labs/track.ts";
 import { validStudy, type Study } from "./studio/progress.ts";
 import { policyLabs } from "./policyLabs.ts";
 import { careerCases } from "./careers.ts";
@@ -25,6 +27,8 @@ import { validBroadcast, type Broadcast } from "./firstShift/story.ts";
 import { migrateStories, validStories, type Stories } from "./secondFrequency/story.ts";
 export type Profile = {
   study?: Study;
+  roomPractice?: RoomProgress;
+  reading?: string[];
   introRuns?: IntroRuns;
   workshop?: WorkshopLog;
   stories?: Stories;
@@ -82,6 +86,14 @@ export function decode(raw: string, catalog = appLessons): Profile {
   if (p.introRuns !== undefined) {
     if (!validRuns(p.introRuns)) throw Error("Некорректные попытки вводных уроков.");
     checked.introRuns = p.introRuns;
+  }
+  if (p.reading !== undefined) {
+    if (!validReading(p.reading)) throw Error("Некорректный список прочитанных тем.");
+    checked.reading = p.reading;
+  }
+  if (p.roomPractice !== undefined) {
+    if (!validRoomProgress(p.roomPractice)) throw Error("Некорректный прогресс практических комнат.");
+    checked.roomPractice = p.roomPractice;
   }
   if (p.study !== undefined) {
     if (!validStudy(p.study)) throw Error("Некорректный прогресс курса.");

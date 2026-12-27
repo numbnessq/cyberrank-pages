@@ -39,6 +39,11 @@ try {
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
   await context.setOffline(true);
   await page.reload();
+  await page.locator('a[href="#studio/queries"]').click();
+  await page.getByLabel("Запрос SQL").fill("SELECT job, state FROM events");
+  await page.getByRole("button", { name: "Выполнить", exact: true }).click();
+  await page.locator(".rx-sql .rr-ok").waitFor();
+  await page.getByRole("link", { name: "К урокам" }).click();
   await page.getByRole("link", { name: "Все разделы" }).click();
   await page.getByRole("heading", { name: "Центр подготовки" }).waitFor();
   assert.equal(await page.locator('meta[name="test-revision"]').getAttribute("content"), "1");

@@ -13,6 +13,7 @@ async function staticFiles(root, folder = root) {
 
 export default {
   base: "./",
+  optimizeDeps: { include: ["sql.js/dist/sql-wasm-browser.js"] },
   server: { host: "127.0.0.1", port: 5173, strictPort: true },
   preview: { host: "127.0.0.1" },
   plugins: [{

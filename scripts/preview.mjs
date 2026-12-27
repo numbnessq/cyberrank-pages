@@ -24,7 +24,9 @@ for (const asset of ["sakura.webp", "pearl.webp", ...gameArt]) {
   const encoded = (await readFile("public/" + asset)).toString("base64");
   css = css.replaceAll("../" + asset, "data:image/webp;base64," + encoded);
 }
+const sqlLicense = await readFile("public/sql.js-LICENSE.txt", "utf8");
 const html = (await readFile("index.html", "utf8"))
+  .replace("</head>", "<!-- sql.js\n" + sqlLicense + "-->\n</head>")
   .replace(/<link rel="manifest".*?>/, "")
   .replace(
     /<script.*?<\/script>/,
