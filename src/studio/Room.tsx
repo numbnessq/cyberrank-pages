@@ -20,6 +20,7 @@ import {
   type RoomProgress,
 } from "./roomPractice";
 import { Requests } from "./labs/Requests";
+import { HttpLocalPractice } from "./labs/HttpLocalPractice";
 import { auditFiles, lookup } from "./labs/audit";
 import { Signals } from "./labs/Signals";
 
@@ -486,6 +487,7 @@ export function Room({ room, progress, save }: RoomProps) {
               complete={complete}
             />
           </Suspense>
+          {room === "requests" && <HttpLocalPractice />}
           {error && <button onClick={complete}>Повторить сохранение</button>}
           <div className="rr-end">
             <details key={step}>

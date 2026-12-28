@@ -436,3 +436,16 @@
     flex-basis: 100%;
   }
 }
+
+/* A single optional real practice path below the existing offline warmup. */
+.rx-local-practice { margin-top: 16px; padding: 18px; border: 1px solid var(--stroke); border-radius: 12px; background: #fffaf8; min-width: 0; }
+.rx-local-heading { display: flex; align-items: flex-start; gap: 10px; }
+.rx-local-heading svg { flex: 0 0 auto; margin-top: 4px; color: #902e48; }
+.cr .rx-local-heading p { font-size: 13px; color: var(--dim); margin: 0 0 3px; }
+.rx-local-heading h3 { margin: 0 0 8px; font-size: 20px; line-height: 1.25; }
+.rx-local-practice ol { padding-left: 22px; margin: 8px 0 12px; }
+.rx-local-practice li { margin: 8px 0; overflow-wrap: anywhere; }
+.rx-local-practice a { display: inline-flex; gap: 5px; align-items: center; flex-wrap: wrap; font-weight: 650; color: #902e48; }
+.rx-local-practice code { font-family: var(--rx-mono); background: #f3e8e7; border-radius: 4px; padding: 2px 4px; overflow-wrap: anywhere; }
+.cr .rx-local-practice .rx-local-note { font-size: 14px; color: var(--dim); margin-bottom: 0; }
+@media (max-width: 480px) { .rx-local-practice { padding: 12px; } .rx-local-heading h3 { font-size: 18px; } }
